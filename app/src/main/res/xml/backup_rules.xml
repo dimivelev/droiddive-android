@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
     <!-- API key / settings preferences must never leave the device via backup or transfer. -->
-    <exclude domain="sharedpref" path="skydive_prefs.xml" />
+    <exclude domain="sharedpref" path="droiddive_prefs.xml" />
 </full-backup-content>

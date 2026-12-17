@@ -1,22 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Core dark palette (shared with Compose theme by W18). -->
-    <color name="skydive_background">#0B1020</color>
-    <color name="skydive_surface">#121A2B</color>
-    <color name="skydive_surface_variant">#1B2540</color>
-    <color name="skydive_accent">#5AC8FA</color>
-    <color name="skydive_on_background">#F2F6FF</color>
-    <color name="skydive_on_surface">#E3EAF8</color>
-    <color name="skydive_on_surface_variant">#A7B3CC</color>
-    <color name="skydive_outline">#2A3555</color>
-    <color name="skydive_error">#FF6B6B</color>
-    <color name="skydive_warning">#FFB454</color>
-    <color name="skydive_success">#3DDC97</color>
+    <color name="droiddive_background">#0B1020</color>
+    <color name="droiddive_surface">#121A2B</color>
+    <color name="droiddive_surface_variant">#1B2540</color>
+    <color name="droiddive_accent">#5AC8FA</color>
+    <color name="droiddive_on_background">#F2F6FF</color>
+    <color name="droiddive_on_surface">#E3EAF8</color>
+    <color name="droiddive_on_surface_variant">#A7B3CC</color>
+    <color name="droiddive_outline">#2A3555</color>
+    <color name="droiddive_error">#FF6B6B</color>
+    <color name="droiddive_warning">#FFB454</color>
+    <color name="droiddive_success">#3DDC97</color>
 
     <!-- Overlay / ink defaults. -->
-    <color name="skydive_hud_background">#E6121A2B</color>
-    <color name="skydive_hud_text">#FFFFFFFF</color>
-    <color name="skydive_ink">#FFFFD166</color>
-    <color name="skydive_ripple">#805AC8FA</color>
-    <color name="skydive_transparent">#00000000</color>
+    <color name="droiddive_hud_background">#E6121A2B</color>
+    <color name="droiddive_hud_text">#FFFFFFFF</color>
+    <color name="droiddive_ink">#FFFFD166</color>
+    <color name="droiddive_ripple">#805AC8FA</color>
+    <color name="droiddive_transparent">#00000000</color>
 </resources>

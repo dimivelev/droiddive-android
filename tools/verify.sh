@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verify Skydive Android: unit tests, lint and debug APK build.
+# Verify DroidDive (formerly DroidDive Android): unit tests, lint and debug APK build.
 # Usage: tools/verify.sh
 set -euo pipefail
 

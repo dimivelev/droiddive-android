@@ -1,0 +1,417 @@
+package dev.droiddive.android.agent
+
+import dev.droiddive.android.data.ThinkingLevel
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
+/**
+ * Gemini 4 Live function declarations for every phone-control and annotation tool.
+ *
+ * All coordinates are normalized integers in 0..1000 (x left->right, y top->bottom).
+ * Tool behavior is synchronous (`BLOCKING`) for MINIMAL thinking (the default fast mode) and
+ * asynchronous (`NON_BLOCKING`) for LOW/MEDIUM/HIGH thinking, as required by gemini-4-live.
+ */
+object AgentToolCatalog {
+    private val TOOL_NAMES: Set<String> =
+        linkedSetOf(
+            "tap",
+            "long_press",
+            "swipe",
+            "scroll",
+            "type_text",
+            "press_key",
+            "open_app",
+            "open_url",
+            "wait",
+            "get_ui_tree",
+            "tap_text",
+            "draw_annotation",
+            "clear_annotations",
+        )
+
+    fun names(): Set<String> = TOOL_NAMES
+
+    fun declarations(thinkingLevel: ThinkingLevel): JsonArray {
+        val behavior = if (thinkingLevel == ThinkingLevel.MINIMAL) "BLOCKING" else "NON_BLOCKING"
+        return buildJsonArray {
+            add(
+                declaration(
+                    name = "tap",
+                    description =
+                        "Tap once at normalized coordinates (0-1000) on the screen. Prefer tap_text for " +
+                            "visible labels, or call get_ui_tree and pass the exact center of the matching " +
+                            "node. Automatically snaps to the nearest accessible control within about 28dp " +
+                            "and reports the actual hit target and coordinates (snapped, actual_x, actual_y, " +
+                            "target); trust those. Raw image-coordinate estimates are a last resort. Verify the " +
+                            "resulting screen before assuming it worked.",
+                    behavior = behavior,
+                    properties =
+                        buildJsonObject {
+                            put(
+                                "x",
+                                intProperty(
+                                    "Normalized horizontal coordinate: 0 is the left edge, 1000 is the right edge.",
+                                    0,
+                                    1000,
+                                ),
+                            )
+                            put(
+                                "y",
+                                intProperty(
+                                    "Normalized vertical coordinate: 0 is the top edge, 1000 is the bottom edge.",
+                                    0,
+                                    1000,
+                                ),
+                            )
+                        },
+                    required = listOf("x", "y"),
+                ),
+            )
+            add(
+                declaration(
+                    name = "long_press",
+                    description =
+                        "Press and hold the screen at normalized coordinates (0-1000), for example to open a " +
+                            "context menu, select an item, or drag a handle. Prefer get_ui_tree node centers; " +
+                            "automatically snaps to the nearest accessible control within about 28dp and " +
+                            "reports the actual hit target and coordinates (snapped, actual_x, actual_y, " +
+                            "target). Raw image-coordinate estimates are a last resort.",
+                    behavior = behavior,
+                    properties =
+                        buildJsonObject {
+                            put("x", intProperty("Normalized horizontal coordinate, 0-1000.", 0, 1000))
+                            put("y", intProperty("Normalized vertical coordinate, 0-1000.", 0, 1000))
+                            put(
+                                "duration_ms",
+                                intProperty("Hold duration in milliseconds (300-2000). Default 700.", 300, 2000),
+                            )
+                        },
+                    required = listOf("x", "y"),
+                ),
+            )
+            add(
+                declaration(
+                    name = "swipe",
+                    description =
+                        "Swipe or drag a finger from (x1,y1) to (x2,y2) in normalized coordinates (0-1000). " +
+                            "Use for drag-and-drop, sliders, unlocking, or custom gestures; use scroll for " +
+                            "normal page scrolling.",
+                    behavior = behavior,
+                    properties =
+                        buildJsonObject {
+                            put("x1", intProperty("Start horizontal coordinate, 0-1000.", 0, 1000))
+                            put("y1", intProperty("Start vertical coordinate, 0-1000.", 0, 1000))
+                            put("x2", intProperty("End horizontal coordinate, 0-1000.", 0, 1000))
+                            put("y2", intProperty("End vertical coordinate, 0-1000.", 0, 1000))
+                            put(
+                                "duration_ms",
+                                intProperty(
+                                    "Gesture duration in milliseconds (80-2000). Default 350.",
+                                    80,
+                                    2000,
+                                ),
+                            )
+                        },
+                    required = listOf("x1", "y1", "x2", "y2"),
+                ),
+            )
+            add(
+                declaration(
+                    name = "scroll",
+                    description =
+                        "Scroll the screen content. direction is the direction the finger swipes: UP moves the " +
+                            "finger up from lower to upper screen, so content scrolls down and reveals items " +
+                            "below; DOWN moves the finger down, so content scrolls up; LEFT swipes left to reveal " +
+                            "content on the right; RIGHT swipes right to reveal content on the left. distance is " +
+                            "how far the finger travels in normalized units (100-900, default 500).",
+                    behavior = behavior,
+                    properties =
+                        buildJsonObject {
+                            put(
+                                "direction",
+                                enumProperty(
+                                    listOf("UP", "DOWN", "LEFT", "RIGHT"),
+                                    "Direction the finger swipes (UP = finger moves up, content scrolls down).",
+                                ),
+                            )
+                            put(
+                                "distance",
+                                intProperty("Finger travel distance in normalized units (100-900). Default 500.", 100, 900),
+                            )
+                        },
+                    required = listOf("direction"),
+                ),
+            )
+            add(
+                declaration(
+                    name = "type_text",
+                    description =
+                        "Type text into the currently focused text field; call this after tapping the field. " +
+                            "Set clear_existing to replace existing text and submit to press Enter or the IME " +
+                            "action after typing. Never use for passwords, PINs, card numbers, or other secrets.",
+                    behavior = behavior,
+                    properties =
+                        buildJsonObject {
+                            put("text", stringProperty("Text to type into the focused field."))
+                            put(
+                                "submit",
+                                boolProperty("Press Enter or the IME action after typing. Default false."),
+                            )
+                            put(
+                                "clear_existing",
+                                boolProperty("Clear the focused field before typing. Default false."),
+                            )
+                        },
+                    required = listOf("text"),
+                ),
+            )
+            add(
+                declaration(
+                    name = "press_key",
+                    description =
+                        "Press a system navigation key or IME action: back, home, recents, notifications, " +
+                            "quick_settings, or enter.",
+                    behavior = behavior,
+                    properties =
+                        buildJsonObject {
+                            put(
+                                "key",
+                                enumProperty(
+                                    listOf("back", "home", "recents", "notifications", "quick_settings", "enter"),
+                                    "Key or system action to press.",
+                                ),
+                            )
+                        },
+                    required = listOf("key"),
+                ),
+            )
+            add(
+                declaration(
+                    name = "open_app",
+                    description =
+                        "Open an installed app by its user-facing name (for example \"Chrome\" or \"WhatsApp\") " +
+                            "or by Android package name.",
+                    behavior = behavior,
+                    properties =
+                        buildJsonObject {
+                            put(
+                                "query",
+                                stringProperty("App name as the user said it, or an Android package name."),
+                            )
+                        },
+                    required = listOf("query"),
+                ),
+            )
+            add(
+                declaration(
+                    name = "open_url",
+                    description =
+                        "Open an http:// or https:// URL in the browser or default handler. Other schemes are " +
+                            "rejected.",
+                    behavior = behavior,
+                    properties =
+                        buildJsonObject {
+                            put("url", stringProperty("Absolute http:// or https:// URL to open."))
+                        },
+                    required = listOf("url"),
+                ),
+            )
+            add(
+                declaration(
+                    name = "wait",
+                    description =
+                        "Wait for the screen or UI to settle, then inspect the next screen frame or UI tree. " +
+                            "Use after navigation, loading, or screen changes; typically 500-1500 ms.",
+                    behavior = behavior,
+                    properties =
+                        buildJsonObject {
+                            put("ms", intProperty("Wait time in milliseconds (100-5000).", 100, 5000))
+                        },
+                    required = listOf("ms"),
+                ),
+            )
+            add(
+                declaration(
+                    name = "get_ui_tree",
+                    description =
+                        "Return visible text and controls with normalized bounds and center coordinates. Call " +
+                            "this before tapping icons or unlabeled elements, then pass a matching node's " +
+                            "center to tap. Use when text is small or unclear, or before tap_text. Default " +
+                            "interactive_only is true; set it to false to include non-interactive text.",
+                    behavior = behavior,
+                    properties =
+                        buildJsonObject {
+                            put(
+                                "max_elements",
+                                intProperty(
+                                    "Maximum number of elements to return (5-80). Default 40.",
+                                    5,
+                                    80,
+                                ),
+                            )
+                            put(
+                                "interactive_only",
+                                boolProperty(
+                                    "Return only interactive controls (clickable, editable, scrollable). Default true.",
+                                ),
+                            )
+                        },
+                    required = emptyList(),
+                ),
+            )
+            add(
+                declaration(
+                    name = "tap_text",
+                    description =
+                        "Find a visible control by its visible text or content description and tap it. " +
+                            "Preferred whenever a label is readable. Falls back to a gesture at the node " +
+                            "center if needed. Set exact=true for an exact match instead of case-insensitive " +
+                            "substring matching; index selects among multiple matches.",
+                    behavior = behavior,
+                    properties =
+                        buildJsonObject {
+                            put("text", stringProperty("Visible label or content description to match and tap."))
+                            put(
+                                "exact",
+                                boolProperty("Require an exact match instead of substring matching. Default false."),
+                            )
+                            put(
+                                "index",
+                                intProperty(
+                                    "Which matching control to tap when several match (0-9). Default 0.",
+                                    0,
+                                    9,
+                                ),
+                            )
+                        },
+                    required = listOf("text"),
+                ),
+            )
+            add(
+                declaration(
+                    name = "draw_annotation",
+                    description =
+                        "Draw temporary overlay ink to highlight or explain something; it performs no input. " +
+                            "BOX uses x,y as top-left with w,h (defaults 200,120); CIRCLE uses x,y as center with " +
+                            "w as diameter (default 200); ARROW goes from x,y to x2,y2 (defaults x+150,y+150); " +
+                            "TEXT writes label at x,y. label is an optional short caption. Coordinates are " +
+                            "normalized 0-1000. Keep ink minimal and never include secrets.",
+                    behavior = behavior,
+                    properties =
+                        buildJsonObject {
+                            put(
+                                "kind",
+                                enumProperty(
+                                    listOf("BOX", "CIRCLE", "ARROW", "TEXT"),
+                                    "Annotation shape.",
+                                ),
+                            )
+                            put(
+                                "x",
+                                intProperty(
+                                    "Anchor x (0-1000): left for BOX, center for CIRCLE, start for ARROW/TEXT.",
+                                    0,
+                                    1000,
+                                ),
+                            )
+                            put(
+                                "y",
+                                intProperty(
+                                    "Anchor y (0-1000): top for BOX, center for CIRCLE, start for ARROW/TEXT.",
+                                    0,
+                                    1000,
+                                ),
+                            )
+                            put("x2", intProperty("Arrow end x (0-1000). Defaults to x+150.", 0, 1000))
+                            put("y2", intProperty("Arrow end y (0-1000). Defaults to y+150.", 0, 1000))
+                            put(
+                                "w",
+                                intProperty(
+                                    "Width for BOX or diameter for CIRCLE, in normalized units. Default 200.",
+                                    1,
+                                    1000,
+                                ),
+                            )
+                            put("h", intProperty("Height for BOX, in normalized units. Default 120.", 1, 1000))
+                            put("label", stringProperty("Optional short caption; required for TEXT."))
+                        },
+                    required = listOf("kind", "x", "y"),
+                ),
+            )
+            add(
+                declaration(
+                    name = "clear_annotations",
+                    description =
+                        "Erase all ink annotations from the overlay. Call when finished explaining or before " +
+                            "moving to an unrelated screen.",
+                    behavior = behavior,
+                    properties = buildJsonObject { },
+                    required = emptyList(),
+                ),
+            )
+        }
+    }
+
+    private fun declaration(
+        name: String,
+        description: String,
+        behavior: String,
+        properties: JsonObject,
+        required: List<String>,
+    ): JsonObject =
+        buildJsonObject {
+            put("name", name)
+            put("description", description)
+            put("behavior", behavior)
+            put(
+                "parameters",
+                buildJsonObject {
+                    put("type", "OBJECT")
+                    put("properties", properties)
+                    put(
+                        "required",
+                        buildJsonArray {
+                            for (field in required) add(JsonPrimitive(field))
+                        },
+                    )
+                },
+            )
+        }
+
+    private fun intProperty(description: String, minimum: Int, maximum: Int): JsonObject =
+        buildJsonObject {
+            put("type", "INTEGER")
+            put("minimum", minimum)
+            put("maximum", maximum)
+            put("description", description)
+        }
+
+    private fun stringProperty(description: String): JsonObject =
+        buildJsonObject {
+            put("type", "STRING")
+            put("description", description)
+        }
+
+    private fun boolProperty(description: String): JsonObject =
+        buildJsonObject {
+            put("type", "BOOLEAN")
+            put("description", description)
+        }
+
+    private fun enumProperty(values: List<String>, description: String): JsonObject =
+        buildJsonObject {
+            put("type", "STRING")
+            put("format", "enum")
+            put(
+                "enum",
+                buildJsonArray {
+                    for (value in values) add(JsonPrimitive(value))
+                },
+            )
+            put("description", description)
+        }
+}

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Standalone local mock of the Gemini Live BidiGenerateContent WebSocket API.
 
-For Skydive Android demos, protocol experiments and Python smoke tests. It
+For DroidDive Android demos, protocol experiments and Python smoke tests. It
 speaks just enough of the raw Live API (lowerCamelCase JSON over WebSocket) to
 exercise the real client: setup validation, setupComplete, serverContent audio
 (24 kHz PCM16LE base64), transcriptions, toolCall/toolResponse, interruption,
@@ -421,7 +421,7 @@ async def run_turn(session: Session, turn_no: int, source: str, prompt: Optional
 
 async def turn_smoke(session: Session, turn_no: int) -> None:
     await asyncio.sleep(0.05)
-    text = "This is the Skydive local mock server. I can see your screen."
+    text = "This is the DroidDive local mock server. I can see your screen."
     await send_json(
         session.ws,
         server_content(

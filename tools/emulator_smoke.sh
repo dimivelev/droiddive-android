@@ -5,8 +5,8 @@
 # to verify the onboarding checklist updates.
 set -euo pipefail
 
-PACKAGE="dev.skydive.android.debug"
-ACTIVITY="$PACKAGE/dev.skydive.android.MainActivity"
+PACKAGE="dev.droiddive.android.debug"
+ACTIVITY="$PACKAGE/dev.droiddive.android.MainActivity"
 
 echo "==> Installing APK"
 adb install -r app/build/outputs/apk/debug/app-debug.apk
@@ -55,7 +55,7 @@ adb shell pm grant "$PACKAGE" android.permission.RECORD_AUDIO || true
 adb shell pm grant "$PACKAGE" android.permission.POST_NOTIFICATIONS || true
 adb shell appops set "$PACKAGE" SYSTEM_ALERT_WINDOW allow || true
 adb shell settings put secure enabled_accessibility_services \
-  "$PACKAGE/dev.skydive.android.control.AgentAccessibilityService" || true
+  "$PACKAGE/dev.droiddive.android.control.AgentAccessibilityService" || true
 adb shell settings put secure accessibility_enabled 1 || true
 sleep 2
 

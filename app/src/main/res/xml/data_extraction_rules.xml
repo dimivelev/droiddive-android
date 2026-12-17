@@ -2,9 +2,9 @@
 <data-extraction-rules>
     <!-- API key / settings preferences must never leave the device via cloud backup or device transfer. -->
     <cloud-backup>
-        <exclude domain="sharedpref" path="skydive_prefs.xml" />
+        <exclude domain="sharedpref" path="droiddive_prefs.xml" />
     </cloud-backup>
     <device-transfer>
-        <exclude domain="sharedpref" path="skydive_prefs.xml" />
+        <exclude domain="sharedpref" path="droiddive_prefs.xml" />
     </device-transfer>
 </data-extraction-rules>

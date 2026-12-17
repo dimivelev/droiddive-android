@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build Skydive Android APK(s) and copy them into dist/ with SHA-256 checksums.
+# Build DroidDive APK(s) and copy them into dist/ with SHA-256 checksums.
 # Usage:
 #   tools/build_apk.sh              # debug APK only
 #   tools/build_apk.sh --release    # debug + release APK (requires signing env vars)
@@ -82,13 +82,13 @@ if [[ ! -f "$DEBUG_APK" ]]; then
   exit 1
 fi
 
-cp -f "$DEBUG_APK" "dist/skydive-android-debug.apk"
+cp -f "$DEBUG_APK" "dist/droiddive-debug.apk"
 (
   cd dist
-  sha256sum "skydive-android-debug.apk" > "skydive-android-debug.apk.sha256"
+  sha256sum "droiddive-debug.apk" > "droiddive-debug.apk.sha256"
 )
-echo "==> dist/skydive-android-debug.apk ($(du -h dist/skydive-android-debug.apk | awk '{print $1}'))"
-cat "dist/skydive-android-debug.apk.sha256"
+echo "==> dist/droiddive-debug.apk ($(du -h dist/droiddive-debug.apk | awk '{print $1}'))"
+cat "dist/droiddive-debug.apk.sha256"
 
 if [[ "$BUILD_RELEASE" -eq 1 ]]; then
   RELEASE_APK=""
@@ -107,11 +107,11 @@ if [[ "$BUILD_RELEASE" -eq 1 ]]; then
   if [[ "$RELEASE_APK" == *unsigned* ]]; then
     echo "WARNING: release APK is unsigned (release signing is not wired in app/build.gradle.kts yet)."
   fi
-  cp -f "$RELEASE_APK" "dist/skydive-android-release.apk"
+  cp -f "$RELEASE_APK" "dist/droiddive-release.apk"
   (
     cd dist
-    sha256sum "skydive-android-release.apk" > "skydive-android-release.apk.sha256"
+    sha256sum "droiddive-release.apk" > "droiddive-release.apk.sha256"
   )
-  echo "==> dist/skydive-android-release.apk ($(du -h dist/skydive-android-release.apk | awk '{print $1}'))"
-  cat "dist/skydive-android-release.apk.sha256"
+  echo "==> dist/droiddive-release.apk ($(du -h dist/droiddive-release.apk | awk '{print $1}'))"
+  cat "dist/droiddive-release.apk.sha256"
 fi

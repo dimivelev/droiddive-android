@@ -7,7 +7,7 @@ plugins {
 }
 
 android {
-    namespace = "dev.skydive.android"
+    namespace = "dev.droiddive.android"
     compileSdk {
         version = release(37) {
             minorApiLevel = 1
@@ -16,7 +16,7 @@ android {
     buildToolsVersion = "37.0.0"
 
     defaultConfig {
-        applicationId = "dev.skydive.android"
+        applicationId = "dev.droiddive.android"
         minSdk = 26
         targetSdk = 37
         versionCode = 3
