@@ -1,0 +1,1 @@
+12-17 04:15:00.929   546   565 I ActivityTaskManager: Displayed dev.skydive.android.debug/dev.skydive.android.MainActivity for user 0: +3s931ms
