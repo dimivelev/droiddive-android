@@ -1,0 +1,6 @@
+{
+  "sessionResumptionUpdate": {
+    "newHandle": "mock-handle-001",
+    "resumable": true
+  }
+}

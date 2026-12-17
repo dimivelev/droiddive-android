@@ -1,0 +1,25 @@
+{
+  "toolCall": {
+    "functionCalls": [
+      {
+        "id": "call_1",
+        "name": "draw_annotation",
+        "args": {
+          "kind": "BOX",
+          "x": 350,
+          "y": 300,
+          "w": 300,
+          "h": 160,
+          "label": "Mock target"
+        }
+      },
+      {
+        "id": "call_2",
+        "name": "get_ui_tree",
+        "args": {
+          "max_elements": 10
+        }
+      }
+    ]
+  }
+}

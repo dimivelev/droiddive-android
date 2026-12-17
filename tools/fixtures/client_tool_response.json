@@ -1,0 +1,23 @@
+{
+  "toolResponse": {
+    "functionResponses": [
+      {
+        "id": "call_1",
+        "name": "draw_annotation",
+        "response": {
+          "ok": true,
+          "message": "Annotation drawn"
+        }
+      },
+      {
+        "id": "call_2",
+        "name": "get_ui_tree",
+        "response": {
+          "ok": true,
+          "message": "UI tree captured",
+          "nodes": []
+        }
+      }
+    ]
+  }
+}

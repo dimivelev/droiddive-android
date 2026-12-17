@@ -1,0 +1,35 @@
+{
+  "serverContent": {
+    "modelTurn": {
+      "parts": [
+        {
+          "inlineData": {
+            "mimeType": "audio/pcm;rate=24000",
+            "data": "AAA="
+          }
+        },
+        {
+          "inlineData": {
+            "mimeType": "image/png",
+            "data": "iVBORw0KGgo="
+          }
+        },
+        {
+          "text": "non-audio part should be ignored"
+        }
+      ]
+    },
+    "outputTranscription": {
+      "text": ""
+    },
+    "unknownField": {
+      "nested": [
+        1,
+        2,
+        3
+      ]
+    },
+    "interactionStatus": "IN_PROGRESS"
+  },
+  "unknownTopLevel": "ignore-me"
+}

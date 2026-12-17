@@ -1,0 +1,10 @@
+{
+  "setup": {
+    "model": "models/gemini-4-live",
+    "generationConfig": {
+      "responseModalities": [
+        "AUDIO"
+      ]
+    }
+  }
+}

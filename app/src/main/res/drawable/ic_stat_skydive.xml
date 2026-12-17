@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Skydive Android notification status-bar icon (24x24, white alpha silhouette only).
+  Simplified brand mark: three-lobed parachute canopy, three suspension lines and a target dot.
+  Designed to stay legible at 24dp: bold shapes, open negative space between the lines.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+
+    <!-- Suspension lines converging toward the target dot -->
+    <path
+        android:pathData="M12,11.8 L12,15.8 M7.0,11.8 L10.5,15.4 M17.0,11.8 L13.5,15.4"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round" />
+
+    <!-- Three-lobed parachute canopy (scalloped skirt) -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M2.7,10.2 C4.2,5.8 7.7,3.6 12,3.6 C16.3,3.6 19.8,5.8 21.3,10.2 C21.8,11.3 20.4,12.3 18.6,12.3 C17.1,12.3 15.7,11.5 15.1,10.1 C14.3,11.8 13.2,12.7 12,12.7 C10.8,12.7 9.7,11.8 8.9,10.1 C8.3,11.5 6.9,12.3 5.4,12.3 C3.6,12.3 2.2,11.3 2.7,10.2 Z" />
+
+    <!-- Target dot (centre 12,17.9; radius 2.2) -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M9.8,17.9 A2.2,2.2 0 1 1 14.2,17.9 A2.2,2.2 0 1 1 9.8,17.9 Z" />
+</vector>

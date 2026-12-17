@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Skydive Android adaptive-icon foreground (108x108, content inside the 66dp safe zone).
+  Mark: three-lobed parachute canopy (white outer lobes, cyan center lobe) whose suspension
+  lines converge into an orange target ring/dot, with a cyan pointer chevron underneath.
+  Also reused as the <monochrome> layer: launchers tint it from the alpha silhouette.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Suspension lines: three canopy gores converge into the target at (54,66) -->
+    <path
+        android:pathData="M35.2,48.5 L49.0,61.36 M54,47.5 L54,59.2 M72.8,48.5 L59.0,61.36"
+        android:strokeColor="#FFF2F6FF"
+        android:strokeWidth="2.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+
+    <!-- Left canopy lobe -->
+    <path
+        android:fillColor="#FFF2F6FF"
+        android:pathData="M40.0,27.45 A27.5,24 0 0 0 26.9,44.6 C26.3,45.8 26.5,47.1 27.5,47.7 C29.6,48.9 33.2,49.5 35.6,49.1 C38.0,48.7 40.2,47.2 40.7,45.2 L40.9,31.4 C40.9,29.6 40.7,28.2 40.0,27.45 Z" />
+
+    <!-- Right canopy lobe -->
+    <path
+        android:fillColor="#FFF2F6FF"
+        android:pathData="M68.0,27.45 A27.5,24 0 0 1 81.1,44.6 C81.7,45.8 81.5,47.1 80.5,47.7 C78.4,48.9 74.8,49.5 72.4,49.1 C70.0,48.7 67.8,47.2 67.3,45.2 L67.1,31.4 C67.1,29.6 67.3,28.2 68.0,27.45 Z" />
+
+    <!-- Center canopy lobe (live-signal cyan) -->
+    <path
+        android:fillColor="#FF5EE7F7"
+        android:pathData="M54,24 C60,24 64.3,29.4 64.3,35.8 L64.3,43.2 C64.3,46.1 62.1,48.2 59.3,48.2 L48.7,48.2 C45.9,48.2 43.7,46.1 43.7,43.2 L43.7,35.8 C43.7,29.4 48,24 54,24 Z" />
+
+    <!-- Target ring (centre 54,66; radius 6.8; stroke 3.2) -->
+    <path
+        android:pathData="M54,59.2 A6.8,6.8 0 1 1 54,72.8 A6.8,6.8 0 1 1 54,59.2 Z"
+        android:strokeColor="#FFFF8A4C"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round" />
+
+    <!-- Target dot (centre 54,66; radius 2.8) -->
+    <path
+        android:fillColor="#FFFF8A4C"
+        android:pathData="M51.2,66 A2.8,2.8 0 1 1 56.8,66 A2.8,2.8 0 1 1 51.2,66 Z" />
+
+    <!-- Cyan pointer chevron -->
+    <path
+        android:pathData="M46.8,78.4 L54,84.4 L61.2,78.4"
+        android:strokeColor="#FF5EE7F7"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>
