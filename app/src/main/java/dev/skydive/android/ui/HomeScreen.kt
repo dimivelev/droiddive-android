@@ -131,6 +131,7 @@ fun HomeScreen(
                     onGoLive = onGoLive,
                     onStop = onStop,
                     onToggleMute = onToggleMute,
+                    interruptMode = state.isSpeakingInterrupt(),
                 )
 
                 if (guidance != null) {
@@ -260,7 +261,11 @@ private fun HeroSection(
         }
         AgentPhase.SPEAKING -> {
             title = "Speaking…"
-            hint = framesHint(state.framesSent)
+            hint = if (state.micMuted) {
+                framesHint(state.framesSent)
+            } else {
+                "Tap the interrupt button to cut in and speak"
+            }
         }
         AgentPhase.ERROR -> {
             title = "Something went wrong"
@@ -404,11 +409,27 @@ private fun PrivacyFootnote(modifier: Modifier = Modifier) {
                 .size(14.dp),
         )
         Spacer(Modifier.width(8.dp))
-        Text(
-            text = "While live, your microphone and screen are streamed to Google's Gemini API. Secure windows may appear black. Stop any time.",
-            style = MaterialTheme.typography.labelSmall,
-            color = cs.onSurfaceVariant,
-            lineHeight = 16.sp,
-        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "While live, your microphone and screen are streamed to Google's Gemini API. Secure windows may appear black. Stop any time.",
+                style = MaterialTheme.typography.labelSmall,
+                color = cs.onSurfaceVariant,
+                lineHeight = 16.sp,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "Captured frames skip the Skydive HUD and ink on Android 14+ with Accessibility on (no flicker); on older versions the HUD may appear.",
+                style = MaterialTheme.typography.labelSmall,
+                color = cs.onSurfaceVariant,
+                lineHeight = 16.sp,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "While Skydive speaks, tapping the mic button interrupts it; when it's quiet, the same button mutes or unmutes.",
+                style = MaterialTheme.typography.labelSmall,
+                color = cs.onSurfaceVariant,
+                lineHeight = 16.sp,
+            )
+        }
     }
 }

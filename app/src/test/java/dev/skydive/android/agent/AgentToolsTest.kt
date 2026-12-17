@@ -172,6 +172,43 @@ class AgentToolsTest {
         val drawDescription = draw["description"]!!.jsonPrimitive.content
         assertTrue(drawDescription.contains("defaults 200,120"))
         assertTrue(drawDescription.contains("defaults x+150,y+150"))
+
+        val tapDescription = tap["description"]!!.jsonPrimitive.content
+        for (phrase in
+            listOf(
+                "tap_text",
+                "get_ui_tree",
+                "center",
+                "28dp",
+                "actual_x",
+                "actual_y",
+                "target",
+                "last resort",
+            )
+        ) {
+            assertTrue("tap description missing '$phrase'", tapDescription.contains(phrase))
+        }
+        val longPressDescription = longPress["description"]!!.jsonPrimitive.content
+        for (phrase in
+            listOf("get_ui_tree", "center", "28dp", "actual_x", "actual_y", "target", "last resort")
+        ) {
+            assertTrue("long_press description missing '$phrase'", longPressDescription.contains(phrase))
+        }
+        val getUiTreeDescription = getUiTree["description"]!!.jsonPrimitive.content
+        for (phrase in
+            listOf(
+                "before tapping icons",
+                "unlabeled",
+                "center coordinates",
+                "Default interactive_only is true",
+            )
+        ) {
+            assertTrue("get_ui_tree description missing '$phrase'", getUiTreeDescription.contains(phrase))
+        }
+        val tapTextDescription = tapText["description"]!!.jsonPrimitive.content
+        for (phrase in listOf("Preferred whenever a label is readable", "gesture at the node center")) {
+            assertTrue("tap_text description missing '$phrase'", tapTextDescription.contains(phrase))
+        }
     }
 
     @Test
@@ -211,13 +248,26 @@ class AgentToolsTest {
                 "draw_annotation",
                 "keep ink minimal",
                 "clear_annotations",
+                "tap_text first",
+                "center",
+                "28dp",
+                "snapped",
+                "actual_x",
+                "actual_y",
+                "target",
+                "last resort",
+                "fresh screen frame",
+                "re-inspect",
+                "Skydive HUD pill",
+                "ignore it",
+                "never tap, type into, or annotate it",
             )
         for (phrase in requiredPhrases) {
             assertTrue("Missing prompt guardrail: $phrase", prompt.contains(phrase))
         }
         assertFalse(prompt.contains("```"))
         assertFalse(prompt.contains("## "))
-        assertTrue(prompt.split(Regex("\\s+")).filter { it.isNotBlank() }.size <= 420)
+        assertTrue(prompt.split(Regex("\\s+")).filter { it.isNotBlank() }.size <= 480)
     }
 
     @Test
@@ -230,7 +280,7 @@ class AgentToolsTest {
         assertTrue(prompt.contains("\n\nUser preferences:\nPrefer Spanish.\nKeep replies extra short."))
         assertTrue(prompt.endsWith("Keep replies extra short."))
         val base = prompt.substringBefore("\n\nUser preferences:")
-        assertTrue(base.split(Regex("\\s+")).filter { it.isNotBlank() }.size <= 420)
+        assertTrue(base.split(Regex("\\s+")).filter { it.isNotBlank() }.size <= 480)
     }
 
     @Test
@@ -244,7 +294,7 @@ class AgentToolsTest {
         for (level in ThinkingLevel.values()) {
             val prompt = SystemPrompt.build(AppSettings(thinkingLevel = level))
             assertTrue(prompt.startsWith("You are Skydive"))
-            assertTrue(prompt.split(Regex("\\s+")).filter { it.isNotBlank() }.size <= 420)
+            assertTrue(prompt.split(Regex("\\s+")).filter { it.isNotBlank() }.size <= 480)
         }
     }
 }

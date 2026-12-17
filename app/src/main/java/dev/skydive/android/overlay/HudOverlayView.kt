@@ -100,6 +100,7 @@ class HudOverlayView(
         private val COLOR_BUTTON_BG = 0x14FFFFFF
         private val COLOR_PRESSED_BG = 0x33FFFFFF
         private val COLOR_RED_BG = 0x26FF5C5C
+        private val COLOR_CYAN_BG = 0x335EE7F7
         private val COLOR_CAPTION_BG = 0x14FFFFFF
         private val WHITESPACE_REGEX = Regex("\\s+")
         private val CAMEL_CASE_REGEX = Regex("(?<=[a-z0-9])(?=[A-Z])|[\\s_\\-]+")
@@ -125,6 +126,8 @@ class HudOverlayView(
 
     // ---- UI state (main thread only) ----
     private var lastState: AgentUiState = AgentUiState()
+    /** False until the first [render] pass completes, so identical initial states still apply. */
+    private var renderInitialized: Boolean = false
     /** 0 = collapsed, 1 = captions (max 2 lines), 2 = captions (max 5 lines). */
     private var expandLevel: Int = 0
     private var captionNeedsMore: Boolean = false
@@ -150,6 +153,13 @@ class HudOverlayView(
     }
 
     private val dotView = PulseDotView(context)
+
+    private val statusColumn = LinearLayout(context).apply {
+        orientation = VERTICAL
+        gravity = Gravity.CENTER_VERTICAL
+        clipToPadding = false
+    }
+
     private val statusText = TextView(context).apply {
         setTextColor(COLOR_TEXT)
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
@@ -160,6 +170,24 @@ class HudOverlayView(
         gravity = Gravity.CENTER_VERTICAL
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
     }
+
+    /**
+     * Small second line inside the pill, used while the agent is speaking to advertise manual
+     * interrupt ("Tap mic to interrupt"). Hidden (INVISIBLE) with empty text otherwise.
+     */
+    private val hintText = TextView(context).apply {
+        setTextColor(COLOR_SECONDARY)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+        typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+        includeFontPadding = false
+        setLineSpacing(0f, 0.95f)
+        maxLines = 2
+        ellipsize = TextUtils.TruncateAt.END
+        gravity = Gravity.START or Gravity.CENTER_VERTICAL
+        visibility = View.INVISIBLE
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+    }
+
     private val micButton = HudIconButton(context, HudIcon.MIC)
     private val appButton = HudIconButton(context, HudIcon.APP)
     private val expandButton = HudIconButton(context, HudIcon.EXPAND)
@@ -228,11 +256,21 @@ class HudOverlayView(
         }
         dotView.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
 
-        statusText.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+        statusColumn.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
             gravity = Gravity.CENTER_VERTICAL
             marginStart = dpInt(2f)
             marginEnd = dpInt(2f)
         }
+        statusText.layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+        )
+        hintText.layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+        )
+        statusColumn.addView(statusText)
+        statusColumn.addView(hintText)
 
         // 48dp touch targets (accessibility) fit inside the 56dp pill row.
         val buttonSize = dpInt(48f)
@@ -245,7 +283,7 @@ class HudOverlayView(
         stopButton.layoutParams = buttonParams()
 
         row.addView(dotView)
-        row.addView(statusText)
+        row.addView(statusColumn)
         row.addView(micButton)
         row.addView(appButton)
         row.addView(expandButton)
@@ -291,6 +329,11 @@ class HudOverlayView(
         if (!uiReady) return
 
         val previous = lastState
+        // Repeated identical states (e.g. the session republishing on unrelated events) must not
+        // trigger layout/redraw churn: the HUD should never blink or flicker by itself.
+        if (renderInitialized && state == previous) return
+        renderInitialized = true
+
         val enteringErrorWithMessage = state.phase == AgentPhase.ERROR &&
             !state.lastError.isNullOrBlank() &&
             (previous.phase != AgentPhase.ERROR || previous.lastError != state.lastError)
@@ -309,12 +352,41 @@ class HudOverlayView(
         backgroundDrawable.setStroke(dpInt(if (state.phase == AgentPhase.ERROR) 2f else 1.5f), accent)
         dotView.color = accent
 
+        val speaking = state.phase == AgentPhase.SPEAKING
         val activeSession = state.phase != AgentPhase.IDLE && state.phase != AgentPhase.ERROR
-        micButton.setMicAppearance(muted = state.micMuted, active = activeSession)
-        micButton.contentDescription = if (state.micMuted) "Unmute microphone" else "Mute microphone"
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            micButton.stateDescription = if (state.micMuted) "Muted" else "Unmuted"
+
+        // While speaking, the mic button is an interrupt control (unless muted, which keeps the
+        // muted style). The session's toggleMute() decides interrupt vs mute behavior.
+        micButton.setMicAppearance(
+            muted = state.micMuted,
+            active = activeSession,
+            speaking = speaking,
+        )
+        micButton.contentDescription = when {
+            state.micMuted -> "Unmute microphone"
+            speaking -> "Interrupt speaking"
+            else -> "Mute microphone"
         }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            micButton.stateDescription = when {
+                state.micMuted -> "Muted"
+                speaking -> "Speaking, tap to interrupt"
+                else -> "Unmuted"
+            }
+        }
+
+        // Second pill line: clear manual-interrupt hint while the agent voice is playing.
+        val fontScale = resources.configuration.fontScale
+        val hintMaxLines = if (fontScale >= 1.3f) 1 else 2
+        if (hintText.maxLines != hintMaxLines) hintText.maxLines = hintMaxLines
+        val hint = when {
+            !speaking || fontScale >= 1.8f -> ""
+            state.micMuted -> "Microphone muted"
+            else -> "Tap mic to interrupt"
+        }
+        if (hintText.text.toString() != hint) hintText.text = hint
+        val hintVisibility = if (hint.isEmpty()) View.INVISIBLE else View.VISIBLE
+        if (hintText.visibility != hintVisibility) hintText.visibility = hintVisibility
 
         pulseDesired = state.phase == AgentPhase.LIVE ||
             state.phase == AgentPhase.SPEAKING ||
@@ -323,7 +395,6 @@ class HudOverlayView(
         updatePulse()
 
         refreshCaption()
-        if (expandLevel > 0) requestLayout()
         invalidate()
     }
 
@@ -390,7 +461,11 @@ class HudOverlayView(
         AgentPhase.CONNECTING -> "Connecting to Gemini…"
         AgentPhase.LIVE -> if (state.micMuted) "Microphone muted." else "Listening…"
         AgentPhase.THINKING -> toolLabelOrNull(state.activeTool) ?: "Thinking…"
-        AgentPhase.SPEAKING -> "Speaking…"
+        AgentPhase.SPEAKING -> if (state.micMuted) {
+            "Speaking — microphone muted."
+        } else {
+            "Speaking — tap mic to interrupt."
+        }
         AgentPhase.ERROR -> "Something went wrong."
     }
 
@@ -548,7 +623,11 @@ class HudOverlayView(
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        if (uiReady) host?.onHudConfigurationChanged()
+        if (!uiReady) return
+        // Re-apply hint line budget / text for the new font scale or orientation.
+        renderInitialized = false
+        render(lastState)
+        host?.onHudConfigurationChanged()
     }
 
     override fun onAttachedToWindow() {
@@ -719,6 +798,7 @@ class HudOverlayView(
             if (icon == HudIcon.STOP) COLOR_RED_BG else COLOR_BUTTON_BG
         private var micMuted: Boolean = false
         private var micActive: Boolean = false
+        private var micSpeaking: Boolean = false
         private var chevronUp: Boolean = false
 
         init {
@@ -733,16 +813,22 @@ class HudOverlayView(
             }
         }
 
-        fun setMicAppearance(muted: Boolean, active: Boolean) {
-            if (micMuted == muted && micActive == active) return
+        fun setMicAppearance(muted: Boolean, active: Boolean, speaking: Boolean = false) {
+            if (micMuted == muted && micActive == active && micSpeaking == speaking) return
             micMuted = muted
             micActive = active
+            micSpeaking = speaking
+            val interrupt = speaking && !muted
             iconColor = when {
                 muted -> COLOR_RED
-                active -> COLOR_CYAN
+                interrupt || active -> COLOR_CYAN
                 else -> COLOR_SECONDARY
             }
-            bgColor = if (muted) COLOR_RED_BG else COLOR_BUTTON_BG
+            bgColor = when {
+                muted -> COLOR_RED_BG
+                interrupt -> COLOR_CYAN_BG
+                else -> COLOR_BUTTON_BG
+            }
             invalidate()
         }
 
@@ -768,9 +854,18 @@ class HudOverlayView(
             val cy = height / 2f
             val radius = minOf(width, height) / 2f - dp(4f)
 
+            val drawRadius = radius.coerceAtLeast(0f)
+            val interruptStyle = icon == HudIcon.MIC && !micMuted && micSpeaking
             paint.style = Paint.Style.FILL
             paint.color = if (isPressed) COLOR_PRESSED_BG else bgColor
-            canvas.drawCircle(cx, cy, radius.coerceAtLeast(0f), paint)
+            canvas.drawCircle(cx, cy, drawRadius, paint)
+            if (interruptStyle) {
+                // Accent ring marks the mic button as the active "interrupt speaking" control.
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = dp(1.6f)
+                paint.color = withAlpha(COLOR_CYAN, 0.9f)
+                canvas.drawCircle(cx, cy, drawRadius, paint)
+            }
 
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = strokeWidth
@@ -801,7 +896,30 @@ class HudOverlayView(
                 paint.color = COLOR_RED
                 paint.strokeWidth = dp(2f)
                 canvas.drawLine(cx - dp(7f), cy + dp(8f), cx + dp(7f), cy - dp(8f), paint)
+            } else if (micSpeaking) {
+                drawInterruptBadge(canvas, cx, cy)
             }
+        }
+
+        /** Small stop-square badge over the mic glyph, shown while the agent is speaking. */
+        private fun drawInterruptBadge(canvas: Canvas, cx: Float, cy: Float) {
+            val bx = cx + dp(7f)
+            val by = cy + dp(6f)
+            paint.style = Paint.Style.FILL
+            // Opaque card-colored disc knocks out the mic arc underneath so the badge reads cleanly.
+            paint.color = COLOR_BG
+            canvas.drawCircle(bx, by, dp(5.4f), paint)
+            paint.color = COLOR_CYAN
+            val half = dp(3.2f)
+            canvas.drawRoundRect(
+                bx - half,
+                by - half,
+                bx + half,
+                by + half,
+                dp(1.2f),
+                dp(1.2f),
+                paint,
+            )
         }
 
         private fun drawApp(canvas: Canvas, cx: Float, cy: Float) {

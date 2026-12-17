@@ -60,6 +60,10 @@ object LiveProtocol {
      * - `proactivity` is omitted unless `settings.proactiveVideo` is true (avoids redundant setup
      *   fields); when enabled, both `proactiveAudio: true` and `proactiveVideo: true` are sent.
      * - `sessionResumption` is only included when [sessionResumptionHandle] is non-blank.
+     * - `realtimeInputConfig` keeps automatic activity detection enabled with low start/end speech
+     *   sensitivity, 80 ms prefix padding and 650 ms silence duration to suppress false/echo VAD
+     *   triggers (alpha.2), with `activityHandling: START_OF_ACTIVITY_INTERRUPTS` (barge-in) and
+     *   `turnCoverage: TURN_INCLUDES_AUDIO_ACTIVITY_AND_ALL_VIDEO`.
      * - [tools] may be either already-wrapped `Tool` objects (e.g. `[{"functionDeclarations": [...]}]`)
      *   or raw function declarations from `AgentToolCatalog.declarations(...)`; raw declarations are
      *   wrapped in a single `{"functionDeclarations": [...]}` Tool as required by the Live API.
@@ -128,8 +132,13 @@ object LiveProtocol {
                         "automaticActivityDetection",
                         buildJsonObject {
                             put("disabled", false)
+                            put("startOfSpeechSensitivity", "START_SENSITIVITY_LOW")
+                            put("endOfSpeechSensitivity", "END_SENSITIVITY_LOW")
+                            put("prefixPaddingMs", 80)
+                            put("silenceDurationMs", 650)
                         },
                     )
+                    put("activityHandling", "START_OF_ACTIVITY_INTERRUPTS")
                     put("turnCoverage", "TURN_INCLUDES_AUDIO_ACTIVITY_AND_ALL_VIDEO")
                 },
             )

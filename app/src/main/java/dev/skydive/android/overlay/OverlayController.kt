@@ -38,9 +38,15 @@ import java.util.concurrent.TimeUnit
  *
  * Threading: every public method may be called from any thread. Window operations run on the main
  * thread, executed synchronously (posted + `CountDownLatch`, executed inline when already on main)
- * so callers observe deterministic ordering. [withOverlaysHidden] runs its block on the main
- * immediate dispatcher with both overlay views set `INVISIBLE` so MediaProjection frames do not
- * contain our own UI.
+ * so callers observe deterministic ordering.
+ *
+ * Capture support:
+ * - [withInkHiddenIfNeeded] is the MediaProjection fallback: it hides ONLY the ink window, only
+ *   when it actually has ink/ripples, runs the capture block on [Dispatchers.IO], and restores ink
+ *   on `NonCancellable + Main.immediate`. The HUD is never hidden, so the floating pill never
+ *   blinks at 1 Hz while capturing.
+ * - [withOverlaysHidden] is kept for compatibility; it temporarily hides both HUD and ink (60ms
+ *   settle) and therefore causes visible HUD blanking. Do not use it in the frame loop.
  *
  * Permission: if `Settings.canDrawOverlays` is false, operations no-op gracefully and visibility
  * flags remain false. `BadTokenException` / `SecurityException` / `IllegalStateException` from
@@ -70,6 +76,9 @@ class OverlayController(
 
         /** Time overlays stay invisible before a capture runs (~3-4 frames at 60Hz). */
         const val OVERLAY_HIDE_SETTLE_MS: Long = 60L
+
+        /** Time the ink-only overlay stays invisible before a MediaProjection capture (~2 frames). */
+        const val INK_HIDE_SETTLE_MS: Long = 40L
 
         private const val HUD_WIDTH_DP = 336f
         private const val HUD_TOP_OFFSET_DP = 72f
@@ -294,15 +303,19 @@ class OverlayController(
     // ---------------------------------------------------------------------------------------------
 
     /**
-     * Runs [block] while both overlay windows are invisible so they cannot appear in
-     * MediaProjection frames.
+     * Compatibility capture helper: runs [block] on [Dispatchers.IO] while **both** overlay
+     * windows (HUD and ink) are temporarily invisible so they cannot appear in MediaProjection
+     * frames.
      *
      * The views are set `View.INVISIBLE` on the main thread, we wait [OVERLAY_HIDE_SETTLE_MS]
-     * (60ms, ~2-4 frames) if anything was actually hidden, then run [block] on
-     * [Dispatchers.IO] (frame conversion + JPEG encoding must never block the main thread), then
-     * restore only what this call hid (user-hidden overlays stay hidden). If an overlay is shown
-     * or hidden while [block] runs, the requested logical state wins on restore. Overlapping
-     * calls are serialized by [captureGate].
+     * (60ms, ~2-4 frames) if anything was actually hidden, then run [block] on [Dispatchers.IO]
+     * (frame conversion + JPEG encoding must never block the main thread), then restore only what
+     * this call hid on `NonCancellable + Main.immediate` (user-hidden overlays stay hidden). If an
+     * overlay is shown or hidden while [block] runs, the requested logical state wins on restore.
+     * Overlapping capture calls are serialized by [captureGate].
+     *
+     * Prefer [withInkHiddenIfNeeded] for frame capture: hiding the HUD makes the pill visibly
+     * blink at 1 Hz. Do not call this (or [withInkHiddenIfNeeded]) from inside [block].
      *
      * Caveat: the 60ms delay is a pragmatic frame-settle heuristic; a very slow device could
      * still produce one frame with stale overlay pixels.
@@ -311,34 +324,95 @@ class OverlayController(
         captureGate.withLock {
             var hidHud = false
             var hidInk = false
-            withContext(Dispatchers.Main.immediate) {
-                if (!destroyed) {
-                    val hView = hudView
-                    if (!tempHiddenHud && hudAdded && hudShown && hView != null && hView.visibility == View.VISIBLE) {
-                        tempHiddenHud = true
-                        hView.visibility = View.INVISIBLE
-                        hidHud = true
-                    }
-                    val iView = inkView
-                    if (!tempHiddenInk && inkAdded && inkShown && iView != null && iView.visibility == View.VISIBLE) {
-                        tempHiddenInk = true
-                        iView.visibility = View.INVISIBLE
-                        hidInk = true
-                    }
-                    if (hidHud || hidInk) delay(OVERLAY_HIDE_SETTLE_MS)
-                }
-            }
             try {
+                withContext(Dispatchers.Main.immediate) {
+                    if (!destroyed) {
+                        val hView = hudView
+                        if (!tempHiddenHud && hudAdded && hudShown && hView != null && hView.visibility == View.VISIBLE) {
+                            tempHiddenHud = true
+                            hView.visibility = View.INVISIBLE
+                            hidHud = true
+                        }
+                        val iView = inkView
+                        if (!tempHiddenInk && inkAdded && inkShown && iView != null && iView.visibility == View.VISIBLE) {
+                            tempHiddenInk = true
+                            iView.visibility = View.INVISIBLE
+                            hidInk = true
+                        }
+                        if (hidHud || hidInk) delay(OVERLAY_HIDE_SETTLE_MS)
+                    }
+                }
                 withContext(Dispatchers.IO) { block() }
             } finally {
-                withContext(NonCancellable + Dispatchers.Main.immediate) {
-                    if (hidHud) {
-                        tempHiddenHud = false
-                        hudView?.let { view ->
-                            view.visibility = if (!destroyed && hudAdded && hudShown) View.VISIBLE else View.GONE
+                if (hidHud || hidInk) {
+                    withContext(NonCancellable + Dispatchers.Main.immediate) {
+                        if (hidHud) {
+                            tempHiddenHud = false
+                            hudView?.let { view ->
+                                view.visibility = if (!destroyed && hudAdded && hudShown) View.VISIBLE else View.GONE
+                            }
+                        }
+                        if (hidInk) {
+                            tempHiddenInk = false
+                            inkView?.let { view ->
+                                view.visibility = if (!destroyed && inkAdded && inkShown) View.VISIBLE else View.GONE
+                            }
                         }
                     }
-                    if (hidInk) {
+                }
+            }
+        }
+
+    /**
+     * Frame-capture helper that **never hides the HUD**. Used by the MediaProjection fallback
+     * path so the floating pill stays visible in every captured frame (it cannot "blink").
+     *
+     * Behavior:
+     * - Serialized with other capture calls via [captureGate].
+     * - Ink is hidden (`View.INVISIBLE` on `Dispatchers.Main.immediate`) **only** when all of:
+     *   controller not destroyed, ink window added and shown, not already temporarily hidden,
+     *   view currently `VISIBLE`, and [InkOverlayView.hasVisibleContent] reports at least one
+     *   persistent shape or non-expired ripple. In that case we wait [INK_HIDE_SETTLE_MS] (40ms,
+     *   ~2 frames) so the compositor drops the ink layer before grabbing the frame.
+     * - If there is no visible ink/ripple content, [block] runs immediately with no hide and no
+     *   settle delay.
+     * - [block] always runs on [Dispatchers.IO] (frame conversion + JPEG encoding must not block
+     *   the main thread).
+     * - When ink was hidden it is restored on `NonCancellable + Dispatchers.Main.immediate` in
+     *   `finally`, even on cancellation or failure. If ink was shown/hidden while [block] ran, the
+     *   requested logical state wins (visible only if still added + shown).
+     *
+     * Ripples are transient and keep aging on their wall-clock start timestamps; if one expires
+     * while ink is hidden it simply is not drawn when ink returns.
+     *
+     * Do not call this (or [withOverlaysHidden]) from inside [block]: [captureGate] is a
+     * non-reentrant mutex.
+     */
+    suspend fun <T> withInkHiddenIfNeeded(block: suspend () -> T): T =
+        captureGate.withLock {
+            var hidInk = false
+            try {
+                withContext(Dispatchers.Main.immediate) {
+                    if (!destroyed) {
+                        val view = inkView
+                        if (!tempHiddenInk &&
+                            inkAdded &&
+                            inkShown &&
+                            view != null &&
+                            view.visibility == View.VISIBLE &&
+                            view.hasVisibleContent()
+                        ) {
+                            tempHiddenInk = true
+                            view.visibility = View.INVISIBLE
+                            hidInk = true
+                            delay(INK_HIDE_SETTLE_MS)
+                        }
+                    }
+                }
+                withContext(Dispatchers.IO) { block() }
+            } finally {
+                if (hidInk) {
+                    withContext(NonCancellable + Dispatchers.Main.immediate) {
                         tempHiddenInk = false
                         inkView?.let { view ->
                             view.visibility = if (!destroyed && inkAdded && inkShown) View.VISIBLE else View.GONE

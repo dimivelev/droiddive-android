@@ -6,6 +6,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -31,6 +32,8 @@ class LiveProtocolTest {
     private fun JsonObject.str(key: String): String = getValue(key).jsonPrimitive.content
 
     private fun JsonObject.bool(key: String): Boolean = getValue(key).jsonPrimitive.boolean
+
+    private fun JsonObject.int(key: String): Int = getValue(key).jsonPrimitive.int
 
     private fun noTools(): JsonArray = JsonArray(emptyList())
 
@@ -95,7 +98,27 @@ class LiveProtocolTest {
         assertEquals(0, setup.obj("outputAudioTranscription").size)
 
         val realtimeInputConfig = setup.obj("realtimeInputConfig")
-        assertFalse(realtimeInputConfig.obj("automaticActivityDetection").bool("disabled"))
+        assertEquals(
+            setOf("automaticActivityDetection", "activityHandling", "turnCoverage"),
+            realtimeInputConfig.keys,
+        )
+        val automaticActivityDetection = realtimeInputConfig.obj("automaticActivityDetection")
+        assertEquals(
+            setOf(
+                "disabled",
+                "startOfSpeechSensitivity",
+                "endOfSpeechSensitivity",
+                "prefixPaddingMs",
+                "silenceDurationMs",
+            ),
+            automaticActivityDetection.keys,
+        )
+        assertFalse(automaticActivityDetection.bool("disabled"))
+        assertEquals("START_SENSITIVITY_LOW", automaticActivityDetection.str("startOfSpeechSensitivity"))
+        assertEquals("END_SENSITIVITY_LOW", automaticActivityDetection.str("endOfSpeechSensitivity"))
+        assertEquals(80, automaticActivityDetection.int("prefixPaddingMs"))
+        assertEquals(650, automaticActivityDetection.int("silenceDurationMs"))
+        assertEquals("START_OF_ACTIVITY_INTERRUPTS", realtimeInputConfig.str("activityHandling"))
         assertEquals(
             "TURN_INCLUDES_AUDIO_ACTIVITY_AND_ALL_VIDEO",
             realtimeInputConfig.str("turnCoverage"),
@@ -104,6 +127,38 @@ class LiveProtocolTest {
         assertFalse(setup.containsKey("proactivity"))
         assertFalse(setup.containsKey("sessionResumption"))
         assertTrue(setup.obj("contextWindowCompression").containsKey("slidingWindow"))
+    }
+
+    @Test
+    fun buildSetup_vadTuningStaysStableAcrossThinkingLevelsAndProactivity() {
+        val expectedVad =
+            parseObject(
+                """
+                {
+                  "disabled": false,
+                  "startOfSpeechSensitivity": "START_SENSITIVITY_LOW",
+                  "endOfSpeechSensitivity": "END_SENSITIVITY_LOW",
+                  "prefixPaddingMs": 80,
+                  "silenceDurationMs": 650
+                }
+                """.trimIndent(),
+            )
+        for (level in ThinkingLevel.entries) {
+            val realtimeInputConfig =
+                LiveProtocol
+                    .buildSetup(
+                        AppSettings(thinkingLevel = level, proactiveVideo = level != ThinkingLevel.MINIMAL),
+                        noTools(),
+                        "sys",
+                    ).obj("setup")
+                    .obj("realtimeInputConfig")
+            assertEquals(expectedVad, realtimeInputConfig.obj("automaticActivityDetection"))
+            assertEquals("START_OF_ACTIVITY_INTERRUPTS", realtimeInputConfig.str("activityHandling"))
+            assertEquals(
+                "TURN_INCLUDES_AUDIO_ACTIVITY_AND_ALL_VIDEO",
+                realtimeInputConfig.str("turnCoverage"),
+            )
+        }
     }
 
     @Test

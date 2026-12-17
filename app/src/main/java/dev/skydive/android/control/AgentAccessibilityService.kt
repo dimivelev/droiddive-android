@@ -10,18 +10,42 @@ import android.graphics.Path
 import android.graphics.Point
 import android.graphics.PointF
 import android.graphics.Rect
+import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.util.DisplayMetrics
+import android.view.Display
+import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.roundToInt
 import kotlin.coroutines.resume
+
+/**
+ * Result of a smart tap/long-press attempt. Coordinates are full-display pixels.
+ * [actualX]/[actualY] are the real hit point (snapped control center or clamped requested point);
+ * [method] is one of click_node, long_click_node, gesture_center, gesture_raw (or a failure tag).
+ */
+data class TapOutcome(
+    val ok: Boolean,
+    val actualX: Int,
+    val actualY: Int,
+    val requestedX: Int,
+    val requestedY: Int,
+    val snapped: Boolean,
+    val label: String?,
+    val className: String?,
+    val viewId: String?,
+    val method: String,
+)
 
 /**
  * Skydive's accessibility service: the only component that can observe and operate other apps.
@@ -45,6 +69,7 @@ class AgentAccessibilityService : AccessibilityService() {
         private set
 
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val safetyPolicy = SafetyPolicy()
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -137,6 +162,236 @@ class AgentAccessibilityService : AccessibilityService() {
         return dispatchStroke(path, duration)
     }
 
+    // ---------------------------------------------------------------------------------------------
+    // Smart tap (accessibility-aware snapping)
+    // ---------------------------------------------------------------------------------------------
+
+    private data class Candidate(val info: AccessibilityNodeInfo, val snap: SnapNode)
+
+    /**
+     * Taps or long-presses near (xPx, yPx), snapping to the best interactive accessibility control
+     * within [tolerancePx] when one is available.
+     *
+     * - Tap: a clickable target uses ACTION_CLICK (`click_node`), falling back to a gesture at the
+     *   target's visible-rect center (`gesture_center`). Checkable/editable-only targets go straight
+     *   to the center gesture. ACTION_CLICK on an editable focuses it; if the action fails, the
+     *   center gesture still focuses it. Never taps elsewhere after a snap.
+     * - Long press: dispatches a gesture at the target center for the requested duration
+     *   (`gesture_center`); only if that gesture fails and the target is long-clickable does it try
+     *   ACTION_LONG_CLICK (`long_click_node`), because ACTION_LONG_CLICK ignores duration.
+     * - No candidate: raw gesture at the clamped request (`gesture_raw`, `snapped=false`).
+     *
+     * Never throws (except coroutine cancellation) and recycles all collected nodes.
+     */
+    suspend fun smartTap(
+        xPx: Float,
+        yPx: Float,
+        tolerancePx: Float,
+        longPress: Boolean = false,
+        durationMs: Long = 700L,
+    ): TapOutcome {
+        val safeDuration = durationMs.coerceIn(MIN_LONG_PRESS_MS, MAX_LONG_PRESS_MS)
+        val requested = clampIntPoint(xPx, yPx)
+            ?: return TapOutcome(
+                ok = false,
+                actualX = 0,
+                actualY = 0,
+                requestedX = 0,
+                requestedY = 0,
+                snapped = false,
+                label = null,
+                className = null,
+                viewId = null,
+                method = METHOD_INVALID,
+            )
+        if (current !== this) {
+            return TapOutcome(
+                ok = false,
+                actualX = requested.x,
+                actualY = requested.y,
+                requestedX = requested.x,
+                requestedY = requested.y,
+                snapped = false,
+                label = null,
+                className = null,
+                viewId = null,
+                method = METHOD_UNAVAILABLE,
+            )
+        }
+
+        var candidates: List<Candidate> = emptyList()
+        try {
+            candidates = try {
+                collectSmartTapCandidates()
+            } catch (c: CancellationException) {
+                throw c
+            } catch (_: Throwable) {
+                emptyList()
+            }
+            val tolerance = if (tolerancePx.isFinite()) {
+                tolerancePx.roundToInt().coerceAtLeast(0)
+            } else {
+                0
+            }
+            val choice = try {
+                TapSnapper.chooseTarget(
+                    xPx = requested.x,
+                    yPx = requested.y,
+                    nodes = candidates.map { it.snap },
+                    tolerancePx = tolerance,
+                    longPress = longPress,
+                )
+            } catch (_: Throwable) {
+                null
+            }
+
+            val candidate = choice?.let { candidates.getOrNull(it.node.index) }
+            if (choice != null && candidate != null) {
+                val center = clampIntPoint(choice.centerX.toFloat(), choice.centerY.toFloat())
+                    ?: Point(choice.centerX, choice.centerY)
+                val label = choice.node.label
+                val className = choice.node.className
+                val viewId = choice.node.viewId
+
+                if (!longPress) {
+                    val clicked = try {
+                        tryClickChosen(candidate.info)
+                    } catch (_: Throwable) {
+                        false
+                    }
+                    if (clicked) {
+                        return TapOutcome(
+                            ok = true,
+                            actualX = center.x,
+                            actualY = center.y,
+                            requestedX = requested.x,
+                            requestedY = requested.y,
+                            snapped = true,
+                            label = label,
+                            className = className,
+                            viewId = viewId,
+                            method = METHOD_CLICK_NODE,
+                        )
+                    }
+                    val gestureOk = try {
+                        dispatchStroke(
+                            singlePointPath(center.x.toFloat(), center.y.toFloat()),
+                            TAP_DURATION_MS,
+                        )
+                    } catch (_: Throwable) {
+                        false
+                    }
+                    return TapOutcome(
+                        ok = gestureOk,
+                        actualX = center.x,
+                        actualY = center.y,
+                        requestedX = requested.x,
+                        requestedY = requested.y,
+                        snapped = true,
+                        label = label,
+                        className = className,
+                        viewId = viewId,
+                        method = METHOD_GESTURE_CENTER,
+                    )
+                }
+
+                // Long press: honor duration with a center gesture first; ACTION_LONG_CLICK is
+                // duration-less and only used as a fallback when the gesture fails.
+                val gestureOk = try {
+                    dispatchStroke(
+                        singlePointPath(center.x.toFloat(), center.y.toFloat()),
+                        safeDuration,
+                    )
+                } catch (_: Throwable) {
+                    false
+                }
+                if (gestureOk) {
+                    return TapOutcome(
+                        ok = true,
+                        actualX = center.x,
+                        actualY = center.y,
+                        requestedX = requested.x,
+                        requestedY = requested.y,
+                        snapped = true,
+                        label = label,
+                        className = className,
+                        viewId = viewId,
+                        method = METHOD_GESTURE_CENTER,
+                    )
+                }
+                val longClicked = try {
+                    tryLongClickChosen(candidate.info)
+                } catch (_: Throwable) {
+                    false
+                }
+                if (longClicked) {
+                    return TapOutcome(
+                        ok = true,
+                        actualX = center.x,
+                        actualY = center.y,
+                        requestedX = requested.x,
+                        requestedY = requested.y,
+                        snapped = true,
+                        label = label,
+                        className = className,
+                        viewId = viewId,
+                        method = METHOD_LONG_CLICK_NODE,
+                    )
+                }
+                return TapOutcome(
+                    ok = false,
+                    actualX = center.x,
+                    actualY = center.y,
+                    requestedX = requested.x,
+                    requestedY = requested.y,
+                    snapped = true,
+                    label = label,
+                    className = className,
+                    viewId = viewId,
+                    method = METHOD_GESTURE_CENTER,
+                )
+            }
+
+            val rawOk = try {
+                dispatchStroke(
+                    singlePointPath(requested.x.toFloat(), requested.y.toFloat()),
+                    if (longPress) safeDuration else TAP_DURATION_MS,
+                )
+            } catch (_: Throwable) {
+                false
+            }
+            return TapOutcome(
+                ok = rawOk,
+                actualX = requested.x,
+                actualY = requested.y,
+                requestedX = requested.x,
+                requestedY = requested.y,
+                snapped = false,
+                label = null,
+                className = null,
+                viewId = null,
+                method = METHOD_GESTURE_RAW,
+            )
+        } catch (c: CancellationException) {
+            throw c
+        } catch (_: Throwable) {
+            return TapOutcome(
+                ok = false,
+                actualX = requested.x,
+                actualY = requested.y,
+                requestedX = requested.x,
+                requestedY = requested.y,
+                snapped = false,
+                label = null,
+                className = null,
+                viewId = null,
+                method = METHOD_ERROR,
+            )
+        } finally {
+            for (candidate in candidates) recycleQuietly(candidate.info)
+        }
+    }
+
     /** Thin wrapper around [performGlobalAction]; callers pass `GLOBAL_ACTION_*` constants. */
     fun globalAction(action: Int): Boolean {
         if (current !== this) return false
@@ -149,13 +404,62 @@ class AgentAccessibilityService : AccessibilityService() {
 
     private fun singlePointPath(x: Float, y: Float): Path = Path().apply { moveTo(x, y) }
 
-    private fun screenSize(): Point? {
-        return try {
-            val dm = resources.displayMetrics
-            if (dm.widthPixels > 0 && dm.heightPixels > 0) Point(dm.widthPixels, dm.heightPixels) else null
-        } catch (_: Throwable) {
-            null
+    /**
+     * Full-display size in pixels, unified with [AndroidScreenController.screenGeometry]:
+     * WindowManager.currentWindowMetrics bounds on API 30+ (from the non-Activity service context),
+     * then real-display metrics, then resources.displayMetrics.
+     */
+    @Suppress("DEPRECATION")
+    fun displaySize(): Point {
+        val appContext = applicationContext ?: this
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            try {
+                val wm = appContext.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
+                val bounds = wm?.currentWindowMetrics?.bounds
+                if (bounds != null && bounds.width() > 0 && bounds.height() > 0) {
+                    return Point(bounds.width(), bounds.height())
+                }
+            } catch (_: Throwable) {
+            }
         }
+        try {
+            val dm = appContext.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
+            val display = dm?.getDisplay(Display.DEFAULT_DISPLAY)
+            if (display != null) {
+                val real = DisplayMetrics()
+                display.getRealMetrics(real)
+                if (real.widthPixels > 0 && real.heightPixels > 0) {
+                    return Point(real.widthPixels, real.heightPixels)
+                }
+            }
+        } catch (_: Throwable) {
+        }
+        return try {
+            val metrics = resources.displayMetrics
+            if (metrics.widthPixels > 0 && metrics.heightPixels > 0) {
+                Point(metrics.widthPixels, metrics.heightPixels)
+            } else {
+                Point(0, 0)
+            }
+        } catch (_: Throwable) {
+            Point(0, 0)
+        }
+    }
+
+    private fun displayDensity(): Float = try {
+        val density = resources.displayMetrics.density
+        if (density.isFinite() && density > 0f) density else 1f
+    } catch (_: Throwable) {
+        1f
+    }
+
+    private fun screenSize(): Point? {
+        val size = try {
+            displaySize()
+        } catch (_: Throwable) {
+            Point(0, 0)
+        }
+        return if (size.x > 0 && size.y > 0) size else null
     }
 
     private fun clampPoint(x: Float, y: Float): PointF? {
@@ -164,6 +468,16 @@ class AgentAccessibilityService : AccessibilityService() {
         val maxX = (size.x - 1).coerceAtLeast(0).toFloat()
         val maxY = (size.y - 1).coerceAtLeast(0).toFloat()
         return PointF(x.coerceIn(0f, maxX), y.coerceIn(0f, maxY))
+    }
+
+    private fun clampIntPoint(x: Float, y: Float): Point? {
+        if (!x.isFinite() || !y.isFinite()) return null
+        val size = screenSize() ?: return null
+        val maxX = (size.x - 1).coerceAtLeast(0)
+        val maxY = (size.y - 1).coerceAtLeast(0)
+        val clampedX = x.coerceIn(0f, maxX.toFloat()).roundToInt().coerceIn(0, maxX)
+        val clampedY = y.coerceIn(0f, maxY.toFloat()).roundToInt().coerceIn(0, maxY)
+        return Point(clampedX, clampedY)
     }
 
     private suspend fun dispatchStroke(path: Path, durationMs: Long): Boolean {
@@ -379,10 +693,147 @@ class AgentAccessibilityService : AccessibilityService() {
     }
 
     /** Finds a node by text and taps it (ACTION_CLICK or center tap fallback). */
-    suspend fun tapByText(text: String, exact: Boolean = false, index: Int = 0): Boolean {
-        val node = findNodeByText(text, exact, index) ?: return false
-        return try {
-            tapNode(node)
+    suspend fun tapByText(text: String, exact: Boolean = false, index: Int = 0): Boolean =
+        tapByTextOutcome(text, exact, index)?.ok == true
+
+    /**
+     * Finds a node by text and taps it, returning a [TapOutcome] with the actual center pixel
+     * coordinates, masked label and action method so the caller can ripple the real hit point.
+     * Returns null when no matching visible node exists.
+     */
+    suspend fun tapByTextOutcome(
+        text: String,
+        exact: Boolean = false,
+        index: Int = 0,
+    ): TapOutcome? {
+        val node = findNodeByText(text, exact, index) ?: return null
+        try {
+            val visible = try {
+                node.isVisibleToUser
+            } catch (_: Throwable) {
+                false
+            }
+            val isPassword = isPasswordNode(node)
+            val rawText = try {
+                node.text?.toString()
+            } catch (_: Throwable) {
+                null
+            }
+            val rawDesc = try {
+                node.contentDescription?.toString()
+            } catch (_: Throwable) {
+                null
+            }
+            val label = if (isPassword) {
+                "[password]"
+            } else {
+                UiTree.capLabel(rawText?.takeIf { it.isNotBlank() } ?: rawDesc).ifBlank { null }
+            }
+            val className = try {
+                node.className?.toString()
+            } catch (_: Throwable) {
+                null
+            }
+            val viewId = try {
+                node.viewIdResourceName
+            } catch (_: Throwable) {
+                null
+            }
+            if (!visible) {
+                return TapOutcome(
+                    ok = false,
+                    actualX = -1,
+                    actualY = -1,
+                    requestedX = -1,
+                    requestedY = -1,
+                    snapped = true,
+                    label = label,
+                    className = className,
+                    viewId = viewId,
+                    method = METHOD_GESTURE_CENTER,
+                )
+            }
+            val rect = Rect()
+            val hasBounds = try {
+                node.getBoundsInScreen(rect)
+                rect.right > rect.left && rect.bottom > rect.top
+            } catch (_: Throwable) {
+                false
+            }
+            val center = if (hasBounds) {
+                val snap = SnapNode(left = rect.left, top = rect.top, right = rect.right, bottom = rect.bottom)
+                clampIntPoint(TapSnapper.centerX(snap).toFloat(), TapSnapper.centerY(snap).toFloat())
+            } else {
+                null
+            }
+            if (center == null) {
+                return TapOutcome(
+                    ok = false,
+                    actualX = -1,
+                    actualY = -1,
+                    requestedX = -1,
+                    requestedY = -1,
+                    snapped = true,
+                    label = label,
+                    className = className,
+                    viewId = viewId,
+                    method = METHOD_GESTURE_CENTER,
+                )
+            }
+            val clicked = try {
+                clickNode(node)
+            } catch (_: Throwable) {
+                false
+            }
+            if (clicked) {
+                return TapOutcome(
+                    ok = true,
+                    actualX = center.x,
+                    actualY = center.y,
+                    requestedX = center.x,
+                    requestedY = center.y,
+                    snapped = true,
+                    label = label,
+                    className = className,
+                    viewId = viewId,
+                    method = METHOD_CLICK_NODE,
+                )
+            }
+            val gestureOk = try {
+                dispatchStroke(
+                    singlePointPath(center.x.toFloat(), center.y.toFloat()),
+                    TAP_DURATION_MS,
+                )
+            } catch (_: Throwable) {
+                false
+            }
+            return TapOutcome(
+                ok = gestureOk,
+                actualX = center.x,
+                actualY = center.y,
+                requestedX = center.x,
+                requestedY = center.y,
+                snapped = true,
+                label = label,
+                className = className,
+                viewId = viewId,
+                method = METHOD_GESTURE_CENTER,
+            )
+        } catch (c: CancellationException) {
+            throw c
+        } catch (_: Throwable) {
+            return TapOutcome(
+                ok = false,
+                actualX = -1,
+                actualY = -1,
+                requestedX = -1,
+                requestedY = -1,
+                snapped = true,
+                label = null,
+                className = null,
+                viewId = null,
+                method = METHOD_GESTURE_CENTER,
+            )
         } finally {
             recycleQuietly(node)
         }
@@ -643,6 +1094,266 @@ class AgentAccessibilityService : AccessibilityService() {
         }
     }
 
+    /**
+     * Performs ACTION_CLICK only on the chosen node itself when it is clickable. Checkable or
+     * editable controls that are not clickable are intentionally left to a center gesture so we
+     * never activate a different parent control.
+     */
+    private fun tryClickChosen(node: AccessibilityNodeInfo): Boolean {
+        if (current !== this) return false
+        return try {
+            val visible = node.isVisibleToUser
+            val enabled = node.isEnabled
+            val clickable = node.isClickable
+            if (!visible || !enabled || !clickable) {
+                false
+            } else {
+                node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            }
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    /** Performs ACTION_LONG_CLICK on the chosen node only when it is enabled/long-clickable. */
+    private fun tryLongClickChosen(node: AccessibilityNodeInfo): Boolean {
+        if (current !== this) return false
+        return try {
+            val visible = node.isVisibleToUser
+            val enabled = node.isEnabled
+            val longClickable = node.isLongClickable
+            if (!visible || !enabled || !longClickable) {
+                false
+            } else {
+                node.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK)
+            }
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun isExcludedPackage(pkg: String?, ownPackage: String): Boolean {
+        if (pkg.isNullOrBlank()) return false
+        if (pkg == ownPackage) return true
+        return try {
+            safetyPolicy.isBlockedPackage(pkg)
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    /**
+     * Collects owned roots for smart tapping: the active root first, plus roots of application
+     * and input-method windows (split-screen, dialogs, IME). Accessibility overlays, system
+     * windows and split-screen dividers are skipped, as are our own package and packages blocked
+     * by [SafetyPolicy]. Roots are returned owned by the caller.
+     */
+    private fun collectSmartTapRoots(): List<AccessibilityNodeInfo> {
+        val roots = ArrayList<AccessibilityNodeInfo>(3)
+        val seenWindowIds = HashSet<Int>()
+        val ownPackage = packageName
+        try {
+            val root = rootInActiveWindow
+            if (root != null) {
+                val pkg = try {
+                    root.packageName?.toString()
+                } catch (_: Throwable) {
+                    null
+                }
+                if (isExcludedPackage(pkg, ownPackage)) {
+                    recycleQuietly(root)
+                } else {
+                    roots.add(root)
+                    val windowId = try {
+                        root.windowId
+                    } catch (_: Throwable) {
+                        -1
+                    }
+                    if (windowId >= 0) seenWindowIds.add(windowId)
+                }
+            }
+        } catch (_: Throwable) {
+        }
+        try {
+            val windowList = windows
+            if (windowList != null) {
+                for (window in windowList) {
+                    try {
+                        val type = try {
+                            window.type
+                        } catch (_: Throwable) {
+                            -1
+                        }
+                        if (type != AccessibilityWindowInfo.TYPE_APPLICATION &&
+                            type != AccessibilityWindowInfo.TYPE_INPUT_METHOD
+                        ) {
+                            continue
+                        }
+                        val windowId = try {
+                            window.id
+                        } catch (_: Throwable) {
+                            -1
+                        }
+                        if (windowId >= 0 && !seenWindowIds.add(windowId)) continue
+                        val root = try {
+                            window.root
+                        } catch (_: Throwable) {
+                            null
+                        } ?: continue
+                        val pkg = try {
+                            root.packageName?.toString()
+                        } catch (_: Throwable) {
+                            null
+                        }
+                        if (isExcludedPackage(pkg, ownPackage)) {
+                            recycleQuietly(root)
+                        } else {
+                            roots.add(root)
+                        }
+                    } catch (_: Throwable) {
+                    } finally {
+                        recycleWindowQuietly(window)
+                    }
+                }
+            }
+        } catch (_: Throwable) {
+        }
+        return roots
+    }
+
+    /**
+     * Bounded BFS over eligible windows (<=1500 visited nodes, depth <=30), owning and recycling
+     * every node except those kept as candidates (recycled by the caller after the action).
+     * Candidates must be visible, enabled, interactive and have a non-empty visible rect
+     * (bounds ∩ full display) with area between ~4dp² (at least 16px²) and 35% of display area.
+     * Password labels are masked as "[password]".
+     */
+    private fun collectSmartTapCandidates(): List<Candidate> {
+        val display = displaySize()
+        if (display.x <= 0 || display.y <= 0) return emptyList()
+        val roots = collectSmartTapRoots()
+        if (roots.isEmpty()) return emptyList()
+        val displayArea = display.x.toLong() * display.y.toLong()
+        val maxArea = (displayArea.toDouble() * MAX_CANDIDATE_AREA_FRACTION).toLong()
+        val density = displayDensity().toDouble()
+        val minArea = maxOf(
+            MIN_CANDIDATE_AREA_PX,
+            (MIN_CANDIDATE_SIDE_DP * MIN_CANDIDATE_SIDE_DP * density * density).toLong(),
+        )
+        val candidateBudget = MAX_SMART_TAP_CANDIDATES
+        val visitedBudget = MAX_BFS_NODES
+        val ownPackage = packageName
+        val candidates = ArrayList<Candidate>()
+        val queue = ArrayDeque<Pair<AccessibilityNodeInfo, Int>>()
+        for (root in roots) queue.add(root to 0)
+        var visited = 0
+        val rect = Rect()
+
+        try {
+            while (queue.isNotEmpty() && visited < visitedBudget && candidates.size < candidateBudget) {
+                val (node, depth) = queue.removeFirst()
+                visited++
+                var keep = false
+                try {
+                    val visible = try {
+                        node.isVisibleToUser
+                    } catch (_: Throwable) {
+                        false
+                    }
+                    if (!visible) continue
+
+                    val clickable = try { node.isClickable } catch (_: Throwable) { false }
+                    val longClickable = try { node.isLongClickable } catch (_: Throwable) { false }
+                    val editable = try { node.isEditable } catch (_: Throwable) { false }
+                    val checkable = try { node.isCheckable } catch (_: Throwable) { false }
+                    val interactive = clickable || longClickable || editable || checkable
+                    val enabled = try { node.isEnabled } catch (_: Throwable) { false }
+                    val pkg = try { node.packageName?.toString() } catch (_: Throwable) { null }
+
+                    if (interactive && enabled && !isExcludedPackage(pkg, ownPackage)) {
+                        rect.setEmpty()
+                        val hasBounds = try {
+                            node.getBoundsInScreen(rect)
+                            rect.intersect(0, 0, display.x, display.y)
+                        } catch (_: Throwable) {
+                            false
+                        }
+                        if (hasBounds) {
+                            val width = rect.right.toLong() - rect.left.toLong()
+                            val height = rect.bottom.toLong() - rect.top.toLong()
+                            val area = width * height
+                            if (width > 0 && height > 0 && area >= minArea && area <= maxArea) {
+                                val isPassword = isPasswordNode(node)
+                                val rawText = try { node.text?.toString() } catch (_: Throwable) { null }
+                                val rawDesc = try { node.contentDescription?.toString() } catch (_: Throwable) { null }
+                                val label = if (isPassword) {
+                                    "[password]"
+                                } else {
+                                    UiTree.capLabel(
+                                        rawText?.takeIf { it.isNotBlank() } ?: rawDesc,
+                                    ).ifBlank { null }
+                                }
+                                val className = try { node.className?.toString() } catch (_: Throwable) { null }
+                                val viewId = try { node.viewIdResourceName } catch (_: Throwable) { null }
+                                val index = candidates.size
+                                val snap = SnapNode(
+                                    left = rect.left,
+                                    top = rect.top,
+                                    right = rect.right,
+                                    bottom = rect.bottom,
+                                    label = label,
+                                    className = className,
+                                    viewId = viewId,
+                                    clickable = clickable,
+                                    longClickable = longClickable,
+                                    editable = editable,
+                                    checkable = checkable,
+                                    enabled = enabled,
+                                    visible = visible,
+                                    index = index,
+                                )
+                                candidates.add(Candidate(node, snap))
+                                keep = true
+                            }
+                        }
+                    }
+
+                    if (depth < MAX_BFS_DEPTH && candidates.size < candidateBudget) {
+                        var childCount = 0
+                        try {
+                            childCount = node.childCount
+                        } catch (_: Throwable) {
+                            childCount = 0
+                        }
+                        val limit = minOf(childCount, MAX_CHILDREN_PER_NODE)
+                        for (i in 0 until limit) {
+                            if (visited + queue.size >= visitedBudget ||
+                                candidates.size >= candidateBudget
+                            ) {
+                                break
+                            }
+                            val child = try {
+                                node.getChild(i)
+                            } catch (_: Throwable) {
+                                null
+                            }
+                            if (child != null) queue.add(child to depth + 1)
+                        }
+                    }
+                } finally {
+                    if (!keep) recycleQuietly(node)
+                }
+            }
+        } catch (t: Throwable) {
+            for (candidate in candidates) recycleQuietly(candidate.info)
+            while (queue.isNotEmpty()) recycleQuietly(queue.removeFirst().first)
+            throw t
+        } finally {
+            while (queue.isNotEmpty()) recycleQuietly(queue.removeFirst().first)
+        }
+        return candidates
+    }
+
     private fun readRootPackage(): String? {
         return try {
             val root = rootInActiveWindow
@@ -683,10 +1394,23 @@ class AgentAccessibilityService : AccessibilityService() {
     companion object {
         private const val TAP_DURATION_MS = 60L
         private const val GESTURE_TIMEOUT_GRACE_MS = 1200L
+        private const val MIN_LONG_PRESS_MS = 300L
+        private const val MAX_LONG_PRESS_MS = 2000L
         private const val MAX_BFS_NODES = 1500
         private const val MAX_BFS_DEPTH = 30
         private const val MAX_CHILDREN_PER_NODE = 200
         private const val MAX_PARENT_DEPTH = 16
+        private const val MAX_SMART_TAP_CANDIDATES = 400
+        private const val MIN_CANDIDATE_AREA_PX = 16L
+        private const val MIN_CANDIDATE_SIDE_DP = 4.0
+        private const val MAX_CANDIDATE_AREA_FRACTION = 0.35
+        private const val METHOD_CLICK_NODE = "click_node"
+        private const val METHOD_LONG_CLICK_NODE = "long_click_node"
+        private const val METHOD_GESTURE_CENTER = "gesture_center"
+        private const val METHOD_GESTURE_RAW = "gesture_raw"
+        private const val METHOD_INVALID = "invalid"
+        private const val METHOD_UNAVAILABLE = "unavailable"
+        private const val METHOD_ERROR = "error"
 
         @Volatile
         private var current: AgentAccessibilityService? = null

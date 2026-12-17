@@ -4,12 +4,16 @@ import android.content.Context
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import dev.skydive.android.agent.AgentToolCatalog
 import dev.skydive.android.agent.AgentToolExecutor
+import dev.skydive.android.agent.EchoGuard
 import dev.skydive.android.agent.SystemPrompt
 import dev.skydive.android.audio.AudioInput
 import dev.skydive.android.audio.AudioOutput
+import dev.skydive.android.capture.AccessibilityWindowCapturer
+import dev.skydive.android.capture.CapturedFrame
 import dev.skydive.android.capture.ScreenCaptureManager
 import dev.skydive.android.control.AgentAccessibilityService
 import dev.skydive.android.control.SafetyPolicy
@@ -42,18 +46,20 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * W14 live-session orchestrator for one Gemini Live session.
+ * W14 live-session orchestrator for one Gemini Live session (alpha.2 integration).
  *
- * Owns MediaProjection capture, microphone input, audio playback, the Live WebSocket client and
+ * Owns screen capture (flicker-free accessibility window capture first, MediaProjection fallback
+ * with ink-only hiding), microphone input, audio playback, the Live WebSocket client and
  * sequential tool execution. All session coroutines are children of a private SupervisorJob
  * parented to [scope], so [stop]/[finish] cancel only session work and never the service scope.
  *
  * Threading: [start]/[stop]/[toggleMute]/[sendText] are called from the main thread; [LiveClient]
  * listener callbacks arrive on OkHttp reader threads. [AgentRuntime] is thread-safe and
  * [OverlayController.render] posts to the main thread. Tool batches run on [Dispatchers.IO]
- * serialized by [toolMutex]; the frame loop runs on [Dispatchers.Default]. Teardown is guarded by
- * [ended] so cleanup and [onEnded] happen exactly once; cleanup exceptions are swallowed and logs
- * contain only lifecycle codes (never API keys, screen frames, audio, or transcripts).
+ * serialized by [toolMutex]; the frame loop, echo ticker and session orchestration use background
+ * dispatchers. Teardown is guarded by [ended] so cleanup and [onEnded] happen exactly once;
+ * cleanup exceptions are swallowed and logs contain only lifecycle codes (never API keys, screen
+ * frames, audio, or transcripts).
  */
 class AgentSession(
     private val context: Context,
@@ -74,12 +80,17 @@ class AgentSession(
     private val cancelledIds: MutableSet<String> = ConcurrentHashMap.newKeySet<String>()
     private val toolMutex = Mutex()
     private val lifecycleLock = Any()
+    private val echoLock = Any()
+    private val echoGuard = EchoGuard()
 
     @Volatile
     private var muted = false
 
     @Volatile
     private var frameJob: Job? = null
+
+    @Volatile
+    private var echoTickerJob: Job? = null
 
     @Volatile
     private var toolJob: Job? = null
@@ -89,6 +100,15 @@ class AgentSession(
 
     @Volatile
     private var captureManager: ScreenCaptureManager? = null
+
+    @Volatile
+    private var windowCapturer: AccessibilityWindowCapturer? = null
+
+    @Volatile
+    private var windowCaptureCooldownUntil: Long = 0L
+
+    @Volatile
+    private var lastFrameSentAt: Long = 0L
 
     @Volatile
     private var audioInput: AudioInput? = null
@@ -124,6 +144,9 @@ class AgentSession(
             synchronized(lifecycleLock) {
                 if (stopped.get() || ended.get()) return
                 muted = false
+                lastFrameSentAt = 0L
+                windowCaptureCooldownUntil = 0L
+                synchronized(echoLock) { echoGuard.stop() }
                 val job = SupervisorJob(scope.coroutineContext[Job])
                 sessionJob = job
                 toolJob = SupervisorJob(job)
@@ -134,6 +157,7 @@ class AgentSession(
                 publish()
 
                 captureManager = ScreenCaptureManager(context)
+                windowCapturer = AccessibilityWindowCapturer(context)
                 audioOutput = AudioOutput()
                 toolExecutor = AgentToolExecutor(screenController)
                 audioInput =
@@ -141,7 +165,15 @@ class AgentSession(
                         onChunk = { chunk ->
                             val client = liveClient
                             if (isActive && !muted && client != null && client.isOpen && client.isSetupComplete) {
-                                runCatching { client.sendAudio(chunk) }
+                                val now = SystemClock.elapsedRealtime()
+                                val pending = hasPendingOutputAudio()
+                                val remaining = remainingOutputAudioMs()
+                                val decision =
+                                    synchronized(echoLock) {
+                                        if (isActive) echoGuard.tick(now, pending, remaining) else null
+                                    }
+                                val payload = if (decision?.sendSilence == true) SILENT_CHUNK else chunk
+                                runCatching { client.sendAudio(payload) }
                             }
                         },
                         onError = { _ ->
@@ -153,6 +185,7 @@ class AgentSession(
                                 publish()
                             }
                         },
+                        context = context,
                     )
                 job
             }
@@ -218,7 +251,49 @@ class AgentSession(
         terminate(null, "client stop")
     }
 
+    /**
+     * Manual barge-in vs mute toggle.
+     *
+     * While the agent is audible and unmuted (EchoGuard AGENT_AUDIO + audible), tapping the mic
+     * interrupts playback without muting: playback is flushed, the response audio is dropped
+     * until the server turn resolves/interrupted/3 s, a 250 ms silent tail runs, then the real
+     * mic resumes. A second tap during that 250 ms tail is a no-op. Otherwise this toggles
+     * mute/unmute as before (audioStreamEnd is sent only on the mute transition).
+     */
     fun toggleMute(): Boolean {
+        val wasMuted = muted
+        if (!wasMuted) {
+            val now = SystemClock.elapsedRealtime()
+            var interruptAccepted = false
+            var manualTailNoop = false
+            synchronized(echoLock) {
+                if (isActive) {
+                    val pending = hasPendingOutputAudio()
+                    val remaining = remainingOutputAudioMs()
+                    val current = echoGuard.tick(now, pending, remaining)
+                    if (current.agentAudioActive) {
+                        val manual = echoGuard.onManualInterrupt(now, pending, remaining)
+                        if (manual.state == EchoGuard.State.MANUAL_INTERRUPT) {
+                            runCatching { audioOutput?.interrupt() }
+                            interruptAccepted = true
+                        }
+                    } else if (current.state == EchoGuard.State.MANUAL_INTERRUPT && current.sendSilence) {
+                        // Second tap during the 250 ms manual-interrupt tail: no-op, not mute.
+                        manualTailNoop = true
+                    }
+                }
+            }
+            if (interruptAccepted) {
+                AgentRuntime.sealTranscript()
+                AgentRuntime.setPhase(AgentPhase.LIVE)
+                publish()
+                return wasMuted
+            }
+            if (manualTailNoop) {
+                return wasMuted
+            }
+        }
+
         val newMuted = !muted
         muted = newMuted
         runCatching { audioInput?.setMuted(newMuted) }
@@ -316,6 +391,7 @@ class AgentSession(
             input.setMuted(muted)
             AgentRuntime.setMicMuted(muted)
             startFrameLoop()
+            startEchoTicker()
             publish()
         }
     }
@@ -325,7 +401,10 @@ class AgentSession(
         when (event) {
             is ServerEvent.SetupComplete -> handleSetupComplete()
             is ServerEvent.ServerContent -> handleServerContent(event)
-            is ServerEvent.ToolCall -> enqueueToolCalls(event.calls)
+            is ServerEvent.ToolCall -> {
+                synchronized(echoLock) { echoGuard.touch(SystemClock.elapsedRealtime()) }
+                enqueueToolCalls(event.calls)
+            }
             is ServerEvent.ToolCallCancellation -> handleToolCallCancellation(event.ids)
             is ServerEvent.GoAway -> {
                 Log.i(TAG, "go_away")
@@ -340,17 +419,52 @@ class AgentSession(
     private fun handleServerContent(event: ServerEvent.ServerContent) {
         if (!isActive) return
         val before = AgentRuntime.state.value
+        val now = SystemClock.elapsedRealtime()
+
+        // Process interrupted BEFORE audio chunks so a same-frame interrupted+audio message
+        // cannot enqueue stale audio, and late chunks following interrupted stay dropped.
+        var interruptedDecision: EchoGuard.GateDecision? = null
+        if (event.interrupted) {
+            runCatching { audioOutput?.interrupt() }
+            synchronized(echoLock) {
+                interruptedDecision = echoGuard.onInterrupted(now, false, 0L)
+            }
+        }
 
         if (event.audioChunks.isNotEmpty()) {
-            val output = audioOutput
-            if (output != null) {
-                for (chunk in event.audioChunks) {
-                    if (!isActive) return
-                    if (chunk.isNotEmpty()) {
-                        runCatching { output.playPcm16(chunk) }
+            var played = false
+            var decision: EchoGuard.GateDecision? = null
+            synchronized(echoLock) {
+                if (!isActive) return
+                val pending = hasPendingOutputAudio()
+                val remaining = remainingOutputAudioMs()
+                val accepted = echoGuard.onModelAudio(now, pending, remaining)
+                if (!accepted.dropServerAudio) {
+                    if (accepted.flushBeforePlay) {
+                        // New-turn audio while previous queued audio is still audible: flush stale
+                        // playback before enqueueing the new turn.
+                        runCatching { audioOutput?.interrupt() }
+                    }
+                    val output = audioOutput
+                    if (output != null) {
+                        for (chunk in event.audioChunks) {
+                            if (!isActive) break
+                            if (chunk.isNotEmpty()) {
+                                runCatching { output.playPcm16(chunk) }
+                            }
+                        }
+                        played = true
                     }
                 }
-                AgentRuntime.setPhase(AgentPhase.SPEAKING)
+                val postPending = hasPendingOutputAudio()
+                val postRemaining = remainingOutputAudioMs()
+                decision = echoGuard.tick(now, postPending, postRemaining)
+            }
+            val d = decision
+            if ((played || d?.agentAudioActive == true) && d?.dropServerAudio != true) {
+                if (AgentRuntime.state.value.phase != AgentPhase.SPEAKING) {
+                    AgentRuntime.setPhase(AgentPhase.SPEAKING)
+                }
             }
         }
 
@@ -377,15 +491,37 @@ class AgentSession(
         }
 
         if (event.interrupted) {
-            runCatching { audioOutput?.interrupt() }
             AgentRuntime.sealTranscript()
-            AgentRuntime.setPhase(AgentPhase.LIVE)
+            val d = interruptedDecision
+            if (d?.agentAudioActive != true) {
+                val current = AgentRuntime.state.value
+                if (!(current.phase == AgentPhase.THINKING && current.activeTool != null)) {
+                    AgentRuntime.setPhase(AgentPhase.LIVE)
+                }
+            }
         }
 
         if (event.turnComplete) {
             AgentRuntime.sealTranscript()
-            if (event.interactionStatus.equals("IN_PROGRESS", ignoreCase = true)) {
-                AgentRuntime.setPhase(AgentPhase.THINKING)
+            val interactionInProgress =
+                event.interactionStatus.equals("IN_PROGRESS", ignoreCase = true)
+            var decision: EchoGuard.GateDecision? = null
+            synchronized(echoLock) {
+                val pending = hasPendingOutputAudio()
+                val remaining = remainingOutputAudioMs()
+                decision = echoGuard.onTurnComplete(now, interactionInProgress, pending, remaining)
+            }
+            val d = decision
+            if (interactionInProgress) {
+                if (d?.agentAudioActive == true) {
+                    AgentRuntime.setPhase(AgentPhase.SPEAKING)
+                } else {
+                    AgentRuntime.setPhase(AgentPhase.THINKING)
+                }
+            } else if (d?.agentAudioActive == true) {
+                // Early turnComplete while queued playback is still draining: keep SPEAKING/gate
+                // until playback drains into TAIL (ticker flips LIVE then).
+                AgentRuntime.setPhase(AgentPhase.SPEAKING)
             } else {
                 val current = AgentRuntime.state.value
                 val toolRunning = current.activeTool != null
@@ -476,6 +612,7 @@ class AgentSession(
             val client = liveClient
             val sent = client != null && runCatching { client.sendToolResponses(responses) }.getOrDefault(false)
             if (!sent) Log.w(TAG, "tool_response_not_sent")
+            synchronized(echoLock) { echoGuard.touch(SystemClock.elapsedRealtime()) }
         }
         if (!isActive) return
         if (AgentRuntime.state.value.phase != AgentPhase.SPEAKING) {
@@ -491,31 +628,108 @@ class AgentSession(
         frameJob = scope.launch(parent + Dispatchers.Default) { runFrameLoop() }
     }
 
+    private fun startEchoTicker() {
+        if (!isActive) return
+        val parent = sessionJob ?: return
+        if (!parent.isActive) return
+        if (echoTickerJob?.isActive == true) return
+        echoTickerJob = scope.launch(parent + Dispatchers.Default) { runEchoTickerLoop() }
+    }
+
+    /**
+     * Drives EchoGuard timers/watchdogs every 100 ms even if microphone callbacks stall or are
+     * muted, and publishes phase transitions derived from the gate decision.
+     */
+    private suspend fun runEchoTickerLoop() {
+        while (isActive) {
+            val now = SystemClock.elapsedRealtime()
+            val pending = hasPendingOutputAudio()
+            val remaining = remainingOutputAudioMs()
+            var decision: EchoGuard.GateDecision? = null
+            synchronized(echoLock) {
+                if (!isActive) return
+                val d = echoGuard.tick(now, pending, remaining)
+                decision = d
+                if (d.flushBeforePlay) {
+                    runCatching { audioOutput?.interrupt() }
+                }
+            }
+            val d = decision
+            if (d != null) applyGateDecision(d)
+            delay(ECHO_TICK_INTERVAL_MS)
+        }
+    }
+
+    /**
+     * Mirrors EchoGuard into AgentRuntime phase/publishing:
+     * - agent audio audible (or still inside the AGENT_AUDIO gate) keeps SPEAKING;
+     * - leaving AGENT_AUDIO into TAIL/LISTENING (or manual/interrupted) with no audible audio
+     *   publishes LIVE (unless a tool is running/thinking);
+     * - IN_PROGRESS drained stays THINKING until TAIL/watchdog.
+     */
+    private fun applyGateDecision(decision: EchoGuard.GateDecision) {
+        val current = AgentRuntime.state.value
+        if (decision.agentAudioActive) {
+            if (current.activeTool == null && current.phase != AgentPhase.SPEAKING) {
+                AgentRuntime.setPhase(AgentPhase.SPEAKING)
+                publish()
+            }
+            return
+        }
+        if (decision.state == EchoGuard.State.AGENT_AUDIO) {
+            // Gate still holds but nothing is audible right now (e.g. IN_PROGRESS reasoning has
+            // drained, or a brief drain gap). Do not leave the UI showing "Interrupt" while a tap
+            // would actually toggle mute: reflect the thinking state instead.
+            if (current.phase == AgentPhase.SPEAKING && current.activeTool == null) {
+                AgentRuntime.setPhase(AgentPhase.THINKING)
+                publish()
+            }
+            return
+        }
+        val shouldGoLive =
+            current.phase == AgentPhase.SPEAKING ||
+                (decision.state == EchoGuard.State.TAIL &&
+                    current.phase == AgentPhase.THINKING &&
+                    current.activeTool == null)
+        if (shouldGoLive) {
+            val next = if (current.activeTool != null) AgentPhase.THINKING else AgentPhase.LIVE
+            if (current.phase != next) {
+                AgentRuntime.setPhase(next)
+                publish()
+            }
+        }
+    }
+
     private suspend fun runFrameLoop() {
         val intervalMs = frameIntervalMs()
+        var lastAttemptAt = 0L
         while (isActive) {
             val client = liveClient ?: break
             if (!client.isOpen) break
             if (!client.isSetupComplete) {
-                delay(intervalMs)
+                delay(FRAME_POLL_MS)
                 continue
             }
             // Do not upload frames of banking/payment/password/system-settings surfaces. Tool
             // actions and UI-tree reads are also denied by SafetyPolicy; here we additionally
             // prevent the model from *seeing* a blocked app while the user handles it.
             if (settings.strictSafety && isBlockedForegroundApp()) {
-                delay(intervalMs)
+                delay(FRAME_POLL_MS)
                 continue
             }
+            val now = SystemClock.elapsedRealtime()
+            val dueAt = if (lastFrameSentAt == 0L) now else lastFrameSentAt + intervalMs
+            val retryAt = if (lastAttemptAt > lastFrameSentAt) lastAttemptAt + FRAME_RETRY_MS else 0L
+            val earliestAt = maxOf(dueAt, retryAt)
+            if (now < earliestAt) {
+                // Wait in small slices so a request/stop/blocked-state change is noticed promptly
+                // without ever bypassing the <=1 FPS spacing after lastFrameSentAt.
+                delay(minOf(earliestAt - now, FRAME_POLL_MS))
+                continue
+            }
+            lastAttemptAt = now
             val capture = captureManager ?: break
-            val frame =
-                try {
-                    overlay.withOverlaysHidden { capture.captureFrame() }
-                } catch (ce: CancellationException) {
-                    throw ce
-                } catch (_: Throwable) {
-                    null
-                }
+            val frame = captureFrameForUpload(capture, now)
             if (!isActive) break
             if (frame != null) {
                 val activeClient = liveClient ?: break
@@ -528,12 +742,64 @@ class AgentSession(
                         } catch (_: Throwable) {
                             false
                         }
-                    if (sent) AgentRuntime.incrementFrameCount()
+                    if (sent) {
+                        AgentRuntime.incrementFrameCount()
+                        lastFrameSentAt = SystemClock.elapsedRealtime()
+                    }
                 }
             }
-            delay(intervalMs)
         }
     }
+
+    private suspend fun captureFrameForUpload(capture: ScreenCaptureManager, now: Long): CapturedFrame? {
+        val windowCapturer = windowCapturer
+        if (windowCapturer != null && now >= windowCaptureCooldownUntil) {
+            val available =
+                try {
+                    windowCapturer.isAvailable()
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (_: Throwable) {
+                    false
+                }
+            if (available) {
+                val frame =
+                    try {
+                        windowCapturer.captureFrame(settings.maxFrameLongSide, settings.jpegQuality)
+                    } catch (ce: CancellationException) {
+                        throw ce
+                    } catch (_: Throwable) {
+                        null
+                    }
+                if (frame != null) return frame
+                // Rate-limit/cooldown after a window-capture failure or null; MediaProjection
+                // fallback covers requests during the cooldown.
+                windowCaptureCooldownUntil = SystemClock.elapsedRealtime() + WINDOW_CAPTURE_COOLDOWN_MS
+            }
+        }
+        return try {
+            // MediaProjection fallback: hide ink only if present; NEVER hide the HUD.
+            overlay.withInkHiddenIfNeeded { capture.captureFrame() }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    private fun remainingOutputAudioMs(): Long =
+        try {
+            audioOutput?.remainingPlaybackMs()?.coerceAtLeast(0L) ?: 0L
+        } catch (_: Throwable) {
+            0L
+        }
+
+    private fun hasPendingOutputAudio(): Boolean =
+        try {
+            audioOutput?.hasPendingAudio() == true
+        } catch (_: Throwable) {
+            false
+        }
 
     private fun isBlockedForegroundApp(): Boolean =
         try {
@@ -552,7 +818,7 @@ class AgentSession(
                     AppSettings.DEFAULT_SCREEN_FPS
                 }
             }
-        return maxOf(50L, (1000f / fps).toLong())
+        return maxOf(MIN_FRAME_INTERVAL_MS, (1000f / fps).toLong())
     }
 
     private fun finish(error: String?) {
@@ -570,6 +836,7 @@ class AgentSession(
                 val components =
                     Components(
                         frameJob = frameJob,
+                        echoTickerJob = echoTickerJob,
                         toolJob = toolJob,
                         sessionJob = sessionJob,
                         captureManager = captureManager,
@@ -578,9 +845,11 @@ class AgentSession(
                         liveClient = liveClient,
                     )
                 frameJob = null
+                echoTickerJob = null
                 toolJob = null
                 sessionJob = null
                 captureManager = null
+                windowCapturer = null
                 audioInput = null
                 audioOutput = null
                 liveClient = null
@@ -588,8 +857,12 @@ class AgentSession(
                 components
             }
         micStarted.set(false)
+        synchronized(echoLock) {
+            echoGuard.stop()
+        }
 
         snapshot.frameJob?.cancel()
+        snapshot.echoTickerJob?.cancel()
         snapshot.toolJob?.cancel()
         snapshot.sessionJob?.cancel()
         runCatching { snapshot.audioInput?.stop() }
@@ -664,6 +937,7 @@ class AgentSession(
 
     private data class Components(
         val frameJob: Job?,
+        val echoTickerJob: Job?,
         val toolJob: Job?,
         val sessionJob: Job?,
         val captureManager: ScreenCaptureManager?,
@@ -678,6 +952,12 @@ class AgentSession(
         const val MIN_LITERAL_KEY_SCRUB_LENGTH = 12
         const val START_MIC_ERROR = "Microphone could not start. Check microphone permission and try again."
         const val GOAWAY_MESSAGE = "Session ending soon — reconnect when ready."
+        const val WINDOW_CAPTURE_COOLDOWN_MS = 5_000L
+        const val FRAME_POLL_MS = 100L
+        const val FRAME_RETRY_MS = 250L
+        const val MIN_FRAME_INTERVAL_MS = 1_000L
+        const val ECHO_TICK_INTERVAL_MS = 100L
+        val SILENT_CHUNK: ByteArray = ByteArray(EchoGuard.SILENT_CHUNK_BYTES)
         val KEY_QUERY_REGEX = Regex("(?i)(key=)[^&\\s]+")
     }
 }

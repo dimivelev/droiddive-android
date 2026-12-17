@@ -42,9 +42,12 @@ object AgentToolCatalog {
                 declaration(
                     name = "tap",
                     description =
-                        "Tap once at normalized coordinates (0-1000) on the screen. Use for buttons, icons, " +
-                            "links, or fields not comfortably targeted by tap_text. Verify the resulting screen " +
-                            "before assuming it worked.",
+                        "Tap once at normalized coordinates (0-1000) on the screen. Prefer tap_text for " +
+                            "visible labels, or call get_ui_tree and pass the exact center of the matching " +
+                            "node. Automatically snaps to the nearest accessible control within about 28dp " +
+                            "and reports the actual hit target and coordinates (snapped, actual_x, actual_y, " +
+                            "target); trust those. Raw image-coordinate estimates are a last resort. Verify the " +
+                            "resulting screen before assuming it worked.",
                     behavior = behavior,
                     properties =
                         buildJsonObject {
@@ -73,7 +76,10 @@ object AgentToolCatalog {
                     name = "long_press",
                     description =
                         "Press and hold the screen at normalized coordinates (0-1000), for example to open a " +
-                            "context menu, select an item, or drag a handle.",
+                            "context menu, select an item, or drag a handle. Prefer get_ui_tree node centers; " +
+                            "automatically snaps to the nearest accessible control within about 28dp and " +
+                            "reports the actual hit target and coordinates (snapped, actual_x, actual_y, " +
+                            "target). Raw image-coordinate estimates are a last resort.",
                     behavior = behavior,
                     properties =
                         buildJsonObject {
@@ -232,9 +238,10 @@ object AgentToolCatalog {
                 declaration(
                     name = "get_ui_tree",
                     description =
-                        "Return visible text and controls with normalized bounds and centers. Use when text is " +
-                            "small or unclear, or before tap_text. Set interactive_only to false to include " +
-                            "non-interactive text.",
+                        "Return visible text and controls with normalized bounds and center coordinates. Call " +
+                            "this before tapping icons or unlabeled elements, then pass a matching node's " +
+                            "center to tap. Use when text is small or unclear, or before tap_text. Default " +
+                            "interactive_only is true; set it to false to include non-interactive text.",
                     behavior = behavior,
                     properties =
                         buildJsonObject {
@@ -260,9 +267,10 @@ object AgentToolCatalog {
                 declaration(
                     name = "tap_text",
                     description =
-                        "Find a visible control by its visible text or content description and tap it. Prefer " +
-                            "this whenever a label is readable. Set exact=true for an exact match instead of " +
-                            "case-insensitive substring matching; index selects among multiple matches.",
+                        "Find a visible control by its visible text or content description and tap it. " +
+                            "Preferred whenever a label is readable. Falls back to a gesture at the node " +
+                            "center if needed. Set exact=true for an exact match instead of case-insensitive " +
+                            "substring matching; index selects among multiple matches.",
                     behavior = behavior,
                     properties =
                         buildJsonObject {

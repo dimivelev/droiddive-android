@@ -75,7 +75,7 @@ import dev.skydive.android.data.SettingsValidation
 import dev.skydive.android.data.ThinkingLevel
 import kotlin.math.roundToInt
 
-private const val APP_VERSION = "0.1.0"
+private const val APP_VERSION = "0.1.0-alpha.2"
 private const val AI_STUDIO_URL = "https://aistudio.google.com/apikey"
 
 /** Fallback used only if [SettingsValidation.VOICES] is somehow empty. */
@@ -532,6 +532,11 @@ fun SettingsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                    Text(
+                        text = "Higher quality helps tap accuracy; 70 recommended",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -550,6 +555,11 @@ fun SettingsScreen(
                             )
                         }
                     }
+                    Text(
+                        text = "Cleaner small text/controls (recommended 1280)",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
 
                 SwitchSettingRow(
@@ -557,6 +567,12 @@ fun SettingsScreen(
                     helper = "Let Gemini speak up when the screen changes (uses more tokens)",
                     checked = proactiveVideo,
                     onCheckedChange = { proactiveVideo = it },
+                )
+
+                Text(
+                    text = "Android 14+: with Accessibility enabled, screen frames exclude the Skydive HUD (no flicker). After updating the app, toggle Accessibility off/on once so Skydive can refresh its capture capability; older Android versions keep the HUD visible in frames.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 

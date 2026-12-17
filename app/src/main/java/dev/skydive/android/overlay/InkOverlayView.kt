@@ -149,6 +149,25 @@ class InkOverlayView(context: Context) : View(context) {
         }
     }
 
+    /**
+     * Read-only check used by [OverlayController.withInkHiddenIfNeeded]: true when this view has
+     * something that would currently be drawn — at least one persistent shape, or a ripple whose
+     * lifetime has not yet elapsed. Expired ripples are ignored without mutating state.
+     *
+     * Does not consider view/window visibility (the caller checks that). Call on the main thread,
+     * like the other view state accessors.
+     */
+    fun hasVisibleContent(): Boolean {
+        if (shapes.isNotEmpty()) return true
+        if (ripples.isEmpty()) return false
+        val now = SystemClock.uptimeMillis()
+        for (i in ripples.indices) {
+            val ripple = ripples[i]
+            if (now - ripple.startMs < InkGeometry.rippleDuration(ripple.longPress)) return true
+        }
+        return false
+    }
+
     // ---------------------------------------------------------------------------------------------
     // Internals
     // ---------------------------------------------------------------------------------------------

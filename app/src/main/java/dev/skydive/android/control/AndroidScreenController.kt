@@ -4,7 +4,10 @@ import android.accessibilityservice.AccessibilityService
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.hardware.display.DisplayManager
 import android.os.Build
+import android.util.DisplayMetrics
+import android.view.Display
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
 import dev.skydive.android.overlay.InkShape
@@ -12,6 +15,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.util.Locale
@@ -23,7 +27,10 @@ import kotlin.math.roundToInt
  *
  * Decisions / assumptions:
  * - Coordinates are normalized 0..1000 and clamped; pixel conversion uses the current
- *   [screenGeometry] (WindowMetrics bounds on API 30+, displayMetrics below).
+ *   [screenGeometry] (WindowMetrics bounds on API 30+ from a non-Activity context, default-display
+ *   real metrics below, then resources.displayMetrics), matching
+ *   [AgentAccessibilityService.displaySize]. tap/longPress snap to real accessibility controls via
+ *   [AgentAccessibilityService.smartTap] and report actual normalized coordinates + target.
  * - Ink coordinates follow the shared contract: InkShape x/y/w/h/radius are normalized
  *   0..1000 floats, so ripples are added as clamped 0..1000 floats (not 0..1 fractions).
  * - Mutating actions (tap, longPress, swipe, scroll, typeText, pressKey, tapText) run
@@ -49,7 +56,9 @@ import kotlin.math.roundToInt
  *   swipe(Float, Float, Float, Float, Long): Boolean, globalAction(Int): Boolean,
  *   setTextOnFocusedNode(String): Boolean, pasteIntoFocusedNode(): Boolean,
  *   performImeEnter(): Boolean, isFocusedNodePassword(): Boolean,
- *   tapByText(String, Boolean, Int): Boolean, UiTree.collect(root, maxElements, interactiveOnly)
+ *   smartTap(Float, Float, Float, Boolean, Long): TapOutcome,
+ *   tapByTextOutcome(String, Boolean, Int): TapOutcome?,
+ *   UiTree.collect(root, maxElements, interactiveOnly, screenWidth, screenHeight)
  *   (takes ownership of root) and UiTree.toJson(nodes): JsonArray.
  * W09 contract: InkShape.Box/Circle/Arrow/TextLabel/Ripple normalized 0..1000 floats.
  * W13 contract: SafetyPolicy.Decision.Deny(reason).
@@ -62,17 +71,41 @@ class AndroidScreenController(
     private val launcher: AppLauncher = AppLauncher(context),
 ) : ScreenController {
 
+    /**
+     * Full-display geometry in physical pixels. Uses WindowManager.currentWindowMetrics from a
+     * non-Activity (application) context so split-screen Activity bounds do not shrink it, then
+     * falls back to the default display's real metrics and finally resources.displayMetrics.
+     */
+    @Suppress("DEPRECATION")
     override fun screenGeometry(): ScreenController.ScreenGeometry {
         return try {
             val metrics = context.resources.displayMetrics
             val densityDpi = metrics.densityDpi
+            val appContext = context.applicationContext ?: context
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                val bounds = (context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager)
-                    ?.currentWindowMetrics
-                    ?.bounds
+                val bounds = try {
+                    (appContext.getSystemService(Context.WINDOW_SERVICE) as? WindowManager)
+                        ?.currentWindowMetrics
+                        ?.bounds
+                } catch (_: Throwable) {
+                    null
+                }
                 if (bounds != null && bounds.width() > 0 && bounds.height() > 0) {
                     return ScreenController.ScreenGeometry(bounds.width(), bounds.height(), densityDpi)
                 }
+            }
+            try {
+                val dm = appContext.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
+                val display = dm?.getDisplay(Display.DEFAULT_DISPLAY)
+                if (display != null) {
+                    val real = DisplayMetrics()
+                    display.getRealMetrics(real)
+                    if (real.widthPixels > 0 && real.heightPixels > 0) {
+                        val dpi = if (real.densityDpi > 0) real.densityDpi else densityDpi
+                        return ScreenController.ScreenGeometry(real.widthPixels, real.heightPixels, dpi)
+                    }
+                }
+            } catch (_: Throwable) {
             }
             ScreenController.ScreenGeometry(
                 widthPx = metrics.widthPixels.coerceAtLeast(1),
@@ -92,21 +125,40 @@ class AndroidScreenController(
         val nx = x.coerceIn(0, 1000)
         val ny = y.coerceIn(0, 1000)
         val geometry = screenGeometry()
-        val ok = service.tap(
-            toPixel(nx, geometry.widthPx).toFloat(),
-            toPixel(ny, geometry.heightPx).toFloat(),
+        val outcome = service.smartTap(
+            xPx = toPixel(nx, geometry.widthPx).toFloat(),
+            yPx = toPixel(ny, geometry.heightPx).toFloat(),
+            tolerancePx = snapTolerancePx(geometry, TapSnapper.NEAR_TOLERANCE_DP).toFloat(),
+            longPress = false,
         )
-        addRipple(nx, ny, longPress = false)
-        if (ok) {
-            ToolResult.ok(
-                "Tapped ($nx, $ny).",
-                buildJsonObject {
-                    put("x", nx)
-                    put("y", ny)
-                },
-            )
+        val actualNormX = toNormalized(outcome.actualX, geometry.widthPx)
+        val actualNormY = toNormalized(outcome.actualY, geometry.heightPx)
+        val data = tapOutcomeData(outcome, nx, ny, actualNormX, actualNormY)
+        if (outcome.ok) {
+            addRipple(actualNormX, actualNormY, longPress = false)
+            val message = if (outcome.snapped) {
+                val name = targetDisplayName(outcome)
+                if (name != null) {
+                    "Tapped $name (snapped to control center)."
+                } else {
+                    "Tapped control (snapped to control center)."
+                }
+            } else {
+                "Tapped ($nx, $ny)."
+            }
+            ToolResult.ok(message, data)
         } else {
-            ToolResult.failure("Tap at ($nx, $ny) could not be dispatched.")
+            val message = if (outcome.snapped) {
+                val name = targetDisplayName(outcome)
+                if (name != null) {
+                    "Tap on $name could not be dispatched."
+                } else {
+                    "Tap on the snapped control could not be dispatched."
+                }
+            } else {
+                "Tap at ($nx, $ny) could not be dispatched."
+            }
+            ToolResult.failure(message, data)
         }
     }
 
@@ -119,23 +171,41 @@ class AndroidScreenController(
         val ny = y.coerceIn(0, 1000)
         val duration = durationMs.coerceIn(MIN_LONG_PRESS_MS, MAX_LONG_PRESS_MS)
         val geometry = screenGeometry()
-        val ok = service.longPress(
-            toPixel(nx, geometry.widthPx).toFloat(),
-            toPixel(ny, geometry.heightPx).toFloat(),
-            duration,
+        val outcome = service.smartTap(
+            xPx = toPixel(nx, geometry.widthPx).toFloat(),
+            yPx = toPixel(ny, geometry.heightPx).toFloat(),
+            tolerancePx = snapTolerancePx(geometry, LONG_PRESS_TOLERANCE_DP).toFloat(),
+            longPress = true,
+            durationMs = duration,
         )
-        addRipple(nx, ny, longPress = true)
-        if (ok) {
-            ToolResult.ok(
-                "Long-pressed ($nx, $ny).",
-                buildJsonObject {
-                    put("x", nx)
-                    put("y", ny)
-                    put("durationMs", duration)
-                },
-            )
+        val actualNormX = toNormalized(outcome.actualX, geometry.widthPx)
+        val actualNormY = toNormalized(outcome.actualY, geometry.heightPx)
+        val data = tapOutcomeData(outcome, nx, ny, actualNormX, actualNormY, durationMs = duration)
+        if (outcome.ok) {
+            addRipple(actualNormX, actualNormY, longPress = true)
+            val message = if (outcome.snapped) {
+                val name = targetDisplayName(outcome)
+                if (name != null) {
+                    "Long-pressed $name (snapped to control center)."
+                } else {
+                    "Long-pressed control (snapped to control center)."
+                }
+            } else {
+                "Long-pressed ($nx, $ny)."
+            }
+            ToolResult.ok(message, data)
         } else {
-            ToolResult.failure("Long press at ($nx, $ny) could not be dispatched.")
+            val message = if (outcome.snapped) {
+                val name = targetDisplayName(outcome)
+                if (name != null) {
+                    "Long press on $name could not be dispatched."
+                } else {
+                    "Long press on the snapped control could not be dispatched."
+                }
+            } else {
+                "Long press at ($nx, $ny) could not be dispatched."
+            }
+            ToolResult.failure(message, data)
         }
     }
 
@@ -455,7 +525,14 @@ class AndroidScreenController(
             runCatching { root.recycle() }
             return@guard denied
         }
-        val nodes = UiTree.collect(root, limit, interactiveOnly)
+        val geometry = screenGeometry()
+        val nodes = UiTree.collect(
+            root,
+            limit,
+            interactiveOnly,
+            screenWidth = geometry.widthPx,
+            screenHeight = geometry.heightPx,
+        )
         val nodesJson = UiTree.toJson(nodes)
         ToolResult.ok(
             "Captured ${nodes.size} UI nodes.",
@@ -476,14 +553,32 @@ class AndroidScreenController(
         if (denied != null) return@guard denied
 
         val safeIndex = index.coerceAtLeast(0)
-        val ok = service.tapByText(target, exact, safeIndex)
-        if (ok) {
-            ToolResult.ok("Tapped \"$target\".", buildJsonObject { put("index", safeIndex) })
-        } else {
-            ToolResult.failure(
+        val outcome = service.tapByTextOutcome(target, exact, safeIndex)
+        if (outcome == null) {
+            return@guard ToolResult.failure(
                 "No tappable element with text \"$target\" was found" +
                     (if (safeIndex > 0) " at index $safeIndex." else ".")
             )
+        }
+        val geometry = screenGeometry()
+        val hasActual = outcome.actualX >= 0 && outcome.actualY >= 0
+        val actualNormX = if (hasActual) toNormalized(outcome.actualX, geometry.widthPx) else null
+        val actualNormY = if (hasActual) toNormalized(outcome.actualY, geometry.heightPx) else null
+        if (actualNormX != null && actualNormY != null) {
+            addRipple(actualNormX, actualNormY, longPress = false)
+        }
+        val data = buildJsonObject {
+            put("index", safeIndex)
+            if (actualNormX != null) put("actual_x", actualNormX)
+            if (actualNormY != null) put("actual_y", actualNormY)
+            put("snapped", outcome.snapped)
+            targetJson(outcome)?.let { put("target", it) }
+            put("method", outcome.method)
+        }
+        if (outcome.ok) {
+            ToolResult.ok("Tapped \"$target\".", data)
+        } else {
+            ToolResult.failure("Element with text \"$target\" was found but could not be tapped.", data)
         }
     }
 
@@ -599,6 +694,69 @@ class AndroidScreenController(
         val safeSize = sizePx.coerceAtLeast(1)
         val scaled = ((norm.coerceIn(0, 1000) / 1000.0) * safeSize).roundToInt()
         return scaled.coerceIn(0, safeSize - 1)
+    }
+
+    private fun toNormalized(px: Int, sizePx: Int): Int {
+        val safeSize = sizePx.coerceAtLeast(1)
+        val scaled = (px.toDouble() / safeSize.toDouble()) * 1000.0
+        return scaled.roundToInt().coerceIn(0, 1000)
+    }
+
+    /** Converts a dp snapping tolerance to pixels using resources density, clamped 24..96px. */
+    private fun snapTolerancePx(geometry: ScreenController.ScreenGeometry, dp: Float): Int {
+        val density = try {
+            val d = context.resources.displayMetrics.density
+            if (d.isFinite() && d > 0f) d else geometry.densityDpi / 160f
+        } catch (_: Throwable) {
+            geometry.densityDpi / 160f
+        }
+        val safeDensity = if (density.isFinite() && density > 0f) density else 1f
+        val raw = safeDensity * dp
+        val rounded = if (raw.isFinite()) raw.roundToInt() else DEFAULT_SNAP_TOLERANCE_PX
+        return rounded.coerceIn(MIN_SNAP_TOLERANCE_PX, MAX_SNAP_TOLERANCE_PX)
+    }
+
+    private fun tapOutcomeData(
+        outcome: TapOutcome,
+        requestedNormX: Int,
+        requestedNormY: Int,
+        actualNormX: Int,
+        actualNormY: Int,
+        durationMs: Long? = null,
+    ): JsonObject = buildJsonObject {
+        // Keep requested x/y for backwards compatibility and also report requested_*/actual_*.
+        put("x", requestedNormX)
+        put("y", requestedNormY)
+        put("requested_x", requestedNormX)
+        put("requested_y", requestedNormY)
+        put("actual_x", actualNormX)
+        put("actual_y", actualNormY)
+        put("snapped", outcome.snapped)
+        targetJson(outcome)?.let { put("target", it) }
+        put("method", outcome.method)
+        if (durationMs != null) put("durationMs", durationMs)
+    }
+
+    /** Model-facing label/class of the snapped target, e.g. `'Send'` or `Button`. */
+    private fun targetDisplayName(outcome: TapOutcome): String? {
+        val label = UiTree.capLabel(outcome.label, MAX_TARGET_LABEL_CHARS).ifBlank { null }
+        if (label != null) return "'$label'"
+        return simpleClass(outcome)?.let { UiTree.capLabel(it, MAX_TARGET_LABEL_CHARS) }
+    }
+
+    private fun simpleClass(outcome: TapOutcome): String? =
+        outcome.className?.substringAfterLast('.')?.takeIf { it.isNotBlank() }
+
+    /** Structured target `{label, class}` with masked/capped text and a simple class name. */
+    private fun targetJson(outcome: TapOutcome): JsonObject? {
+        if (!outcome.snapped) return null
+        val label = UiTree.capLabel(outcome.label, MAX_TARGET_LABEL_CHARS).ifBlank { null }
+        val cls = simpleClass(outcome)?.let { UiTree.capLabel(it, MAX_TARGET_LABEL_CHARS) }
+        if (label == null && cls == null) return null
+        return buildJsonObject {
+            put("label", label ?: "")
+            put("class", cls ?: "")
+        }
     }
 
     /** Adds a tap/long-press ripple using 0..1000 normalized floats per the InkShape contract. */
@@ -721,6 +879,11 @@ class AndroidScreenController(
         // Aligned with AgentAccessibilityService gesture clamping so responses report reality.
         private const val MIN_LONG_PRESS_MS = 300L
         private const val MAX_LONG_PRESS_MS = 2000L
+        private const val LONG_PRESS_TOLERANCE_DP = 24f
+        private const val MIN_SNAP_TOLERANCE_PX = 24
+        private const val MAX_SNAP_TOLERANCE_PX = 96
+        private const val DEFAULT_SNAP_TOLERANCE_PX = 28
+        private const val MAX_TARGET_LABEL_CHARS = 80
         private const val MIN_SWIPE_MS = 80L
         private const val MAX_SWIPE_MS = 2000L
         private const val SCROLL_DURATION_MS = 300L

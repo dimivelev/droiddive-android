@@ -18,7 +18,7 @@ The app is free and open source (Apache License 2.0). You pay Google for Gemini 
 
 ### 4. Where does my data go?
 
-Directly from your phone to Google's Gemini API (`generativelanguage.googleapis.com`) over an encrypted WebSocket. While a session is live, Skydive sends microphone audio, downscaled screenshots (up to 1 frame per second), typed text, UI-tree text, and tool results to Gemini, and receives spoken audio, captions, and action requests. There is **no developer server**, no analytics, and no developer-side storage. Your API key stays encrypted on the phone and is used only to authenticate to Google. Details: [`PRIVACY.md`](PRIVACY.md).
+Directly from your phone to Google's Gemini API (`generativelanguage.googleapis.com`) over an encrypted WebSocket. While a session is live, Skydive sends microphone audio (live mic, or silent PCM while Skydive is speaking so it can't trigger itself), downscaled screenshots (up to 1 frame per second; defaults 1280 px long side and JPEG quality 70), typed text, UI-tree text, and tool results to Gemini, and receives spoken audio, captions, and action requests. On Android 14+ with Accessibility enabled, screenshots are captured from app windows via Accessibility (excluding the Skydive HUD and ink); on Android 8–13 or when that's unavailable, they come from MediaProjection screen sharing. Skydive does not store screenshots or audio. There is **no developer server**, no analytics, and no developer-side storage. Your API key stays encrypted on the phone and is used only to authenticate to Google. Details: [`PRIVACY.md`](PRIVACY.md).
 
 ### 5. "Runs on the phone" — does that mean processing happens on-device?
 
@@ -26,7 +26,7 @@ No. "On-device" here means **no PC, Mac, or companion host is needed** — the a
 
 ### 6. Can it control any app?
 
-Mostly, within limits. Through Android's AccessibilityService it can tap, swipe, scroll, type, press Back/Home, open apps, read the UI tree, and tap labeled controls in ordinary apps. It **refuses** banking, payment, wallet, system-settings, permission, and installer screens, and won't type into password fields. Some apps also block screenshots (`FLAG_SECURE`), in which case Skydive sees black and can't reliably help there.
+Mostly, within limits. Through Android's AccessibilityService it can tap, long-press, swipe, scroll, type, press Back/Home, open apps, read the UI tree, and tap labeled controls in ordinary apps. Since alpha.2, plain `tap` and `long_press` also snap to the nearest visible control within about 28 dp (24 dp for long-press) and report the actual hit back to the model, so coordinate taps are much more forgiving. It **refuses** banking, payment, wallet, password-manager, system-settings, permission, and installer screens, and won't type into password fields or card numbers. Some apps also block screenshots (`FLAG_SECURE`), in which case Skydive sees black and can't reliably help there. With **Strict safety** on (the default), frames from a blocklisted foreground app are not uploaded either.
 
 ### 7. Why does it refuse banking apps and system settings?
 
@@ -34,7 +34,7 @@ Those screens can move money or change security and permissions, where a mishear
 
 ### 8. Why does it need Accessibility?
 
-Android has no other supported way for an app to read the controls on screen and perform taps, swipes, and text entry in *other* apps. AccessibilityService is the same mechanism screen readers and switch-access tools use. Skydive uses it only while a live session is running, and you can turn it off in Settings at any time. Android shows a standard warning when you enable it — that's expected.
+Android has no other supported way for an app to read the controls on screen and perform taps, swipes, and text entry in *other* apps. AccessibilityService is the same mechanism screen readers and switch-access tools use. On Android 14+ it also powers flicker-free screen capture via `takeScreenshotOfWindow`, which keeps the Skydive HUD and ink out of the frames sent to Gemini. Skydive uses Accessibility only while a live session is running, and you can turn it off in Settings at any time (without it, tool actions stop working and capture falls back to MediaProjection with the HUD visible in frames). Android shows a standard warning when you enable it — that's expected.
 
 ### 9. Why does it need overlay ("Display over other apps") permission?
 
@@ -60,15 +60,15 @@ Open **Settings → Voice**. The app offers 16 Gemini Live prebuilt voices (defa
 
 Not in this version. Skydive targets `gemini-4-live` only and always sends `models/gemini-4-live` on the wire. Google's docs currently recommend `gemini-live-1` for new production voice agents, so a future version may support it, but the app's model setting is normalized back to `gemini-4-live` and the tool/setup protocol is built for it. There is no provider abstraction.
 
-### 15. Why is the screen flickering briefly during a session?
+### 15. Does the HUD still flicker? Why did it flicker in alpha.1?
 
-Android includes overlay windows in screenshots. To keep the HUD and ink out of the frames sent to Gemini, Skydive hides its overlays for a moment while each screenshot is captured (up to once per second), then shows them again. The brief flicker is expected.
+Not on Android 14+ after updating to **v0.1.0-alpha.2** (with Accessibility enabled). In alpha.1, Skydive hid its HUD and ink for ~60 ms on every screenshot so they wouldn't appear in the MediaProjection frame — that caused the once-per-second blink. Alpha.2 instead uses `AccessibilityService.takeScreenshotOfWindow` on Android 14+ to capture each visible app window and composite them onto a full-display frame. The HUD and ink are **never hidden** and aren't in the captured frame, so the HUD stays rock-steady. On Android 8–13, or when the screenshot capability is unavailable or stale, Skydive falls back to MediaProjection: the HUD still stays visible and **may appear in frames** (the model is told to ignore it), and only ink is briefly hidden when annotations or ripples are on screen. **After updating on Android 14+**, if the HUD still flickers or Settings shows the capture note, toggle Accessibility off and on once for Skydive so Android refreshes its binding.
 
 ### 16. Why did my session end after a couple of minutes?
 
 Two common reasons:
 
-- **Idle timeout:** the Gemini Live API closes sessions after **120 seconds** with no client input ("Session closed due to client inactivity"). Tap **Go Live** to start again.
+- **Idle timeout:** the Gemini Live API closes sessions after **120 seconds** with no input from the app ("Session closed due to client inactivity"). That normally happens only if you leave the **microphone muted** for two minutes (muting stops the audio stream) or mic capture stalls; while unmuted, mic audio — or silent PCM while Skydive speaks — keeps the session alive. Type something or start a new session with **Go Live**.
 - **OEM battery management:** Xiaomi, Samsung, Huawei, and others may kill background services. See the OEM table in [`USER_GUIDE.md`](USER_GUIDE.md#keep-the-session-alive-on-aggressive-oems).
 
 ### 17. What happens if my connection drops? Does it reconnect?
@@ -110,3 +110,19 @@ Technically it may keep running, but please don't without consent. The microphon
 ### 26. How do I build it, test it, or contribute?
 
 See the **Development** section of the [README](../README.md). You need JDK 17+ (CI uses JDK 21) and the Android SDK; `./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug` runs tests, lint, and builds the debug APK without any API key. Protocol tests use the mock Live server (`docs/technical/MOCK_SERVER.md`). Security issues should be reported privately via a GitHub security advisory, not a public issue.
+
+### 27. How do I interrupt Skydive? Why doesn't talking over it work anymore?
+
+In **v0.1.0-alpha.2**, interrupting is manual by design. In alpha.1 the agent's own voice through the speaker leaked back into the microphone and made Gemini's voice detection think you had cut in, so it kept stopping itself mid-sentence. Now, while Skydive is speaking, the microphone uplink is replaced with silent PCM (the session stays alive, but no live mic audio reaches the model) and the phone's echo canceller/noise suppressor are enabled where available. The server's voice detection is also tuned lower/slower (LOW sensitivity, 80 ms prefix, 650 ms silence).
+
+To cut in, tap the **mic button** in the HUD or on Home while the agent is speaking — it shows a cyan stop icon and "Tap mic to interrupt". Playback stops immediately, the rest of that reply's audio is dropped, and after a 250 ms tail the real microphone resumes so you can speak. When the agent is quiet, the same button mutes or unmutes (the notification's Mute action does too). A second tap during that 250 ms tail does nothing; while muted, a tap unmutes (and another tap can then interrupt).
+
+### 28. Why did a tap land on the wrong spot? What is tap snapping?
+
+The model estimates normalized 0–1000 coordinates from the latest (up to one-second-old) screenshot, so a raw tap can miss a small icon by a few dozen pixels. Since alpha.2, `tap` and `long_press` don't just poke raw pixels: they ask Android's Accessibility windows for visible enabled clickable/editable/checkable (or long-clickable) controls, and if your target is inside one or within about 28 dp (24 dp for long-press) of one, Skydive clicks the control through Accessibility or taps its center. The ripple appears where it actually landed, and the tool result reports `snapped`, `actual_x`, `actual_y`, `target`, and `method` so the model can see what was really hit. Taps far from any control are sent as raw gestures.
+
+Snapping is still a heuristic: dense layouts, overlapping touch targets, or a screen that changed after the screenshot can send a tap to the wrong control. If that happens, ask by label ("tap Send") so Skydive uses `tap_text`, or ask it to inspect the UI tree first. Frame defaults were also raised to 1280 px long side / JPEG quality 70, and frames are sent as soon as the 1 FPS budget allows after a tool call or typed message.
+
+### 29. What changed between alpha.1 and alpha.2? Do I need to reinstall?
+
+`v0.1.0-alpha.2` (`versionCode 2`) is a bugfix release focused on three issues reported from running alpha.1 on a real phone: (1) HUD flicker — fixed with Accessibility window capture on Android 14+ and a never-hide-the-HUD MediaProjection fallback; (2) self-interruption — fixed with a half-duplex echo gate, tuned voice detection, best-effort AEC/noise suppression, and manual mic-button interrupt; (3) tap accuracy — fixed with Accessibility target snapping, unified full-display geometry, 1280 px / JPEG 70 defaults, and fresher post-tool frames. The 13 tool names and their arguments are unchanged. Alpha.2 is still a debug-signed preview: install it over alpha.1 if your build accepts the update (if Android reports a signature mismatch, uninstall the old preview first) and re-check permissions/capture as needed; on Android 14+ toggle Accessibility off and on once if the HUD still flickers. See [`RELEASE_NOTES.md`](RELEASE_NOTES.md) for checksums and the full list.

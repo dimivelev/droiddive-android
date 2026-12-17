@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Package the built debug APK into dist/ for the v0.1.0-alpha.1 preview release.
+# Package the built debug APK into dist/ for the v0.1.0-alpha.2 preview release.
 #
 # Usage:
 #   tools/make_release.sh [--verify | --no-verify]
 #
 # Outputs (overwritten idempotently; identical bytes -> identical checksums):
-#   dist/skydive-android-0.1.0-alpha.1-debug.apk
+#   dist/skydive-android-0.1.0-alpha.2-debug.apk
 #   dist/skydive-android-debug.apk
 #   dist/SHA256SUMS
 #
@@ -16,14 +16,14 @@
 # Environment overrides (optional):
 #   APK_SOURCE       default: app/build/outputs/apk/debug/app-debug.apk
 #   DIST_DIR         default: dist
-#   RELEASE_VERSION  default: 0.1.0-alpha.1
+#   RELEASE_VERSION  default: 0.1.0-alpha.2
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 cd "$REPO_ROOT"
 
-RELEASE_VERSION="${RELEASE_VERSION:-0.1.0-alpha.1}"
+RELEASE_VERSION="${RELEASE_VERSION:-0.1.0-alpha.2}"
 APK_SOURCE="${APK_SOURCE:-app/build/outputs/apk/debug/app-debug.apk}"
 DIST_DIR="${DIST_DIR:-dist}"
 VERSIONED_NAME="skydive-android-${RELEASE_VERSION}-debug.apk"

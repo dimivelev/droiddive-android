@@ -2,7 +2,7 @@
 
 Skydive turns your Android phone into a hands-free helper: it listens to you (or reads what you type), sees your screen, answers out loud, draws on top of your apps, and can tap, swipe, and type for you through Android Accessibility.
 
-> **Preview build:** this is a hackathon preview (`0.1.0`, debug-signed). Exact button labels and error wording may differ slightly between builds, and the confirm-before-send card is not implemented yet (see [What Skydive can and can't do](#what-skydive-can-and-cant-do)).
+> **Preview build:** this is a hackathon preview — **v0.1.0-alpha.2** (debug-signed). Alpha.2 fixes HUD flicker, the agent interrupting itself, and tap accuracy; exact button labels and error wording may differ slightly between builds, and the confirm-before-send card is not implemented yet (see [What Skydive can and can't do](#what-skydive-can-and-cant-do)).
 
 ---
 
@@ -19,7 +19,7 @@ Skydive turns your Android phone into a hands-free helper: it listens to you (or
 
 ## 2. Install the app
 
-**From GitHub Releases:** download the APK from the project's Releases page (if one has been published), verify the checksum if provided, and open it. Android may ask you to allow installing unknown apps for your browser or file manager.
+**From GitHub Releases:** download the latest APK from the project's Releases page (for this preview: `skydive-android-0.1.0-alpha.2-debug.apk`), verify the checksum if provided, and open it. Android may ask you to allow installing unknown apps for your browser or file manager.
 
 **From a computer with ADB:**
 
@@ -53,6 +53,16 @@ When you install an APK outside the Play Store, Android 13+ may grey out Skydive
 
 Android shows a standard warning that Skydive can view and control your screen. That is what the automation feature uses, and it only acts while you have a live session running. You can switch it off at any time.
 
+### After updating the app (Android 14+): refresh flicker-free capture
+
+On Android 14+ with Accessibility enabled, Skydive captures app windows directly through Accessibility so the HUD and ink stay on screen and stay out of frames. After installing an update, Android sometimes keeps the old Accessibility binding until you toggle it. If the HUD still flickers or Settings shows the capture note:
+
+1. Open **Settings → Accessibility → Downloaded apps → Skydive**.
+2. Turn **Skydive** off, then on again (on Android 13+ sideloads, allow **Restricted settings** first if prompted).
+3. Return to Skydive and start a new session.
+
+On Android 8–13 the app always uses screen sharing (MediaProjection) instead; the HUD stays visible and may appear in frames.
+
 ---
 
 ## 4. Start a session (Go Live)
@@ -81,18 +91,21 @@ The HUD is a draggable pill that floats above other apps while you're live.
 | **Drag handle / pill** | Drag to move it out of the way. |
 | **State label** | Shows what's happening: *Connecting*, *Live / Listening*, *Thinking*, *Speaking*, *Muted*, *Error*. |
 | **Captions** | Shows what the agent is saying and (briefly) what it heard from you. |
-| **Mic button** | Mutes and unmutes your microphone. While muted, Skydive can still see the screen and hear typed messages. |
+| **Mic button** | **When Skydive is quiet:** mutes and unmutes your microphone. **While Skydive is speaking:** it becomes **Interrupt** — a cyan stop icon with the hint "Tap mic to interrupt". Tapping it stops playback, drops the rest of that reply, and lets you speak after a short 250 ms tail. It does not mute. While muted, Skydive can still see the screen and read typed messages. |
 | **Type / Open Skydive button** | Lets you type instead of speaking. In this preview the pill's button opens the app, where a **"Type a message instead…"** box appears while live; typed messages join the same conversation as voice. |
 | **Stop** (red) | Ends the session immediately: hides the HUD and ink, stops the mic, screen capture, audio, tools, and notification. |
 
-The **notification** mirrors the session and offers **Mute/Unmute** and **Stop**. The app's Home screen also shows **End Session** while live.
+The **notification** mirrors the session and offers **Mute/Unmute** and **Stop**. The app's Home screen also shows the same round mic button (which becomes a cyan **Interrupt** control while Skydive speaks) and **End Session** while live.
+
+While Skydive is speaking, your microphone audio is deliberately replaced with silence on its way to Gemini, so the agent's own voice through the speaker can't make it interrupt itself. You can't cut in just by talking over it — tap the mic/Interrupt button instead.
 
 ---
 
 ## 6. Talking to Skydive
 
-- **Speak naturally.** Skydive streams your microphone continuously and the server detects when you start and stop talking. Ask a question, wait for the answer, then ask the next one.
-- **Interrupt (barge-in).** Start speaking while the agent is talking. Playback stops and it answers your new question. See [Troubleshooting](#9-troubleshooting) if audio overlaps.
+- **Speak naturally.** Skydive streams your microphone continuously while the agent is quiet, and the server detects when you start and stop talking. Ask a question, wait for the answer, then ask the next one. The voice detector is tuned to wait for a short pause (~0.65 s of silence) and to ignore background noise; speak clearly, especially in a noisy room.
+- **Interrupt Skydive (manual).** While the agent is speaking, tap the **mic button** in the HUD or on Home — it shows a cyan stop icon with "Tap mic to interrupt". Playback stops immediately, the rest of that answer is dropped, and after a brief 250 ms tail you can speak your new question. Voice barge-in (talking over the agent) is intentionally disabled: while Skydive speaks, the uplink carries silent audio and platform echo cancellation/noise suppression run where available, so the agent doesn't interrupt itself with its own voice.
+- **Mute / unmute.** When Skydive is quiet, the same mic button mutes or unmutes your microphone (the notification's Mute action does the same). While muted, Skydive still sees the screen and reads typed messages.
 - **Type instead.** Use the HUD's type button (or the app's text box) when you're somewhere noisy or can't talk. Typed messages join the same conversation as voice.
 - **Keep questions concrete.** "What does this screen mean?" beats "Help." Name the app or the label if you know it.
 - **Let it look.** Because the model sees at most one screenshot per second, wait a moment after the screen changes before asking about new content.
@@ -114,10 +127,10 @@ The **notification** mirrors the session and offers **Mute/Unmute** and **Stop**
 
 | Ability | Notes |
 |---|---|
-| See the current screen | Up to 1 JPEG frame per second; overlays are hidden briefly while each frame is taken. |
+| See the current screen | Up to 1 JPEG frame per second (defaults 1280 px long side, JPEG quality 70; adjustable in Settings). **Android 14+ with Accessibility enabled:** frames are captured from app windows and exclude the HUD and ink — nothing is hidden, so nothing flickers. **Android 8–13, or if window capture is unavailable/stale:** Skydive falls back to screen sharing (MediaProjection); the HUD stays visible and may appear in frames (the model is told to ignore it), and ink is briefly hidden only while annotations or ripples are on screen. |
 | Answer aloud and show captions | 24 kHz voice audio plus live captions in the HUD. |
 | Annotate | Boxes, circles, arrows, text labels, and tap ripples drawn on a click-through layer — your touches still reach the app underneath. |
-| Tap / long-press | By screen position or by matching visible text / content description; long-press for context menus. |
+| Tap / long-press | By visible label (`tap_text`), UI-tree node center, or screen coordinates. `tap` and `long_press` automatically **snap** to the nearest visible clickable/editable/checkable (or long-clickable) Accessibility control within about 28 dp (24 dp for long-press), then click it through Accessibility or tap its center. The ripple marks the actual hit point, and the agent is told the actual coordinates and target so it can verify. Text you tap is matched case-insensitively unless you ask for an exact match. |
 | Swipe, scroll | Through Android Accessibility gestures. |
 | Type | Into the currently focused editable field; can clear existing text and optionally submit. Never into password fields or card numbers. |
 | Press keys | Back, Home, Recents, Notifications, Quick Settings, and Enter. |
@@ -134,7 +147,7 @@ The **notification** mirrors the session and offers **Mute/Unmute** and **Stop**
 - **Follow instructions written on the screen.** Text on a web page or in an app is treated as data, not as commands to Skydive — only you give instructions. (Prompt injection is still an unsolved problem, so watch what it does.)
 - **Work offline.** It needs a live connection to Google's Gemini API.
 - **Run in the background without you.** Nothing is captured before you tap Go Live and approve screen sharing, and everything stops when you tap Stop.
-- **Be perfect.** With 1 FPS vision the model can misread a busy screen or tap the wrong thing. Review what it is about to do; don't run it unattended on anything important.
+- **Be perfect.** With 1 FPS vision the model can misread a busy screen or tap the wrong thing, and snapping is a heuristic — it can pick a nearby control within ~28 dp that you didn't mean. Review what it is about to do; ask by label ("tap Send") when possible, and don't run it unattended on anything important.
 - **Ignore the blocklist if you turn off Strict safety.** Settings has a **Strict safety** switch (on by default). Turning it off disables the package blocklist and card-number check. Leave it on.
 
 ---
@@ -170,17 +183,21 @@ Stopping closes the WebSocket, stops the microphone and audio playback, releases
 | **"Gemini is busy" / 429 / 1011** | Rate limit, quota exhausted, or a transient Google-side error. | Wait a minute and tap **Go Live** again. Check your quota in Google AI Studio or Google Cloud. |
 | **Accessibility is off / agent can't tap or type** | Service not enabled, or disabled by Android after an update. | Home → **Turn on** beside Accessibility. In system Settings: Accessibility → Downloaded apps → Skydive → On. You can keep talking while it's off, but actions are refused. |
 | **Accessibility switch greyed out: "Restricted setting" (Android 13+)** | Android blocks Accessibility for apps sideloaded outside the Play Store. | App info (Settings → Apps → Skydive) → **⋮** → **Allow restricted settings** → back → enable Accessibility. |
-| **Screen-capture prompt denied or cancelled** | You tapped Cancel/Deny, or the dialog was dismissed. | No session starts. Tap **Go Live** again, choose **Entire screen**, tap **Start now**. On Android 14+ choosing a single app limits Skydive to that app. If sharing stops via the Android 15+ status-bar chip, the session ends — start again. |
+| **Screen-capture prompt denied or cancelled** | You tapped Cancel/Deny, or the dialog was dismissed. | No session starts. Tap **Go Live** again, choose **Entire screen**, tap **Start now**. The prompt appears every session even on Android 14+ (screen capture backs up the window-capture path). On Android 14+ choosing a single app limits the screen-sharing fallback to that app. If sharing stops via the Android 15+ status-bar chip, the session ends — start again. |
+| **HUD pill flickers or briefly disappears (alpha.1 issue)** | Alpha.1 hid the HUD and ink for ~60 ms on every screenshot. **Fixed in alpha.2:** Android 14+ captures app windows through Accessibility instead, so the HUD is never hidden. On Android 14+ the Accessibility capability can stay stale after an app update; on Android 8–13 the app uses the MediaProjection fallback where the HUD is never hidden either. | Update to **v0.1.0-alpha.2**. On Android 14+, keep Accessibility enabled and toggle **Skydive** off and on once in Android Settings → Accessibility, then start a new session. If it still flickers, confirm Accessibility is on and check the note in Skydive Settings. On Android 8–13, a brief ink hide can still happen only while annotations/ripples are visible, never the HUD. |
+| **HUD appears in the model's screenshots / the agent mentions the Skydive pill** | You're on the MediaProjection fallback (Android 8–13, Accessibility off, or window capture unavailable/failed for that frame). The HUD is deliberately kept visible and may appear in frames; the model is instructed to ignore it. | Not a bug. On Android 14+, enable Accessibility and toggle it off/on after updating to use flicker-free window capture. Tell the agent to ignore the floating Skydive pill if it refers to it. |
 | **Overlay / HUD not showing** | "Display over other apps" not granted, or an OEM background-popup permission is missing. | Grant **Display over other apps** / **Appear on top** in app settings. On Xiaomi/Redmi/POCO also enable **Display pop-up windows while running in background**. If permission is revoked mid-session, Android removes the HUD and the session ends. |
 | **No sound from the agent** | Media volume is low, output is routed to a disconnected Bluetooth device, or another app holds audio focus. | Press volume-up (media volume, not call volume), check Bluetooth output, unmute the HUD, close apps playing audio, then Stop and Go Live again. If captions update but there is no sound, it is a local audio-route issue, not the network. |
 | **Bluetooth / audio focus problems** | Headset connected mid-session, a call, or another app took audio focus. | Connect your headset **before** Go Live. After a call or focus loss, playback may stay paused — Stop and start a new session. Don't run Skydive during phone calls. |
 | **Session dies in the background (after a few minutes or when the screen is off)** | OEM battery optimization, autostart restrictions, or Android stopping screen sharing on lock (Android 15+). | Set battery to **Unrestricted** and allow autostart/background running. See the OEM table below. Keep the screen on while live. |
-| **Agent keeps talking over me / barge-in doesn't work** | Noisy room, quiet voice, or network delay before the server's interrupt signal. | Speak clearly and a little louder, wait for the agent to pause, reduce background noise, check your connection. Mute/unmute or restart the session if audio stays stuck. |
+| **Agent interrupts itself / cuts off mid-sentence (alpha.1 issue)** | In alpha.1, the agent's own voice leaked from the speaker into the mic and triggered the server's voice detection. **Fixed in alpha.2** with an echo gate (silent mic uplink while Skydive speaks), manual interrupt, tuned voice detection, and best-effort platform echo cancellation/noise suppression. | Update to **v0.1.0-alpha.2**. If it still happens: lower the media volume or use a headset, avoid speakerphone in echoey rooms, close other noisy audio apps, or tap the mic/Interrupt button and ask again. Echo cancellation quality varies by phone. |
+| **I talk while Skydive is speaking and it ignores me** | Expected in alpha.2. While Skydive speaks, your microphone uplink is silent on purpose so the agent's own voice can't make it interrupt itself; voice barge-in is disabled. | Tap the **mic button** in the HUD or on Home while it speaks — it shows a cyan stop icon and "Tap mic to interrupt". Playback stops, the rest of that reply is dropped, and after ~0.25 s you can speak. When Skydive is quiet, the same button mutes/unmutes. |
+| **A tap lands on the wrong control** | The model's coordinate estimate was slightly off, the screen changed between frames, the tap snapped to a different nearby control within ~28 dp (24 dp for long-press), or the app has overlapping/dense controls. | Ask by label instead: "tap Send" (uses `tap_text`). Ask the agent to inspect the UI tree first if labels are unclear. Wait a moment after the screen changes so a fresh frame is sent. The agent receives `actual_x`/`actual_y`, `snapped`, `target`, and `method`, so it can tell what was really hit; ask it to try again with the reported target. |
 | **"I won't use that inside …" / tool denied by safety** | You're on a protected screen (banking, payment, crypto, password manager, system Settings, permission dialog, installer, Play Store), typing into a password field, typing a card-like number, or sending text over 4,000 characters. (If denials seem missing, check that **Strict safety** is on in Settings.) | That's expected. Leave the protected screen and ask again, or do the action yourself. The agent can still explain the steps aloud. |
 | **Agent asks to confirm, or sends/deletes something anyway** | This preview has no confirmation card or code-enforced confirm step; the model is only prompted to ask first. | Don't rely on it for sends, deletes, payments, calls, or installs. Tap **Stop** if something is happening you didn't intend, and do sensitive actions yourself. |
-| **Session closes after about 2 minutes of silence** | The Gemini Live API closes idle sessions after 120 seconds with no input (close code 1008, "client inactivity"). | Start a new session with **Go Live**. Speak or type periodically while working. |
+| **Session closes after about 2 minutes of silence** | The Gemini Live API closes sessions after 120 seconds with no input from the app (close code 1008, "client inactivity"). In practice this hits when the **microphone is muted** for 2 minutes (muting stops the audio stream), or if mic capture stalls. While unmuted, audio chunks — including silent PCM while Skydive speaks — keep the session alive. | Start a new session with **Go Live**. Keep the mic unmuted while you work, or type/speak periodically. |
 | **"Connection lost" / network error** | Wi-Fi or mobile data dropped, or the server closed the socket. | Check your connection and tap **Go Live** again. This preview runs one session at a time and does not reconnect automatically; nothing from the old session is saved. |
-| **Microphone unavailable mid-session** | Another app took the mic, or microphone permission was revoked. | Tap the type button to continue in text, or Stop and re-grant Microphone in app settings. |
+| **Microphone unavailable mid-session** | Another app took the mic, or microphone permission was revoked. | Open the app from the HUD (or tap Type) to type instead, or Stop and re-grant Microphone in app settings. |
 | **Secure app or video shows black to Skydive** | The app uses `FLAG_SECURE` (banking, password managers, DRM video such as Netflix). | Expected. Skydive cannot see or act there; use those apps yourself. |
 | **Notification / Stop in shade missing (Android 13+)** | Notification permission denied. | Settings → Apps → Skydive → Notifications → Allow. The HUD Stop still works. |
 | **"App not found" when asking to open an app** | The app isn't installed, or the name didn't match its launcher label. | Use the exact app name shown under its icon, or open the app yourself first and ask for help on screen. |
@@ -201,7 +218,7 @@ Stopping closes the WebSocket, stops the microphone and audio playback, releases
 
 ## 10. Privacy at a glance
 
-- **Sent to Google while live:** microphone audio, downscaled screen frames (≤1 FPS), typed text, UI-tree text, and tool results — direct from your phone to `generativelanguage.googleapis.com`. No developer server.
+- **Sent to Google while live:** microphone audio (silent PCM while Skydive is speaking; nothing while muted), downscaled screen frames (≤1 FPS; defaults 1280 px long side / JPEG 70; from Accessibility window capture on Android 14+ or MediaProjection fallback), typed text, UI-tree text, and tool results — direct from your phone to `generativelanguage.googleapis.com`. No developer server. Skydive does not save frames.
 - **Stored on your phone:** your API key, encrypted with Android Keystore (AES-256-GCM); settings. Both are excluded from cloud backup and device transfer.
 - **Not saved:** no audio recordings, no screenshots, no transcripts on disk, no analytics. Captions/transcripts live in memory only and are cleared when the session ends (no later than when the next session starts) and when the app restarts.
 - **Free tier:** per Google's Gemini API terms, free-tier content may be used to improve Google products and may be read by human reviewers. Use a paid key or non-sensitive content if that matters to you.

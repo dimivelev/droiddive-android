@@ -1,9 +1,13 @@
 package dev.skydive.android.audio
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.media.audiofx.AcousticEchoCanceler
+import android.media.audiofx.AudioEffect
+import android.media.audiofx.NoiseSuppressor
 import android.os.Process
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.ReentrantLock
@@ -20,12 +24,19 @@ import kotlin.concurrent.withLock
  * - AudioRecord.Builder with VOICE_COMMUNICATION source, falling back to MIC if the primary source
  *   fails to initialize or start. Buffer is at least 2x getMinBufferSize(), rounded up to whole chunks.
  * - Mute keeps AudioRecord running and discards captured samples; no stop/start churn.
- * - Caller owns RECORD_AUDIO permission (constructor has no Context); a missing permission surfaces
- *   as start() == false plus a concise onError message.
- * - stop() sets the volatile running flag, unblocks read via AudioRecord.stop(), joins the reader
- *   briefly, waits briefly on the emit lock, then releases AudioRecord. The bounded emit barrier
- *   prevents late onChunk calls after stop() in the common case without letting a stuck callback
- *   hang stop().
+ * - Caller owns RECORD_AUDIO permission; a missing permission surfaces as start() == false plus a
+ *   concise onError message. The optional [context] is only a hint that platform audio effects may
+ *   be enabled (passing null keeps the original behavior).
+ * - Best-effort device echo cancellation and noise suppression: when [context] is non-null and the
+ *   AudioRecord has started, platform [AcousticEchoCanceler] and [NoiseSuppressor] are created for
+ *   `record.audioSessionId` and enabled only if available. All effect calls are wrapped so a missing
+ *   or broken effects HAL never fails or delays audio start. Effects are disabled and released
+ *   together with the AudioRecord on stop() and on the read-error release path; restarting enable
+ *   fresh instances for the new session.
+ * - stop() sets the volatile running flag, disables/releases audio effects, unblocks read via
+ *   AudioRecord.stop(), joins the reader briefly, waits briefly on the emit lock, then releases
+ *   AudioRecord. The bounded emit barrier prevents late onChunk calls after stop() in the common
+ *   case without letting a stuck callback hang stop().
  * - onChunk/onError exceptions are contained so a bad callback never kills the capture thread/app.
  *
  * Risks:
@@ -35,6 +46,7 @@ import kotlin.concurrent.withLock
 class AudioInput(
     private val onChunk: (ByteArray) -> Unit,
     private val onError: (String) -> Unit = {},
+    private val context: Context? = null,
 ) {
     private val lifecycleLock = Any()
     private val emitLock = ReentrantLock()
@@ -48,8 +60,25 @@ class AudioInput(
     private var audioRecord: AudioRecord? = null
     private var readerThread: Thread? = null
 
+    @Volatile
+    private var echoCanceler: AcousticEchoCanceler? = null
+
+    @Volatile
+    private var noiseSuppressor: NoiseSuppressor? = null
+
     val isRunning: Boolean
         get() = running
+
+    /** True while a platform [AcousticEchoCanceler] was successfully enabled for the live session. */
+    val isEchoCancellationActive: Boolean
+        get() {
+            val effect = echoCanceler ?: return false
+            return try {
+                effect.getEnabled()
+            } catch (_: Throwable) {
+                false
+            }
+        }
 
     fun setMuted(muted: Boolean) {
         this.muted = muted
@@ -101,6 +130,9 @@ class AudioInput(
                     continue
                 }
 
+                // Best-effort platform effects; never block or fail audio start on their failure.
+                enableAudioEffects(record)
+
                 audioRecord = record
                 running = true
                 val thread = Thread({ readLoop(record) }, THREAD_NAME)
@@ -112,6 +144,7 @@ class AudioInput(
                     running = false
                     readerThread = null
                     audioRecord = null
+                    releaseAudioEffects()
                     try {
                         record.stop()
                     } catch (_: Throwable) {
@@ -134,6 +167,9 @@ class AudioInput(
             audioRecord = null
             val thread = readerThread
             readerThread = null
+
+            // Disable/release effects before stopping and releasing the AudioRecord they belong to.
+            releaseAudioEffects()
 
             if (record != null) {
                 try {
@@ -208,6 +244,7 @@ class AudioInput(
             toRelease = audioRecord
             audioRecord = null
             readerThread = null
+            releaseAudioEffects()
         }
         val record = toRelease
         if (record != null) releaseQuietly(record)
@@ -242,6 +279,92 @@ class AudioInput(
         AudioRecord.ERROR_INVALID_OPERATION -> "Microphone input unavailable"
         AudioRecord.ERROR_BAD_VALUE -> "Microphone input configuration error"
         else -> "Microphone input error ($code)"
+    }
+
+    /**
+     * Best-effort platform AEC + NS for the record session. Called after AudioRecord has started;
+     * must be called with [lifecycleLock] held. Never throws.
+     */
+    private fun enableAudioEffects(record: AudioRecord) {
+        if (context == null) return
+        releaseAudioEffects()
+        try {
+            val sessionId = record.audioSessionId
+            if (sessionId <= 0) return
+
+            val aecAvailable = try {
+                AcousticEchoCanceler.isAvailable()
+            } catch (_: Throwable) {
+                false
+            }
+            if (aecAvailable) {
+                val aec = try {
+                    AcousticEchoCanceler.create(sessionId)
+                } catch (_: Throwable) {
+                    null
+                }
+                if (aec != null) {
+                    val enabled = try {
+                        aec.setEnabled(true) == AudioEffect.SUCCESS && aec.getEnabled()
+                    } catch (_: Throwable) {
+                        false
+                    }
+                    if (enabled) {
+                        echoCanceler = aec
+                    } else {
+                        releaseEffectQuietly(aec)
+                    }
+                }
+            }
+
+            val nsAvailable = try {
+                NoiseSuppressor.isAvailable()
+            } catch (_: Throwable) {
+                false
+            }
+            if (nsAvailable) {
+                val ns = try {
+                    NoiseSuppressor.create(sessionId)
+                } catch (_: Throwable) {
+                    null
+                }
+                if (ns != null) {
+                    val enabled = try {
+                        ns.setEnabled(true) == AudioEffect.SUCCESS && ns.getEnabled()
+                    } catch (_: Throwable) {
+                        false
+                    }
+                    if (enabled) {
+                        noiseSuppressor = ns
+                    } else {
+                        releaseEffectQuietly(ns)
+                    }
+                }
+            }
+        } catch (_: Throwable) {
+        }
+    }
+
+    /** Disables then releases any active platform effects. Must never throw. */
+    private fun releaseAudioEffects() {
+        val aec = echoCanceler
+        echoCanceler = null
+        val ns = noiseSuppressor
+        noiseSuppressor = null
+        releaseEffectQuietly(aec)
+        releaseEffectQuietly(ns)
+    }
+
+    private fun releaseEffectQuietly(effect: AudioEffect?) {
+        if (effect == null) return
+        try {
+            effect.setEnabled(false)
+        } catch (_: Throwable) {
+        }
+        try {
+            effect.release()
+        } catch (_: Throwable) {
+        }
     }
 
     private fun releaseQuietly(record: AudioRecord) {

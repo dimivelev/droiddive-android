@@ -86,6 +86,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import dev.skydive.android.control.AgentAccessibilityService
 import dev.skydive.android.runtime.AgentPhase
+import dev.skydive.android.runtime.AgentUiState
 import dev.skydive.android.runtime.TranscriptEntry
 import dev.skydive.android.runtime.TranscriptRole
 import dev.skydive.android.ui.theme.SkydivePalette
@@ -236,6 +237,14 @@ fun AgentPhase.isSessionActive(): Boolean =
         this == AgentPhase.LIVE ||
         this == AgentPhase.THINKING ||
         this == AgentPhase.SPEAKING
+
+/**
+ * True when the round mic control should act as "Interrupt Skydive" instead of mute: the agent
+ * is audibly speaking, the mic is not muted, and no tool call is running. When this is false
+ * (agent quiet / muted), the same control toggles mute/unmute.
+ */
+fun AgentUiState.isSpeakingInterrupt(): Boolean =
+    phase == AgentPhase.SPEAKING && !micMuted && activeTool == null
 
 internal fun phaseAccent(phase: AgentPhase): Color = when (phase) {
     AgentPhase.IDLE -> IdleSlate
@@ -794,7 +803,12 @@ fun PrerequisiteCard(
 
 /**
  * Primary control bar. Idle: one full-width pill button ("Go Live", or "Add API key to go live"
- * when no key is stored). Active: round mute toggle + red "End Session" button.
+ * when no key is stored). Active: round mic control + red "End Session" button.
+ *
+ * [interruptMode] (see [isSpeakingInterrupt]) turns the round mic control into "Interrupt
+ * Skydive" while agent audio plays: the icon becomes a stop square and [onToggleMute] still
+ * goes through the same `AgentForegroundService.toggleMute` action, which the session maps to
+ * interrupt-while-speaking / mute-toggle-when-quiet. Muted state always wins visually.
  */
 @Composable
 fun ControlBar(
@@ -806,6 +820,7 @@ fun ControlBar(
     onStop: () -> Unit,
     onToggleMute: () -> Unit,
     modifier: Modifier = Modifier,
+    interruptMode: Boolean = false,
 ) {
     val active = phase.isSessionActive()
     if (!active) {
@@ -842,54 +857,95 @@ fun ControlBar(
         }
     } else {
         val cs = MaterialTheme.colorScheme
-        Row(
-            modifier = modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Surface(
-                onClick = onToggleMute,
-                modifier = Modifier.size(60.dp),
-                shape = CircleShape,
-                color = if (micMuted) ConnectingAmber.copy(alpha = 0.16f) else cs.surfaceContainerHigh,
-                contentColor = if (micMuted) ConnectingAmber else cs.onSurface,
-                border = BorderStroke(
-                    width = 1.dp,
-                    color = if (micMuted) ConnectingAmber.copy(alpha = 0.6f) else cs.outlineVariant.copy(alpha = 0.7f),
-                ),
+        val interrupt = interruptMode && !micMuted
+        val buttonColor = when {
+            interrupt -> cs.primary
+            micMuted -> ConnectingAmber
+            else -> cs.onSurface
+        }
+        val buttonContainer = when {
+            interrupt -> cs.primary.copy(alpha = 0.16f)
+            micMuted -> ConnectingAmber.copy(alpha = 0.16f)
+            else -> cs.surfaceContainerHigh
+        }
+        val buttonBorder = when {
+            interrupt -> cs.primary.copy(alpha = 0.65f)
+            micMuted -> ConnectingAmber.copy(alpha = 0.6f)
+            else -> cs.outlineVariant.copy(alpha = 0.7f)
+        }
+        val buttonIcon = when {
+            interrupt -> StopIcon
+            micMuted -> MicOffIcon
+            else -> MicIcon
+        }
+        val buttonDescription = when {
+            interrupt -> "Interrupt Skydive"
+            micMuted -> "Unmute microphone"
+            else -> "Mute microphone"
+        }
+        val hint = when {
+            interrupt -> "Tap to interrupt Skydive while it speaks; when quiet, it mutes or unmutes."
+            micMuted -> "Microphone muted — tap to unmute, or type below."
+            else -> null
+        }
+
+        Column(modifier = modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Surface(
+                    onClick = onToggleMute,
+                    modifier = Modifier.size(60.dp),
+                    shape = CircleShape,
+                    color = buttonContainer,
+                    contentColor = buttonColor,
+                    border = BorderStroke(width = 1.dp, color = buttonBorder),
+                ) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = buttonIcon,
+                            contentDescription = buttonDescription,
+                            modifier = Modifier.size(26.dp),
+                        )
+                    }
+                }
+                Button(
+                    onClick = onStop,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(60.dp),
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = cs.error,
+                        contentColor = cs.onError,
+                    ),
+                    contentPadding = PaddingValues(horizontal = 24.dp, vertical = 0.dp),
+                ) {
                     Icon(
-                        imageVector = if (micMuted) MicOffIcon else MicIcon,
-                        contentDescription = if (micMuted) "Unmute microphone" else "Mute microphone",
-                        modifier = Modifier.size(26.dp),
+                        imageVector = StopIcon,
+                        contentDescription = null,
+                        modifier = Modifier.size(22.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "End Session",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
-            Button(
-                onClick = onStop,
-                modifier = Modifier
-                    .weight(1f)
-                    .height(60.dp),
-                shape = RoundedCornerShape(50),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = cs.error,
-                    contentColor = cs.onError,
-                ),
-                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 0.dp),
-            ) {
-                Icon(
-                    imageVector = StopIcon,
-                    contentDescription = null,
-                    modifier = Modifier.size(22.dp),
-                )
-                Spacer(Modifier.width(8.dp))
+            if (hint != null) {
+                Spacer(Modifier.height(8.dp))
                 Text(
-                    text = "End Session",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    text = hint,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (interrupt) cs.primary else cs.onSurfaceVariant,
+                    lineHeight = 17.sp,
+                    modifier = Modifier.padding(horizontal = 4.dp),
                 )
             }
         }

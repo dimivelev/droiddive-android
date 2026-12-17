@@ -126,20 +126,30 @@ object UiTree {
      * text/contentDescription, plus (when [interactiveOnly]) clickable, editable, scrollable or
      * checkable nodes. Takes ownership of [root] and recycles it and all visited children.
      * Password text is masked.
+     *
+     * When [screenWidth] and [screenHeight] are > 0 they are used as the full-display dimensions
+     * for 0..1000 normalization (callers pass the unified controller geometry). Otherwise the
+     * legacy system display metrics fallback is used per missing dimension.
      */
     fun collect(
         root: AccessibilityNodeInfo?,
         maxElements: Int = 40,
         interactiveOnly: Boolean = true,
+        screenWidth: Int = 0,
+        screenHeight: Int = 0,
     ): List<UiNode> {
         if (root == null || maxElements <= 0) return emptyList()
-        val dm = try {
-            Resources.getSystem().displayMetrics
-        } catch (_: Throwable) {
-            null
+        var resolvedWidth = screenWidth
+        var resolvedHeight = screenHeight
+        if (resolvedWidth <= 0 || resolvedHeight <= 0) {
+            val dm = try {
+                Resources.getSystem().displayMetrics
+            } catch (_: Throwable) {
+                null
+            }
+            if (resolvedWidth <= 0) resolvedWidth = dm?.widthPixels ?: 0
+            if (resolvedHeight <= 0) resolvedHeight = dm?.heightPixels ?: 0
         }
-        val screenWidth = dm?.widthPixels ?: 0
-        val screenHeight = dm?.heightPixels ?: 0
         val result = ArrayList<UiNode>(minOf(maxElements, 40))
         val queue = ArrayDeque<Pair<AccessibilityNodeInfo, Int>>()
         queue.add(root to 0)
@@ -215,7 +225,14 @@ object UiTree {
                         } catch (_: Throwable) {
                             rect.setEmpty()
                         }
-                        val nb = normalizeBounds(rect.left, rect.top, rect.right, rect.bottom, screenWidth, screenHeight)
+                        val nb = normalizeBounds(
+                            rect.left,
+                            rect.top,
+                            rect.right,
+                            rect.bottom,
+                            resolvedWidth,
+                            resolvedHeight,
+                        )
                         result.add(
                             UiNode(
                                 text = text,

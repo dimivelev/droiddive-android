@@ -65,6 +65,8 @@ class ScreenCaptureManager(private val context: Context) {
     private var callbackRegistered: Boolean = false
     private var captureMaxLongSide: Int = DEFAULT_MAX_LONG_SIDE
     private var captureJpegQuality: Int = DEFAULT_JPEG_QUALITY
+    private var captureWidth: Int = 0
+    private var captureHeight: Int = 0
 
     /**
      * Starts screen capture. Returns `false` (never throws) if consent data is unusable, the
@@ -73,7 +75,12 @@ class ScreenCaptureManager(private val context: Context) {
      * The capture is scaled so its long side is at most [maxLongSide] (clamped to 2..4096) with
      * even dimensions; [jpegQuality] is clamped to 30..90.
      */
-    fun start(resultCode: Int, data: Intent, maxLongSide: Int = 1024, jpegQuality: Int = 60): Boolean {
+    fun start(
+        resultCode: Int,
+        data: Intent,
+        maxLongSide: Int = DEFAULT_MAX_LONG_SIDE,
+        jpegQuality: Int = DEFAULT_JPEG_QUALITY,
+    ): Boolean {
         if (resultCode != Activity.RESULT_OK) {
             Log.d(TAG, "start rejected: resultCode=$resultCode")
             return false
@@ -160,6 +167,8 @@ class ScreenCaptureManager(private val context: Context) {
                         callbackRegistered = true
                         captureMaxLongSide = targetLongSide
                         captureJpegQuality = quality
+                        captureWidth = width
+                        captureHeight = height
                         isRunning = true
                         true
                     }
@@ -197,16 +206,16 @@ class ScreenCaptureManager(private val context: Context) {
      */
     suspend fun captureFrame(): CapturedFrame? =
         captureMutex.withLock {
-            var activeReader: ImageReader? = null
             var maxLongSide = DEFAULT_MAX_LONG_SIDE
             var quality = DEFAULT_JPEG_QUALITY
             synchronized(lock) {
-                activeReader = imageReader
                 maxLongSide = captureMaxLongSide
                 quality = captureJpegQuality
             }
-            val reader = activeReader
-            if (!isRunning || reader == null) return@withLock null
+            // Fallback capture path: resize the mirror when the device rotates or the display
+            // geometry changes so frames keep matching full-display tap coordinates.
+            val reader = ensureCurrentGeometry() ?: return@withLock null
+            if (!isRunning) return@withLock null
 
             var image: Image? = null
             var sourceBitmap: Bitmap? = null
@@ -272,6 +281,65 @@ class ScreenCaptureManager(private val context: Context) {
     /** Stops capture and releases all resources. Safe to call repeatedly or when not running. */
     fun stop() {
         releaseResources(stopProjection = true)
+    }
+
+    /**
+     * Returns the ImageReader matching the current display geometry, resizing the mirrored
+     * VirtualDisplay (and replacing the reader) if the device rotated or changed size since the
+     * last frame. Called only from [captureFrame] under [captureMutex].
+     */
+    private fun ensureCurrentGeometry(): ImageReader? {
+        val metrics = readScreenMetrics()
+        val (targetW, targetH) =
+            computeCaptureSize(metrics.widthPixels, metrics.heightPixels, captureMaxLongSide)
+        val display: VirtualDisplay
+        val oldReader: ImageReader
+        synchronized(lock) {
+            if (!isRunning) return null
+            val current = imageReader ?: return null
+            if (targetW == captureWidth && targetH == captureHeight) return current
+            display = virtualDisplay ?: return current
+            oldReader = current
+        }
+        val scaledDpi =
+            computeScaledDensityDpi(metrics.densityDpi, metrics.widthPixels, targetW)
+        val newReader =
+            try {
+                ImageReader.newInstance(targetW, targetH, PixelFormat.RGBA_8888, MAX_IMAGES)
+            } catch (e: Exception) {
+                Log.d(TAG, "geometry reader create failed: ${e.javaClass.simpleName}")
+                return oldReader
+            }
+        val resized =
+            try {
+                display.resize(targetW, targetH, scaledDpi)
+                display.setSurface(newReader.surface)
+                true
+            } catch (e: Exception) {
+                Log.d(TAG, "geometry resize failed: ${e.javaClass.simpleName}")
+                false
+            }
+        if (!resized) {
+            runCatching { newReader.close() }
+            return oldReader
+        }
+        val committed =
+            synchronized(lock) {
+                if (!isRunning || virtualDisplay !== display) {
+                    false
+                } else {
+                    imageReader = newReader
+                    captureWidth = targetW
+                    captureHeight = targetH
+                    true
+                }
+            }
+        if (!committed) {
+            runCatching { newReader.close() }
+            return null
+        }
+        runCatching { oldReader.close() }
+        return newReader
     }
 
     private suspend fun awaitLatestImage(reader: ImageReader): Image? {
@@ -379,6 +447,8 @@ class ScreenCaptureManager(private val context: Context) {
             mediaProjection = null
             projectionCallback = null
             callbackRegistered = false
+            captureWidth = 0
+            captureHeight = 0
         }
 
         val vd = display
@@ -506,10 +576,10 @@ class ScreenCaptureManager(private val context: Context) {
         const val ACQUIRE_TIMEOUT_MS = 1200L
         const val ACQUIRE_POLL_MS = 16L
         const val BYTES_PER_PIXEL = 4
-        const val DEFAULT_MAX_LONG_SIDE = 1024
+        const val DEFAULT_MAX_LONG_SIDE = 1280
         const val MIN_CAPTURE_LONG_SIDE = 2
         const val MAX_CAPTURE_LONG_SIDE = 4096
-        const val DEFAULT_JPEG_QUALITY = 60
+        const val DEFAULT_JPEG_QUALITY = 70
         const val MIN_JPEG_QUALITY = 30
         const val MAX_JPEG_QUALITY = 90
     }

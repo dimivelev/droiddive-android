@@ -16,7 +16,8 @@ enum class ThinkingLevel {
  * User-configurable Skydive settings.
  *
  * Defaults are the safe product defaults: official `gemini-4-live` model, 1 FPS screen frames at
- * JPEG quality 60 / long side 1024, strict safety on, no custom instructions, haptics on.
+ * JPEG quality 70 / long side 1280 (higher-fidelity frames for better tap/vision accuracy),
+ * strict safety on, no custom instructions, haptics on.
  *
  * Values read from storage or entered by the UI should be passed through
  * [SettingsValidation.normalize] before use.
@@ -44,11 +45,11 @@ data class AppSettings(
 
         const val MIN_JPEG_QUALITY: Int = 40
         const val MAX_JPEG_QUALITY: Int = 85
-        const val DEFAULT_JPEG_QUALITY: Int = 60
+        const val DEFAULT_JPEG_QUALITY: Int = 70
 
         const val MIN_FRAME_LONG_SIDE: Int = 512
         const val MAX_FRAME_LONG_SIDE: Int = 1280
-        const val DEFAULT_FRAME_LONG_SIDE: Int = 1024
+        const val DEFAULT_FRAME_LONG_SIDE: Int = 1280
 
         const val MAX_CUSTOM_INSTRUCTIONS: Int = 1500
 
