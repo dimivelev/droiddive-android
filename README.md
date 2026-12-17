@@ -1,5 +1,7 @@
 # Skydive for Android
 
+[![CI](https://github.com/dimivelev/skydive-android/actions/workflows/ci.yml/badge.svg)](https://github.com/dimivelev/skydive-android/actions/workflows/ci.yml)
+
 **Talk or type to your phone: a Gemini 4 Live agent sees your screen, answers aloud, draws click-through annotations over your apps, and can tap, swipe, type, and open apps for you — no PC, no root, no Shizuku.**
 
 `Android 8.0+ (API 26)` · `Kotlin + Jetpack Compose` · `Gemini 4 Live (gemini-4-live)` · `Apache-2.0`
@@ -56,7 +58,7 @@ A foreground service (`AgentForegroundService`) owns the session; the Compose UI
 
 ## Get the APK
 
-**1. GitHub Releases (once the lead publishes it).** Download the latest APK from [github.com/dimivelev/skydive-android/releases](https://github.com/dimivelev/skydive-android/releases). Hackathon builds are debug-signed previews: a debug build cannot be upgraded in place to a later release-signed build (uninstall first). Verify any published `SHA-256SUMS` before installing. If no release exists yet, use the CI artifact or build from source below.
+**1. GitHub Releases (recommended).** Download the latest APK from [github.com/dimivelev/skydive-android/releases](https://github.com/dimivelev/skydive-android/releases) — direct link for this preview: [`v0.1.0-alpha.1` APK](https://github.com/dimivelev/skydive-android/releases/download/v0.1.0-alpha.1/skydive-android-0.1.0-alpha.1-debug.apk). Hackathon builds are debug-signed previews: a debug build cannot be upgraded in place to a later release-signed build (uninstall first). Verify the published `SHA256SUMS` before installing (checksum and size are in [`docs/QA_REPORT.md`](docs/QA_REPORT.md) and [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md)). If no release exists yet, use the CI artifact or build from source below.
 
 **2. CI artifact.** The GitHub Actions workflow builds the debug APK and uploads it as an artifact on the repository's **Actions** tab.
 

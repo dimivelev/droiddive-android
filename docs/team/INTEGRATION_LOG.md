@@ -50,3 +50,40 @@ Chronological record of orchestration decisions, cross-team reconciliations, ver
 - First partial Gradle compile (with W09/W14/W18 still in progress) reported errors only for the
   not-yet-landed `overlay` package, `AgentSession`, `R.drawable.ic_stat_skydive`, and two
   UI-file issues subsequently fixed by their owners (custom icons, dropdown import).
+
+### 03:40–04:06 — Integration, fixes, verification
+- All 20 workers delivered; lead resolved compile issues: misplaced
+  `AccelerateDecelerateInterpolator` import (HudOverlayView), three test-code bugs
+  (`listOf(10,20,700L)` inferred `List<Long>`; wrong `execute(..., id=null)` call; deprecated
+  `ByteString.encodeUtf8`), and `LiveClientIntegrationTest` caught a real protocol bug:
+  `AgentToolCatalog.declarations()` was passed as raw function declarations; W04 added
+  `normalizeTools()` so setup sends `tools: [{functionDeclarations: [...]}]` per the Live API.
+- W16 static audit (`docs/quality/STATIC_AUDIT.md`) drove lead fixes:
+  - `getUiTree()` now enforces `SafetyPolicy` (P0) and the controller fails closed in strict mode
+    when it cannot determine the foreground package. Circle `w` treated as diameter per tool schema.
+  - `OverlayController.withOverlaysHidden` now serializes with a mutex, hides/waits/restores on
+    Main, and runs frame capture/JPEG on `Dispatchers.IO` (no main-thread encoding).
+  - `AgentForegroundService.failStart` calls `AgentRuntime.endSession(error)` after teardown;
+    `onTaskRemoved` ends a live session when the app is swiped from Recents.
+  - `AgentSession` frame loop skips frame uploads while strict safety is on and the foreground
+    package is in the `SafetyPolicy` blocklist.
+  - `AudioInput.createRecord` annotated `@SuppressLint("MissingPermission")` → lint is now
+    **0 errors, 61 warnings, 4 hints**.
+- **JVM tests:** 10 suites, **184 tests, 184 passed, 0 failures/errors/skipped** (includes 5 real
+  WebSocket round-trip tests against OkHttp MockWebServer3 and 13 fixture tests).
+- **Local final build:** `:app:testDebugUnitTest :app:lintDebug :app:assembleDebug` →
+  `BUILD SUCCESSFUL`; debug APK `14,603,833` bytes, SHA-256
+  `056711e526883c2277dc6dda15597a3a4c371999b666de59d78c4e4bc4505e43`, apksigner v2 verified
+  (debug certificate `8de081ba…`).
+- **GitHub CI:** commit `7111b21` run
+  [49971419513](https://github.com/dimivelev/skydive-android/actions/runs/49971419513) —
+  **success** (SDK install, 184 tests, lint, assembleDebug, artifact upload). First run failed
+  because `android-actions/setup-android@v3` calls `sdkmanager tools` (removed from 2026 SDK);
+  workflow now locates the runner's SDK and installs `platform-tools`, `platforms;android-37.1`,
+  `build-tools;37.0.0`.
+- **W19 release QA:** independent audit + `dist/` packaging + `docs/QA_REPORT.md`,
+  `docs/quality/POST_FIX_REVIEW.md`, `docs/RELEASE_NOTES.md`; residual gaps documented
+  (no real-device/real-key test, API key in documented `?key=` URL query, no confirm gate,
+  in-flight tool cancellation, synchronous audio-stop joins, some P2 residuals).
+- Emulator smoke test on GitHub Actions (manual `workflow_dispatch`) queued next; results will be
+  appended here and to `docs/QA_REPORT.md`.

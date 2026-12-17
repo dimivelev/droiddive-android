@@ -349,7 +349,8 @@ class LiveClientIntegrationTest {
     }
 
     private companion object {
-        // Not a real credential; shaped like a Gemini key only to exercise endpoint encoding.
-        const val TEST_KEY = "AIzaSyTestKeyForLocalMockServerOnly_1234567890"
+        // Deliberately not shaped like a real Gemini key (avoids secret-scanner false positives);
+        // the endpoint encoder accepts any non-blank key and percent-encodes it.
+        const val TEST_KEY = "test-api-key-not-real-1234567890"
     }
 }

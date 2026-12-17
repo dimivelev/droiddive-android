@@ -30,7 +30,7 @@ All work is in `/root/skydive-android`. Every teammate owned a non-overlapping s
 | W17 | User & Developer Docs Engineer | `README.md`, `docs/USER_GUIDE.md`, `docs/FAQ.md`, `docs/PRIVACY.md`, `docs/architecture/OVERVIEW.md` | `ses_d7df9dfbbffeP1khHA9AgBWPK5` | Done |
 | W18 | Brand & Visual Designer | `ui/theme/Theme.kt`, adaptive launcher + notification icons, `docs/brand/BRAND.md` | `ses_d7df9dfbaffe2GRHm65Jwh5lcA` | Done |
 | W20 | Service & Notification Engineer | `service/AgentForegroundService.kt`, `NotificationHelper.kt` | `ses_d7df9dfb9ffeZEqhfbztRenWdj` | Done |
-| W19 | Release & Integration QA Engineer | `dist/` APK + checksums, `docs/QA_REPORT.md`, `docs/RELEASE_NOTES.md`, `tools/make_release.sh`, `docs/quality/POST_FIX_REVIEW.md` | `ses_d7de16e74ffemY0HC82k0QZfxs` | Running |
+| W19 | Release & Integration QA Engineer | `dist/` APK + checksums, `docs/QA_REPORT.md`, `docs/RELEASE_NOTES.md`, `tools/make_release.sh`, `docs/quality/POST_FIX_REVIEW.md` | `ses_d7de16e74ffemY0HC82k0QZfxs` | Done |
 
 ## Lead / Orchestrator
 - Owns shared contracts (`control/ScreenController.kt`, `runtime/AgentRuntime.kt`, Gradle config),
