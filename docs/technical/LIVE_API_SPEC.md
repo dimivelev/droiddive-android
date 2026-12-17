@@ -1,4 +1,4 @@
-# Skydive Android — Gemini 4 Live API Spec (BidiGenerateContent, raw WebSocket)
+# DroidDive — Gemini 4 Live API Spec (BidiGenerateContent, raw WebSocket)
 
 Status: implementation-ready · Owner: PM-2 (Live API & Agent) · Verified: 2026-12-17 against ai.google.dev
 Sources: [/docs/live](https://ai.google.dev/gemini-api/docs/live) · [/docs/models/gemini-4-live](https://ai.google.dev/gemini-api/docs/models/gemini-4-live) · [/docs/live-api/capabilities](https://ai.google.dev/gemini-api/docs/live-api/capabilities) · [/docs/live-api/tools](https://ai.google.dev/gemini-api/docs/live-api/tools) · [/docs/live-api/thinking](https://ai.google.dev/gemini-api/docs/live-api/thinking) · [/docs/live-api/session-management](https://ai.google.dev/gemini-api/docs/live-api/session-management) · [/docs/live-api/get-started-websocket](https://ai.google.dev/gemini-api/docs/live-api/get-started-websocket) · [/api/live](https://ai.google.dev/api/live) · [/api/generate-content](https://ai.google.dev/api/generate-content)
@@ -17,13 +17,13 @@ Sources: [/docs/live](https://ai.google.dev/gemini-api/docs/live) · [/docs/mode
 | Response modality | `["AUDIO"]` only (native audio model; use `outputAudioTranscription` for text) |
 
 - **Wire casing:** raw WebSocket JSON uses **lowerCamelCase protobuf field names** (`generationConfig`, `responseModalities`, `thinkingConfig`, `inputTranscription`, …). Python SDK examples use snake_case; do **not** copy snake_case onto the wire.
-- **Key handling:** build the URL with the decrypted key only at connect time; never log the URL, query string, or headers. Official docs recommend ephemeral tokens for client-to-server apps; Skydive MVP uses the user's own key directly per charter, so redaction is mandatory.
+- **Key handling:** build the URL with the decrypted key only at connect time; never log the URL, query string, or headers. Official docs recommend ephemeral tokens for client-to-server apps; DroidDive MVP uses the user's own key directly per charter, so redaction is mandatory.
 - **Enums on the wire:** send uppercase enum names (`AUDIO`, `MINIMAL`, `LOW`, `MEDIUM`, `HIGH`, `BLOCKING`, `NON_BLOCKING`, `IN_PROGRESS`, `IDLE`, `START_SENSITIVITY_HIGH`, …). Lowercase values in SDK snippets are converted by the SDK.
 - **Connection sequence:** open WS → send **one** `setup` as the first message → wait for `{"setupComplete": {}}` → send input. Never send audio/video/text/toolResponse before `setupComplete`.
 
 ## 2. Setup message (`BidiGenerateContentSetup`)
 
-Complete canonical setup for the Skydive MVP (fast mode, transcriptions, resumption, compression, blocking phone tools):
+Complete canonical setup for the DroidDive MVP (fast mode, transcriptions, resumption, compression, blocking phone tools):
 
 ```json
 {
@@ -42,7 +42,7 @@ Complete canonical setup for the Skydive MVP (fast mode, transcriptions, resumpt
       }
     },
     "systemInstruction": {
-      "parts": [{ "text": "You are Skydive, a phone-operating voice assistant." }]
+      "parts": [{ "text": "You are DroidDive, a phone-operating voice assistant." }]
     },
     "tools": [
       {
@@ -121,7 +121,7 @@ Field notes (exact JSON names and placement):
 | `FunctionResponse.scheduling` | Supported: `SILENT`, `WHEN_IDLE` (default), `INTERRUPT` | **Not supported** — omit `scheduling` (returns an error) |
 | Turn completion | `turnComplete: true` closes the turn and returns to idle | `turnComplete: true` fires on **each spoken utterance**; track `interactionStatus` (`IN_PROGRESS` vs `IDLE`) and wait for `IDLE` for full completion |
 | Thought summaries | N/A | Optional via `thinkingConfig.includeThoughts: true` |
-| Recommended for Skydive | **MVP default**: deterministic sequential UI actions via `BLOCKING` tools | Opt-in for complex multi-step planning; rewrite all tools to `NON_BLOCKING` and handle `interactionStatus` |
+| Recommended for DroidDive | **MVP default**: deterministic sequential UI actions via `BLOCKING` tools | Opt-in for complex multi-step planning; rewrite all tools to `NON_BLOCKING` and handle `interactionStatus` |
 
 ## 3. Client → server messages
 

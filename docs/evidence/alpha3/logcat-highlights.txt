@@ -1,0 +1,8 @@
+Emulator smoke test evidence — DroidDive alpha.3 GitHub Actions run 50091708563 (commit 4d57864), API 35 x86_64 Pixel 6 AVD
+
+Job log: cold launch am start -W TotalTime: 4448 ms
+Job log: relaunch after permissions am start -W TotalTime: 2735 ms
+12-17 15:46:55.387   538   559 I ActivityTaskManager: Displayed dev.droiddive.android.debug/dev.droiddive.android.MainActivity for user 0: +2s735ms
+
+FATAL EXCEPTION lines: 0
+Pre-rename package lines in logcat: 0

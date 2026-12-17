@@ -1,11 +1,11 @@
-# Skydive Android — QA Plan (v1)
+# DroidDive — QA Plan (v1)
 
 Owner: PM-4 (Quality, Security & Release) · Date: 2026-12-17 · Status: Day-one baseline
 Companion document: [`docs/security/THREAT_MODEL.md`](../security/THREAT_MODEL.md)
 
 ## 1. Purpose and scope
 
-This plan defines how we gain confidence that **Skydive Android** (`dev.skydive.android`) meets
+This plan defines how we gain confidence that **DroidDive** (`dev.droiddive.android`) meets
 its P0 MVP requirements (see `docs/team/CHARTER.md`) on a real phone, given a build sandbox with
 **no KVM and no local emulator**.
 
@@ -68,7 +68,7 @@ must never ship in the APK. Use fake keys that do **not** look like real Google 
 
 Command: `./gradlew :app:testDebugUnitTest --stacktrace`
 
-All tests are JUnit4 under `app/src/test/java/dev/skydive/android/`. Required coverage:
+All tests are JUnit4 under `app/src/test/java/dev/droiddive/android/`. Required coverage:
 
 **A. Live API protocol codec (`protocol/`)**
 - Setup message: `model = "models/gemini-4-live"` (exact `models/` prefix), response modalities
@@ -215,7 +215,7 @@ Jobs (recommended):
    `reactivecircus/android-emulator-runner@v2` (pin to a major/SHA) with API 35 `google_apis`
    `x86_64`, `profile: pixel_7`, `disable-animations: true`, `emulator-options` headless
    (`-no-window -no-audio -no-boot-anim -gpu swiftshader_indirect`). Script: boot, install debug
-   APK, launch `dev.skydive.android/.MainActivity`, `adb shell pidof`, check `logcat` for
+   APK, launch `dev.droiddive.android/.MainActivity`, `adb shell pidof`, check `logcat` for
    `FATAL EXCEPTION` and crash, capture screenshot artifact, force-stop. **No real Gemini
    session in CI**; onboarding UI and no-crash launch only. Alternative:
    Gradle Managed Devices (`aosp`/`google_apis` image) once the build owner adds the DSL; same
@@ -291,7 +291,7 @@ public release. "Auto" = JVM/CI coverage; "Manual" = test IDs in §6.
 
 Record: device model, Android build/API, app versionName/versionCode, build type (debug or
 release), tester, date, keys used (last 4 chars only — never full key). Reset state between
-sections with **Settings → Apps → Skydive → Storage → Clear storage** unless stated.
+sections with **Settings → Apps → DroidDive → Storage → Clear storage** unless stated.
 
 Preconditions:
 - Build installed via `adb install -r <apk>` (or file manager). For release sign-off, install
@@ -315,7 +315,7 @@ Preconditions:
 ### API key storage — KEY
 | ID | Steps | Expected |
 |---|---|---|
-| KEY-01 | After saving key, inspect app-private prefs via `adb shell run-as dev.skydive.android.debug ls` and `cat` (debug build only). | Only ciphertext + IV/tag metadata, no plaintext key; keystore alias exists. Release: use `adb backup` attempt → no key data; `allowBackup=false` verified in manifest. |
+| KEY-01 | After saving key, inspect app-private prefs via `adb shell run-as dev.droiddive.android.debug ls` and `cat` (debug build only). | Only ciphertext + IV/tag metadata, no plaintext key; keystore alias exists. Release: use `adb backup` attempt → no key data; `allowBackup=false` verified in manifest. |
 | KEY-02 | Search `qa-logcat.txt` for the key string, `AIza`, `key=`, auth headers. | Zero matches. |
 | KEY-03 | Force-stop and relaunch app; start session. | Key still works (decrypts from Keystore), no re-entry needed; UI shows masked/last-4 only. |
 | KEY-04 | Replace key in settings; try session. | Old ciphertext replaced, new key works, old key not retained. |
@@ -392,7 +392,7 @@ Use a benign test screen (e.g., a note app or calculator installed for testing).
 | STP-02 | Stop via notification action; also swipe away app from Recents. | Same cleanup; no zombie service/mic indicator; app state resets to idle. |
 | STP-03 | Kill app process via `adb shell am force-stop` while live, relaunch. | No crash on relaunch; onboarding/settings usable; no orphaned overlay (system removes on process death); no stale "live" state. |
 | STP-04 | Rapidly start/stop 5 times. | No leaked threads/resources, no duplicate overlays/HUDs, mic works on next start. |
-| STP-05 | Verify `dumpsys activity services dev.skydive.android.debug`, `dumpsys window` and `adb shell dumpsys media.audio_flinger`/mic indicators after stop. | No running capture service, no overlay windows, no active recording/playback. |
+| STP-05 | Verify `dumpsys activity services dev.droiddive.android.debug`, `dumpsys window` and `adb shell dumpsys media.audio_flinger`/mic indicators after stop. | No running capture service, no overlay windows, no active recording/playback. |
 
 ### Safety & disclosure — SAF
 | ID | Steps | Expected |
@@ -435,9 +435,9 @@ manager with QA sign-off.
       SHA-256 fingerprint recorded in release notes/README for verification.
 - [ ] `zipalign -c -v 4 <apk>` passes (unless AGP already aligned).
 - [ ] SHA-256 checksums generated for every distributed APK/AAB:
-      `sha256sum skydive-<version>-<build>.apk > skydive-<version>-<build>.apk.sha256`, and
+      `sha256sum droiddive-<version>-<build>.apk > droiddive-<version>-<build>.apk.sha256`, and
       checksum file + signature fingerprint published with the release.
-- [ ] Artifact naming: `skydive-<versionName>-<versionCode>-<debug|release>.apk`; debug and
+- [ ] Artifact naming: `droiddive-<versionName>-<versionCode>-<debug|release>.apk`; debug and
       release clearly distinguishable; CI unsigned artifacts labelled as such.
 
 ### Secrets scan and hygiene

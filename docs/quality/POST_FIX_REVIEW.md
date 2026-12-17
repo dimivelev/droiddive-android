@@ -1,4 +1,4 @@
-# Skydive Android — Post-Fix Review (W19)
+# DroidDive — Post-Fix Review (W19)
 
 ## v0.1.0-alpha.2 Addendum (latest — 2026-12-17)
 
@@ -54,7 +54,7 @@ versionName/asset mismatch item is resolved in alpha.2 (`versionCode 2`,
   (`AgentSession.kt:160-166`). This closes the split-screen blocked-pane exposure noted in
   `ALPHA2_SECURITY_GATE.md`; the separate `runFrameLoop` strict-safety skip (`AgentSession.kt:722`,
   `810-816`) remains, with the null/unknown-package caveat below.
-- **Accessibility disclosure updated:** `strings.xml:8` now says Skydive “can capture the app
+- **Accessibility disclosure updated:** `strings.xml:8` now says DroidDive “can capture the app
   window (a screenshot, on Android 14+)”; verified in final APK resources via `aapt2 dump
   resources`. `accessibility_service_config.xml:10` declares `canTakeScreenshot="true"`.
 
@@ -140,7 +140,7 @@ re-checks `stopped`/`isRunning`/`generation` under lock before committing, and `
 | P0 | `getUiTree()` returned full tree/text from blocked banking/payment/settings surfaces | **Fixed** | `AndroidScreenController.kt:440-467`; `actionDenied` before collect; root recycled on deny. (Not unit-testable on JVM because controller depends on AccessibilityService; static review only.) |
 | Added protection | Blocked banking/payment/password/system-settings screens could still have frames uploaded while user handles them | **Fixed (added after W16)** | `AgentSession.kt:494-544`: `runFrameLoop()` skips capture/upload when `settings.strictSafety && isBlockedForegroundApp()` (`503-509`); helper (`538-544`) checks cached `AgentAccessibilityService.instance()?.foregroundPackage` via `safetyPolicy.isBlockedPackage`. Actions and UI-tree reads were already denied; now frames from a blocked foreground app are also not uploaded while Strict safety is on. Residual nuance: check relies on non-null tracked foreground package; null/unknown package returns false here, though actions/UI tree fail closed in controller. |
 | P1 | Safety checks fail open for null/blank foreground package; stale `foregroundPackage` | **Fixed (controller-level)** | Strict null/blank denial `AndroidScreenController.kt:587-596`; `getUiTree` reads fresh root package (`446-451`). Residual: other actions rely on cached `foregroundPackage` updated on window events (`AgentAccessibilityService.kt:69-87`), so a fast app switch between event and gesture remains a theoretical race; `SafetyPolicy.kt:65-73` itself does not fail closed. |
-| P1 | FGS always includes `FOREGROUND_SERVICE_TYPE_MICROPHONE`, even if `RECORD_AUDIO` denied | **Open (residual)** | `AgentForegroundService.kt:309-315` still unconditionally ORs `FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or FOREGROUND_SERVICE_TYPE_MICROPHONE` for API >= Q. Start failure is caught (`295-299`) and becomes an error, so no crash escapes, but there is no text-only degradation: UI requires mic (`SkydiveApp.kt:102,187-197`) and `handleSetupComplete` ends session if mic fails to start (`AgentSession.kt:291-308`). Manifest comment `AndroidManifest.xml:22` claims text-only degradation — inaccurate. Lint also warns `InlinedApi` at line 312 (constant requires API 30, guard is API 29). |
+| P1 | FGS always includes `FOREGROUND_SERVICE_TYPE_MICROPHONE`, even if `RECORD_AUDIO` denied | **Open (residual)** | `AgentForegroundService.kt:309-315` still unconditionally ORs `FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or FOREGROUND_SERVICE_TYPE_MICROPHONE` for API >= Q. Start failure is caught (`295-299`) and becomes an error, so no crash escapes, but there is no text-only degradation: UI requires mic (`DroidDiveApp.kt:102,187-197`) and `handleSetupComplete` ends session if mic fails to start (`AgentSession.kt:291-308`). Manifest comment `AndroidManifest.xml:22` claims text-only degradation — inaccurate. Lint also warns `InlinedApi` at line 312 (constant requires API 30, guard is API 29). |
 | P1 | `failStart()` left `screenSharing`, captions, active tool stale | **Fixed** | `AgentForegroundService.kt:425-451`; `AgentRuntime.endSession(safeMessage)` at `449` after session/overlay teardown. |
 | P1 | API key embedded in WebSocket URL query (`?key=`) | **Open (residual)** | `protocol/LiveProtocol.kt:41-50` still computes `"$baseUrl?key=$encoded"`; `protocol/LiveClient.kt:102-120` builds `Request.Builder().url(url).build()` with no `x-goog-api-key` header. Tests assert the current query form (`LiveProtocolTest.kt:39-49`; `LiveClientIntegrationTest.kt:130`). Key can leak via proxy logs/URL crash metadata; QA PT-15 expects header/URL-free key. |
 | P1 | `withOverlaysHidden` encoded JPEG on main thread | **Fixed** | `overlay/OverlayController.kt:85,310-350` (mutex + Main hide/restore + IO block). |
@@ -154,7 +154,7 @@ re-checks `stopped`/`isRunning`/`generation` under lock before committing, and `
 | P2 | No `AudioManager` audio-focus request/abandon or focus-loss handling | **Open (residual)** | `audio/AudioOutput.kt:294-317` sets `USAGE_ASSISTANCE_ACCESSIBILITY` and builds `AudioTrack`; no `AudioManager` focus calls. `MODIFY_AUDIO_SETTINGS` is declared (`AndroidManifest.xml:10`) and kept by lead decision as a reserved permission for planned audio routing/focus hardening (low-risk residual, not a blocker). |
 | P2 | UiTree uses `Resources.getSystem().displayMetrics`; `interactiveOnly=false` drops unlabeled interactive nodes | **Open (residual)** | `control/UiTree.kt:133-141` reads system display metrics (cutout/rotation mismatch possible); `211` filters `hasLabel || (interactiveOnly && isInteractive)`. |
 | P2 | `OverlayController.runOnMain` blocks callers up to 2 s | **Open (residual)** | `overlay/OverlayController.kt:742-767`: cross-thread callers post to main and `latch.await(MAX_MAIN_WAIT_MS=2000ms)` (`77`). Slow main thread can stall OkHttp callbacks/tool updates. |
-| P2 | `store.saveApiKey()` could crash Save callback; Keystore reads on main | **Partial** | Crash guard added: `ui/SkydiveApp.kt:265-273` wraps `saveApiKey` in try/catch and sets guidance. Residual: `refreshPermissions()` calls `store.hasApiKey()` (`73-84`) invoked from `LaunchedEffect` on main (`98-99`) and resume observer — Keystore decrypt still on main. |
+| P2 | `store.saveApiKey()` could crash Save callback; Keystore reads on main | **Partial** | Crash guard added: `ui/DroidDiveApp.kt:265-273` wraps `saveApiKey` in try/catch and sets guidance. Residual: `refreshPermissions()` calls `store.hasApiKey()` (`73-84`) invoked from `LaunchedEffect` on main (`98-99`) and resume observer — Keystore decrypt still on main. |
 | P2 | Release network config permits cleartext to loopback/emulator host | **Open (residual)** | `res/xml/network_security_config.xml:10-16` (main source set, shared with release) allows cleartext to `localhost`, `127.0.0.1`, `10.0.2.2`; manifest references it at `AndroidManifest.xml:64`. Base config is TLS-only/system CAs (`4-8`), and `usesCleartextTraffic=false` (`68`), but QA_PLAN expects loopback allowance moved to a debug-only manifest/resource. |
 | P2 | No `onTaskRemoved` cleanup | **Fixed** | `AgentForegroundService.kt:124-136`. |
 | P2 | Strict tool-call limit 24 vs spec body 20 | **Open (documentation residual)** | Code: `SafetyPolicy.kt:98,160-163` STRICT 24 / RELAXED 40; tests `SafetyPolicyTest.kt:299-311`. UI copy/README/USER_GUIDE/`SAFETY_RULES.md` say 24. `docs/technical/AGENT_PROMPT_AND_TOOLS.md:3-11` implementation note says 24, but body line 295 still says "max 20 tool calls per user turn". Choose one number across spec/body and code. |
@@ -210,7 +210,7 @@ package is not skipped by this loop, while controller actions/UI tree still fail
   still apply.
 - **runOnMain 2 s latch** (`OverlayController.kt:742-767`) — only a risk if the main thread stalls;
   no device evidence yet. UI ordering is currently simpler to keep deterministic.
-- **Main-thread Keystore reads** (`SkydiveApp.kt:73-84,98-99`) — small prefs/Keystore decrypt on
+- **Main-thread Keystore reads** (`DroidDiveApp.kt:73-84,98-99`) — small prefs/Keystore decrypt on
   resume; potential jank, not a crash. Crash on save is fixed (`265-273`).
 - **Loopback cleartext exception** (`network_security_config.xml:10-16`) — only `localhost`,
   `127.0.0.1`, `10.0.2.2`; production endpoint is still `wss://` to Google with system-CA-only

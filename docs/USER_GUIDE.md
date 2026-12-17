@@ -2,9 +2,9 @@
 
 DroidDive turns your Android phone into a hands-free helper: it listens to you (or reads what you type), sees your screen, answers out loud, draws on top of your apps, and can tap, swipe, and type for you through Android Accessibility.
 
-> **Formerly Skydive for Android.** The app is now **DroidDive** as of **v0.1.0-alpha.3**, with a new name and a new droid-meets-dive icon. Your Android package ID (`dev.skydive.android`; debug `dev.skydive.android.debug`), saved settings, encrypted API key, and the GitHub repository URL (`github.com/dimivelev/skydive-android`) are unchanged, so alpha.3 installs over alpha.2 in place (`versionCode 3`) and keeps your key.
+> **Full rename in v0.1.0-alpha.3.** DroidDive was formerly Skydive for Android. The app now has a new Android package (`dev.droiddive.android`; debug `dev.droiddive.android.debug`), repository, and release assets, so **alpha.3 installs as a fresh app**. It does not update the old alpha.2 app and does not carry over its saved Gemini key, settings, or permissions. Keep the old alpha.2 app installed side-by-side if you like, or uninstall it manually.
 
-> **Preview build:** this is a hackathon preview — **v0.1.0-alpha.3** (debug-signed, rebrand release). Alpha.3 renames the app to DroidDive and includes the alpha.2 fixes: no HUD flicker on Android 14+, echo-gated voice with manual mic/Interrupt, and tap snapping. Exact button labels and error wording may differ slightly between builds, and the confirm-before-send card is not implemented yet (see [What DroidDive can and can't do](#7-what-droiddive-can-and-cant-do)).
+> **Preview build:** this is a hackathon preview — **v0.1.0-alpha.3** (debug-signed, full-rename release). Alpha.3 renames the app to DroidDive with the Dive Helmet Droid icon and includes the alpha.2 fixes: no HUD flicker on Android 14+, echo-gated voice with manual mic/Interrupt, and tap snapping. Exact button labels and error wording may differ slightly between builds, and the confirm-before-send card is not implemented yet (see [What DroidDive can and can't do](#7-what-droiddive-can-and-cant-do)).
 
 ---
 
@@ -21,9 +21,13 @@ DroidDive turns your Android phone into a hands-free helper: it listens to you (
 
 ## 2. Install the app
 
-**From GitHub Releases:** download the latest APK from the project's Releases page (for this preview: `droiddive-0.1.0-alpha.3-debug.apk`, also published as `droiddive-debug.apk` under tag `v0.1.0-alpha.3`), verify the checksum against the release's `SHA256SUMS` (see [`RELEASE_NOTES.md`](RELEASE_NOTES.md)), and open it. Android may ask you to allow installing unknown apps for your browser or file manager.
+**From GitHub Releases:** download the latest APK from the project's Releases page (`github.com/dimivelev/droiddive-android/releases`). For this preview the asset is `droiddive-0.1.0-alpha.3-debug.apk` (also mirrored as `droiddive-debug.apk` under tag `v0.1.0-alpha.3`). Verify the checksum against the release's `SHA256SUMS` (see [`RELEASE_NOTES.md`](RELEASE_NOTES.md)), then open the APK. Android may ask you to allow installing unknown apps for your browser or file manager.
 
-**Updating from alpha.2 (or earlier):** install `droiddive-0.1.0-alpha.3-debug.apk` **over** your existing app. It uses the same package ID (`dev.skydive.android.debug`), the same debug signing certificate, and versionCode 3, so it installs in place and keeps your API key and settings. After the launcher refreshes, the app icon and name change from Skydive to **DroidDive**. Only if Android reports a signature mismatch (for example, you previously installed a CI artifact signed with a different debug key) do you need to uninstall first — that clears the saved key and settings.
+**Coming from the old alpha.2 app?** DroidDive is a **fresh install with a new app identity**. Its Android package is `dev.droiddive.android.debug` (the old alpha.2 used a different package), so:
+
+- Android will not install alpha.3 over old alpha.2; DroidDive appears as a new app with the Dive Helmet Droid icon and the name **DroidDive**.
+- You can keep old alpha.2 installed side-by-side or uninstall it manually (Android Settings → Apps → the old app → Uninstall). Its saved key and settings stay with the old app until you uninstall it; DroidDive cannot read or import them.
+- You must **enter your Gemini API key again** in DroidDive and **re-grant permissions**: microphone, "Display over other apps", notifications, and Accessibility for **DroidDive** (on Android 13+, allow **Restricted settings** for the new app if the Accessibility switch is blocked).
 
 **From a computer with ADB:**
 
@@ -31,7 +35,7 @@ DroidDive turns your Android phone into a hands-free helper: it listens to you (
 adb install -r app-debug.apk
 ```
 
-The debug preview installs as `dev.skydive.android.debug` (app name **DroidDive**; the package ID is unchanged from the earlier Skydive-branded previews). Uninstall any older debug build first if the signature differs. A debug build cannot be upgraded in place to a future release-signed build.
+The debug preview installs as `dev.droiddive.android.debug` (app name **DroidDive**). If you are updating an existing DroidDive debug build and Android reports a signature mismatch (for example, a build signed with a different debug key), uninstall the older DroidDive debug build first — that clears its saved key and settings. A debug build cannot be upgraded in place to a future release-signed build.
 
 ---
 
@@ -56,16 +60,6 @@ When you install an APK outside the Play Store, Android 13+ may grey out DroidDi
 3. Go back to **Accessibility → Downloaded apps → DroidDive** and turn it on.
 
 Android shows a standard warning that DroidDive can view and control your screen. That is what the automation feature uses, and it only acts while you have a live session running. You can switch it off at any time.
-
-### After updating the app (Android 14+): refresh flicker-free capture
-
-On Android 14+ with Accessibility enabled, DroidDive captures app windows directly through Accessibility so the HUD and ink stay on screen and stay out of frames. After installing an update — including installing **v0.1.0-alpha.3 over alpha.2** — Android sometimes keeps the old Accessibility binding until you toggle it. If the HUD still flickers or Settings shows the capture note, refresh it once after updating:
-
-1. Open **Settings → Accessibility → Downloaded apps → DroidDive**.
-2. Turn **DroidDive** off, then on again (on Android 13+ sideloads, allow **Restricted settings** first if prompted).
-3. Return to DroidDive and start a new session.
-
-On Android 8–13 the app always uses screen sharing (MediaProjection) instead; the HUD stays visible and may appear in frames.
 
 ---
 
@@ -99,7 +93,7 @@ The HUD is a draggable pill that floats above other apps while you're live.
 | **Type / Open DroidDive button** | Lets you type instead of speaking. In this preview the pill's button opens the app, where a **"Type a message instead…"** box appears while live; typed messages join the same conversation as voice. |
 | **Stop** (red) | Ends the session immediately: hides the HUD and ink, stops the mic, screen capture, audio, tools, and notification. |
 
-The **notification** mirrors the session and offers **Mute/Unmute** and **Stop**. The app's Home screen also shows the same round mic button (which becomes a cyan **Interrupt** control while DroidDive speaks) and **End Session** while live.
+The **notification** mirrors the session and offers **Mute/Unmute** and **Stop** (channel **DroidDive live session**). The app's Home screen also shows the same round mic button (which becomes a cyan **Interrupt** control while DroidDive speaks) and **End Session** while live.
 
 While DroidDive is speaking, your microphone audio is deliberately replaced with silence on its way to Gemini, so the agent's own voice through the speaker can't make it interrupt itself. You can't cut in just by talking over it — tap the mic/Interrupt button instead.
 
@@ -188,13 +182,13 @@ Stopping closes the WebSocket, stops the microphone and audio playback, releases
 | **Accessibility is off / agent can't tap or type** | Service not enabled, or disabled by Android after an update. | Home → **Turn on** beside Accessibility. In system Settings: Accessibility → Downloaded apps → DroidDive → On. You can keep talking while it's off, but actions are refused. |
 | **Accessibility switch greyed out: "Restricted setting" (Android 13+)** | Android blocks Accessibility for apps sideloaded outside the Play Store. | App info (Settings → Apps → DroidDive) → **⋮** → **Allow restricted settings** → back → enable Accessibility. |
 | **Screen-capture prompt denied or cancelled** | You tapped Cancel/Deny, or the dialog was dismissed. | No session starts. Tap **Go Live** again, choose **Entire screen**, tap **Start now**. The prompt appears every session even on Android 14+ (screen capture backs up the window-capture path). On Android 14+ choosing a single app limits the screen-sharing fallback to that app. If sharing stops via the Android 15+ status-bar chip, the session ends — start again. |
-| **HUD pill flickers or briefly disappears (alpha.1 issue)** | Alpha.1 hid the HUD and ink for ~60 ms on every screenshot. **Fixed in alpha.2:** Android 14+ captures app windows through Accessibility instead, so the HUD is never hidden. On Android 14+ the Accessibility capability can stay stale after an app update; on Android 8–13 the app uses the MediaProjection fallback where the HUD is never hidden either. | Update to **v0.1.0-alpha.3** (includes the alpha.2 fix). On Android 14+, keep Accessibility enabled and toggle **DroidDive** off and on once in Android Settings → Accessibility after updating, then start a new session. If it still flickers, confirm Accessibility is on and check the note in DroidDive Settings. On Android 8–13, a brief ink hide can still happen only while annotations/ripples are visible, never the HUD. |
-| **HUD appears in the model's screenshots / the agent mentions the DroidDive pill** | You're on the MediaProjection fallback (Android 8–13, Accessibility off, or window capture unavailable/failed for that frame). The HUD is deliberately kept visible and may appear in frames; the model is instructed to ignore it. | Not a bug. On Android 14+, enable Accessibility and toggle it off/on after updating to use flicker-free window capture. Tell the agent to ignore the floating DroidDive pill if it refers to it. |
+| **HUD pill flickers or briefly disappears (alpha.1 issue)** | Alpha.1 hid the HUD and ink for ~60 ms on every screenshot. **Fixed since alpha.2:** Android 14+ captures app windows through Accessibility instead, so the HUD is never hidden. On Android 14+ the Accessibility capability can be stale after an app update or reinstall; on Android 8–13 the app uses the MediaProjection fallback where the HUD is never hidden either. | Make sure **DroidDive** is enabled in Settings → Accessibility → Downloaded apps, then toggle **DroidDive** off and on once and start a new session. If it still flickers, check the note in DroidDive Settings or re-enable Accessibility. On Android 8–13, a brief ink hide can still happen only while annotations/ripples are visible, never the HUD. |
+| **HUD appears in the model's screenshots / the agent mentions the DroidDive pill** | You're on the MediaProjection fallback (Android 8–13, Accessibility off, or window capture unavailable/failed for that frame). The HUD is deliberately kept visible and may appear in frames; the model is instructed to ignore it. | Not a bug. On Android 14+, enable **DroidDive** in Accessibility (toggle it off/on once if window capture isn't active) to use flicker-free window capture. Tell the agent to ignore the floating DroidDive pill if it refers to it. |
 | **Overlay / HUD not showing** | "Display over other apps" not granted, or an OEM background-popup permission is missing. | Grant **Display over other apps** / **Appear on top** in app settings. On Xiaomi/Redmi/POCO also enable **Display pop-up windows while running in background**. If permission is revoked mid-session, Android removes the HUD and the session ends. |
 | **No sound from the agent** | Media volume is low, output is routed to a disconnected Bluetooth device, or another app holds audio focus. | Press volume-up (media volume, not call volume), check Bluetooth output, unmute the HUD, close apps playing audio, then Stop and Go Live again. If captions update but there is no sound, it is a local audio-route issue, not the network. |
 | **Bluetooth / audio focus problems** | Headset connected mid-session, a call, or another app took audio focus. | Connect your headset **before** Go Live. After a call or focus loss, playback may stay paused — Stop and start a new session. Don't run DroidDive during phone calls. |
 | **Session dies in the background (after a few minutes or when the screen is off)** | OEM battery optimization, autostart restrictions, or Android stopping screen sharing on lock (Android 15+). | Set battery to **Unrestricted** and allow autostart/background running. See the OEM table below. Keep the screen on while live. |
-| **Agent interrupts itself / cuts off mid-sentence (alpha.1 issue)** | In alpha.1, the agent's own voice leaked from the speaker into the mic and triggered the server's voice detection. **Fixed in alpha.2** with an echo gate (silent mic uplink while DroidDive speaks), manual interrupt, tuned voice detection, and best-effort platform echo cancellation/noise suppression. | Update to **v0.1.0-alpha.3** (includes the alpha.2 fix). If it still happens: lower the media volume or use a headset, avoid speakerphone in echoey rooms, close other noisy audio apps, or tap the mic/Interrupt button and ask again. Echo cancellation quality varies by phone. |
+| **Agent interrupts itself / cuts off mid-sentence (alpha.1 issue)** | In alpha.1, the agent's own voice leaked from the speaker into the mic and triggered the server's voice detection. **Fixed since alpha.2** with an echo gate (silent mic uplink while DroidDive speaks), manual interrupt, tuned voice detection, and best-effort platform echo cancellation/noise suppression. | If it still happens: lower the media volume or use a headset, avoid speakerphone in echoey rooms, close other noisy audio apps, or tap the mic/Interrupt button and ask again. Echo cancellation quality varies by phone. |
 | **I talk while DroidDive is speaking and it ignores me** | Expected since alpha.2 (including alpha.3). While DroidDive speaks, your microphone uplink is silent on purpose so the agent's own voice can't make it interrupt itself; voice barge-in is disabled. | Tap the **mic button** in the HUD or on Home while it speaks — it shows a cyan stop icon and "Tap mic to interrupt". Playback stops, the rest of that reply is dropped, and after ~0.25 s you can speak. When DroidDive is quiet, the same button mutes/unmutes. |
 | **A tap lands on the wrong control** | The model's coordinate estimate was slightly off, the screen changed between frames, the tap snapped to a different nearby control within ~28 dp (24 dp for long-press), or the app has overlapping/dense controls. | Ask by label instead: "tap Send" (uses `tap_text`). Ask the agent to inspect the UI tree first if labels are unclear. Wait a moment after the screen changes so a fresh frame is sent. The agent receives `actual_x`/`actual_y`, `snapped`, `target`, and `method`, so it can tell what was really hit; ask it to try again with the reported target. |
 | **"I won't use that inside …" / tool denied by safety** | You're on a protected screen (banking, payment, crypto, password manager, system Settings, permission dialog, installer, Play Store), typing into a password field, typing a card-like number, or sending text over 4,000 characters. (If denials seem missing, check that **Strict safety** is on in Settings.) | That's expected. Leave the protected screen and ask again, or do the action yourself. The agent can still explain the steps aloud. |
@@ -206,7 +200,8 @@ Stopping closes the WebSocket, stops the microphone and audio playback, releases
 | **Notification / Stop in shade missing (Android 13+)** | Notification permission denied. | Settings → Apps → DroidDive → Notifications → Allow. The HUD Stop still works. |
 | **"App not found" when asking to open an app** | The app isn't installed, or the name didn't match its launcher label. | Use the exact app name shown under its icon, or open the app yourself first and ask for help on screen. |
 | **Key stopped working after changing screen lock / reinstall** | Android Keystore invalidated the old encryption key or app data was cleared. | Paste the API key again in Settings. |
-| **Can't install an update over the existing app** | You're installing over a build signed with a different key (for example, a CI artifact signed with a different debug key), or moving toward a future release-signed build. Alpha.2 → alpha.3 should install in place (same debug cert, versionCode 3). | If Android reports a signature mismatch, uninstall the old preview, then install the new APK. Expect to re-enter your key and settings. Alpha.3 over alpha.2 keeps both. |
+| **Old alpha.2 still installed / DroidDive appears as a second app** | Expected: DroidDive has a new Android package (`dev.droiddive.android.debug`), so alpha.3 cannot update the old alpha.2 app in place. | Keep both apps side-by-side or uninstall the old alpha.2 app manually (its key and settings go with it). Open **DroidDive** and complete setup fresh. |
+| **Can't install an update over an existing DroidDive build** | The existing build is signed with a different key (for example, a CI artifact signed with another debug key), or you are moving to a future release-signed build. | If Android reports a signature mismatch, uninstall the older DroidDive debug build, then install the new APK. Expect to re-enter your key and settings. |
 
 ### Keep the session alive on aggressive OEMs
 
@@ -223,7 +218,7 @@ Stopping closes the WebSocket, stops the microphone and audio playback, releases
 ## 10. Privacy at a glance
 
 - **Sent to Google while live:** microphone audio (silent PCM while DroidDive is speaking; nothing while muted), downscaled screen frames (≤1 FPS; defaults 1280 px long side / JPEG 70; from Accessibility window capture on Android 14+ or MediaProjection fallback), typed text, UI-tree text, and tool results — direct from your phone to `generativelanguage.googleapis.com`. No developer server. DroidDive does not save frames.
-- **Stored on your phone:** your API key, encrypted with Android Keystore (AES-256-GCM); settings. Both are excluded from cloud backup and device transfer.
+- **Stored on your phone:** your API key, encrypted with Android Keystore (AES-256-GCM); settings. Both are excluded from cloud backup and device transfer. DroidDive stores its data only in its own app storage; the old alpha.2 app keeps its own data separately until uninstalled.
 - **Not saved:** no audio recordings, no screenshots, no transcripts on disk, no analytics. Captions/transcripts live in memory only and are cleared when the session ends (no later than when the next session starts) and when the app restarts.
 - **Free tier:** per Google's Gemini API terms, free-tier content may be used to improve Google products and may be read by human reviewers. Use a paid key or non-sensitive content if that matters to you.
 

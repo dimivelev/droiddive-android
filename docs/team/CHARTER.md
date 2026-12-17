@@ -1,13 +1,13 @@
-# Skydive Android — Team Charter (v1, 2026-12-17)
+# DroidDive — Team Charter (v1, 2026-12-17)
 
 ## Mission
 Build an open-source, on-device Android app that gives ordinary Android phones the core
-"Skydive" experience: the user talks (or types) to a live agent, the agent sees the current
+"DroidDive" experience: the user talks (or types) to a live agent, the agent sees the current
 screen, answers aloud, draws useful annotations over any app, and can operate the phone
 through Accessibility. It is powered by Google's **Gemini 4 Live** model
 (`gemini-4-live`) over the Live API (`BidiGenerateContent`, v1beta WebSocket).
 
-## What "Skydive" means here (researched 2026-12-17)
+## What "DroidDive" means here (researched 2026-12-17)
 - OpenAI launched **Skydive** for macOS in December 2026: a voice/text computer-use agent that
   sees live screen video, hears the user, talks back, annotates the screen, and operates apps.
 - Existing open-source projects include Freefall (Linux/Windows/Android client for OpenAI
@@ -34,8 +34,8 @@ through Accessibility. It is powered by Google's **Gemini 4 Live** model
 10. **Buildable open source:** Gradle project, unit tests, CI, signed debug/release APK, docs.
 
 ## Stack and repository decisions
-- Workspace: `/root/skydive-android` (GitHub: `dimivelev/skydive-android` when created).
-- Kotlin + Jetpack Compose (Material 3), single `:app` module, package `dev.skydive.android`.
+- Workspace: `/root/droiddive-android` (GitHub: `dimivelev/droiddive-android` when created).
+- Kotlin + Jetpack Compose (Material 3), single `:app` module, package `dev.droiddive.android`.
 - minSdk 26, compileSdk/targetSdk 37 (platform `android-37.1`), build-tools 37.0.0.
 - AGP 9.5.3, Kotlin 2.5.0, Compose BOM 2026.12.00, Gradle 9.9.4, OkHttp 5.5.1,
   kotlinx.serialization 1.13.0, coroutines 1.11.0.

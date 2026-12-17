@@ -1,11 +1,11 @@
-# Skydive Android — Product Requirements Document (PRD)
+# DroidDive — Product Requirements Document (PRD)
 
 v1.0 · 2026-12-17 · Owner: PM-1 (Product & UX) · Status: MVP baseline
 Sources: `docs/team/CHARTER.md`; `CEO_BRIEF.md`; ai.google.dev Live API docs; developer.android.com docs (2026-12-17).
 
 ## 1. Vision and problem
 
-When people get stuck in an Android app, nothing on the phone can *see* the screen, *talk* them through it, *point* at the right control, and *do it* on request. Existing computer-use agents need a PC, root, or Shizuku. **Skydive** makes any Android 8.0+ phone a standalone, open-source, voice-first screen agent powered by Gemini 4 Live (`models/gemini-4-live`, Live API WebSocket).
+When people get stuck in an Android app, nothing on the phone can *see* the screen, *talk* them through it, *point* at the right control, and *do it* on request. Existing computer-use agents need a PC, root, or Shizuku. **DroidDive** makes any Android 8.0+ phone a standalone, open-source, voice-first screen agent powered by Gemini 4 Live (`models/gemini-4-live`, Live API WebSocket).
 
 **Goal:** a first-time non-technical user goes from install to a useful live session in under 3 minutes without external docs, always knows what the agent is doing, and can stop it in one tap.
 
@@ -95,7 +95,7 @@ PC/Mac or web companion; iOS; root, Shizuku, ADB; other models; always-on listen
 
 ## 9. Sample end-to-end user stories
 
-**A — Maya mutes a noisy group.** Maya installs Skydive, pastes her API key, and taps Fix on each checklist item until all five are green. She opens her chat app, taps **Go Live**, and approves mic and "Start now" screen sharing; the HUD appears. She asks, "How do I mute this group?" The agent answers aloud, outlines the group header, and points to the menu. She says, "Yes, do it." It opens the menu, highlights Mute, taps it with a ripple, and confirms. She taps HUD Stop; ink vanishes and capture ends.
+**A — Maya mutes a noisy group.** Maya installs DroidDive, pastes her API key, and taps Fix on each checklist item until all five are green. She opens her chat app, taps **Go Live**, and approves mic and "Start now" screen sharing; the HUD appears. She asks, "How do I mute this group?" The agent answers aloud, outlines the group header, and points to the menu. She says, "Yes, do it." It opens the menu, highlights Mute, taps it with a ripple, and confirms. She taps HUD Stop; ink vanishes and capture ends.
 
 **B — Sam cooks hands-free.** Sam starts a session, returns to a recipe app, and leaves the HUD at the screen edge. He asks, "What temperature and how long?" The agent reads the card aloud. He interrupts: "In Celsius?" Playback stops instantly and the agent converts. Done, he taps HUD Stop.
 

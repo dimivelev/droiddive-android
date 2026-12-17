@@ -1,4 +1,4 @@
-# Skydive Android — v0.1.0-alpha.2 Bugfix Squad (real-device feedback)
+# DroidDive — v0.1.0-alpha.2 Bugfix Squad (real-device feedback)
 
 Date: 2026-12-17 (later session) · Status: active
 
@@ -27,7 +27,7 @@ The user ran `v0.1.0-alpha.1` on a real Android phone and reported:
   - **Fallback (API < 34, service not connected, screenshot capability not yet granted after update,
     or window capture failure):** use MediaProjection, but **never hide the HUD**. Only hide the ink
     overlay briefly, and only if it actually contains ink/ripples (`withInkHiddenIfNeeded`). Add a
-    prompt line that the floating Skydive HUD pill may be visible in screenshots and must be ignored.
+    prompt line that the floating DroidDive HUD pill may be visible in screenshots and must be ignored.
   - Result: the HUD bar never blinks on any Android version.
 
 ### 2. Agent voice interrupted by itself
@@ -88,7 +88,7 @@ The user ran `v0.1.0-alpha.1` on a real Android phone and reported:
      user-configurable). Window capture (fix 1) also removes the HUD/ink from the model's view.
   4. **Prompt + tool schema:** prefer `tap_text`; otherwise call `get_ui_tree` and tap node centers;
      raw image-coordinate taps are a last resort. Document that `tap` snaps to nearest control and
-     reports actual coordinates; verify with a fresh frame/UI tree; never tap the Skydive HUD.
+     reports actual coordinates; verify with a fresh frame/UI tree; never tap the DroidDive HUD.
   5. **Fresher frames:** after tool responses/sendText, flag the frame loop to send the next allowed
      frame as early as the <=1 FPS budget permits. Keep rotation-safe geometry (window capture path is
      inherently rotation-safe; MediaProjection fallback should handle resize where feasible).

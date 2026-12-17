@@ -1,7 +1,7 @@
-# Skydive Android — Team Roster
+# DroidDive — Team Roster
 
 **26 subagents** were spun up under one orchestrating lead: **1 CEO, 5 Project Managers, 20 Workers**.
-All work is in `/root/skydive-android`. Every teammate owned a non-overlapping slice of the repo.
+All work is in `/root/droiddive-android`. Every teammate owned a non-overlapping slice of the repo.
 
 | ID | Role | Deliverables | Session | Status |
 |----|------|--------------|---------|--------|
@@ -20,7 +20,7 @@ All work is in `/root/skydive-android`. Every teammate owned a non-overlapping s
 | W07 | Accessibility Engineer | `control/AgentAccessibilityService.kt`, `UiTree.kt`, `res/xml/accessibility_service_config.xml` | `ses_d7dfde1edffeRlo1Ffc06QVHHA` | Done |
 | W08 | System Control Engineer | `control/AndroidScreenController.kt`, `AppLauncher.kt` | `ses_d7dfde1ecffey1jvV30dPcOZoQ` | Done |
 | W09 | Overlay & Ink Engineer | `overlay/InkShape.kt`, `InkGeometry.kt`, `InkOverlayView.kt`, `HudOverlayView.kt`, `OverlayController.kt`, `InkShapeTest.kt` | `ses_d7dfde1ebffeBho0oZtfjYn1CB` | Done |
-| W10 | Home UI Engineer | `MainActivity.kt`, `ui/SkydiveApp.kt`, `HomeScreen.kt`, `HomeComponents.kt` | `ses_d7dfde1e9ffewXQo3R0F4kNK5j` | Done |
+| W10 | Home UI Engineer | `MainActivity.kt`, `ui/DroidDiveApp.kt`, `HomeScreen.kt`, `HomeComponents.kt` | `ses_d7dfde1e9ffewXQo3R0F4kNK5j` | Done |
 | W11 | Settings & Onboarding UI Engineer | `ui/SettingsScreen.kt`, `ui/Onboarding.kt` | `ses_d7df9dfe0ffeZ3TtlyhWuZwMak` | Done |
 | W12 | Agent Tools & Prompt Engineer | `agent/AgentTools.kt`, `SystemPrompt.kt`, `AgentToolExecutor.kt`, 28 tests | `ses_d7df9dfdfffe9y9PsDi78X5Nxy` | Done |
 | W13 | Safety Engineer | `control/SafetyPolicy.kt`, `SafetyPolicyTest.kt`, `docs/security/SAFETY_RULES.md` | `ses_d7df9dfd8ffddRxZz1HQ638PKM` | Done |

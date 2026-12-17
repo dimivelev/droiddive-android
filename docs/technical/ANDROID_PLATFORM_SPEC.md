@@ -1,13 +1,13 @@
-# Skydive Android — Platform & Media Specification
+# DroidDive — Platform & Media Specification
 
-**Status:** v1, 2026-12-17 · **Owner:** PM-3 (Android Platform & Media) · **Target:** `dev.skydive.android`, minSdk 26, compileSdk/targetSdk 37, platform `android-37.1`. All sources accessed **2026-12-17** (§9).
+**Status:** v1, 2026-12-17 · **Owner:** PM-3 (Android Platform & Media) · **Target:** `dev.droiddive.android`, minSdk 26, compileSdk/targetSdk 37, platform `android-37.1`. All sources accessed **2026-12-17** (§9).
 
 ## 1. Manifest, foreground service, capture lifecycle
 
 Permissions: `INTERNET`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PROJECTION`, `FOREGROUND_SERVICE_MICROPHONE`, `RECORD_AUDIO`, `POST_NOTIFICATIONS`, `SYSTEM_ALERT_WINDOW`. Service:
 
 ```xml
-<service android:name=".service.SkydiveSessionService" android:exported="false"
+<service android:name=".service.DroidDiveSessionService" android:exported="false"
     android:foregroundServiceType="mediaProjection|microphone" />
 ```
 
@@ -20,7 +20,7 @@ Type-specific FGS permissions are normal (install-time) on API 34+. Do **not** a
 3. In `onStartCommand()`, create the notification channel (API 26+) and immediately call `ServiceCompat.startForeground(service, ID, notification, FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or FOREGROUND_SERVICE_TYPE_MICROPHONE)`. Consent must precede this.
 4. Only after `startForeground()` succeeds, call `MediaProjectionManager.getMediaProjection(resultCode, resultData)`; otherwise API 34+ throws `SecurityException`.
 5. Call `projection.registerCallback(callback, handler)` **before** `createVirtualDisplay()`; missing callback throws `IllegalStateException` on API 34+.
-6. Call `createVirtualDisplay("skydive", w, h, densityDpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, imageReader.surface, null, handler)` **once per `MediaProjection`**; a second call throws `SecurityException`.
+6. Call `createVirtualDisplay("droiddive", w, h, densityDpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, imageReader.surface, null, handler)` **once per `MediaProjection`**; a second call throws `SecurityException`.
 
 **Rotation / resize / stop.** Keep capture in the service (rotation never re-consents). In `MediaProjection.Callback.onCapturedContentResize(w, h)`: create a new `ImageReader`/`Surface`, call `virtualDisplay.resize(w, h, densityDpi)` and `virtualDisplay.setSurface(newSurface)`, release old surface/reader. Do not call `createVirtualDisplay()` again. `onStop()` fires on user stop, another projection starting, process death, or screen lock (API 35 QPR1+ auto-stop): release `VirtualDisplay`, `ImageReader`, `Surface`, unregister callback, end session, stop FGS, show "capture stopped — Go Live to re-consent". Call `MediaProjection.stop()` on user stop.
 
@@ -49,7 +49,7 @@ Manifest: service with `android:permission="android.permission.BIND_ACCESSIBILIT
     android:canPerformGestures="true" />
 ```
 
-Avoid `typeAllMask`; do not request touch exploration. **Enabled check:** parse colon-separated `Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES` for `ComponentName(ctx, SkydiveAccessibilityService::class.java).flattenToString()` (or short form), cross-check `AccessibilityManager.getEnabledAccessibilityServiceList(FEEDBACK_ALL_MASK)`, and bound-instance state from `onServiceConnected()`/`onUnbind()`.
+Avoid `typeAllMask`; do not request touch exploration. **Enabled check:** parse colon-separated `Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES` for `ComponentName(ctx, DroidDiveAccessibilityService::class.java).flattenToString()` (or short form), cross-check `AccessibilityManager.getEnabledAccessibilityServiceList(FEEDBACK_ALL_MASK)`, and bound-instance state from `onServiceConnected()`/`onUnbind()`.
 
 **Gestures:** `dispatchGesture(GestureDescription.Builder().addStroke(StrokeDescription(path, 0, duration)).build(), GestureResultCallback, null)`. Limits: `getMaxStrokeCount()`, `getMaxGestureDuration()`. `Path` needs one non-empty contour with non-negative bounds; zero-length `moveTo` is a stationary touch with positive duration. Tap: `moveTo(x,y)`, 50 ms. Long-press: 600–800 ms. Swipe: `moveTo`/`lineTo`, 200–400 ms. Use screen pixels, clamp to bounds, reject out-of-screen; a new gesture cancels any in-progress one; handle `onCompleted`/`onCancelled`.
 

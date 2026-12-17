@@ -1,11 +1,11 @@
-# Go-to-Market — Skydive Android
+# Go-to-Market — DroidDive
 
 ## One-line pitch
-**OpenAI Skydive for Android — no PC, no root: talk or type, and a Gemini 4 Live agent sees your screen, answers aloud, draws on it, and operates your apps.**
+**DroidDive — no PC, no root: talk or type, and a Gemini 4 Live agent sees your screen, answers aloud, draws on it, and operates your apps.**
 
 ## Target communities
-1. **GitHub topics** — `openai-skydive`, `skydive`, `android`, `gemini-live`, `computer-use`, `accessibility-service`, `voice-assistant`. The topic had 52 repos on 2026-12-17, nearly all desktop; ours is the standalone Android entry.
-2. **Hacker News** — Show HN: "Open-source Skydive for Android (no PC, Gemini 4 Live, BYO key)". Post 8–10am ET Tue–Thu; founder in comments; expect Accessibility/screen-capture scrutiny.
+1. **GitHub topics** — `openai-droiddive`, `droiddive`, `android`, `gemini-live`, `computer-use`, `accessibility-service`, `voice-assistant`. The topic had 52 repos on 2026-12-17, nearly all desktop; ours is the standalone Android entry.
+2. **Hacker News** — Show HN: "Open-source DroidDive for Android (no PC, Gemini 4 Live, BYO key)". Post 8–10am ET Tue–Thu; founder in comments; expect Accessibility/screen-capture scrutiny.
 3. **r/Android** — demo-first post; follow self-promotion rules. Lead with no-root/no-PC, open source, direct APK.
 4. **Gemini developers** — Google AI Developers Forum, Gemini API Discord, AI Studio community; angle: BidiGenerateContent + function-calling Android reference.
 5. **Secondary** — r/GeminiAI; r/LocalLLaMA only where allowed and framed honestly (cloud API, BYO key, not local); Android Police/Android Authority/9to5Google tips; X/Bluesky/Mastodon; awesome-list PRs.
@@ -26,7 +26,7 @@
 ## Demo storyboard (45–55s; 16:9 master + 9:16 cut)
 | Time | Visual | Audio / captions |
 |---|---|---|
-| 0–5s | Home screen, tap icon, HUD pill appears | "Skydive on Android. No PC. No root." |
+| 0–5s | Home screen, tap icon, HUD pill appears | "DroidDive on Android. No PC. No root." |
 | 5–15s | Open email/settings with confusing error | User: "What does this error mean? What should I tap?" |
 | 15–25s | Agent replies; ink circles button + arrow | Agent: "Tap Advanced, then Clear cache." Caption: "Sees screen, answers, draws" |
 | 25–38s | "Open Messages and text Alex I'm running 10 minutes late." Agent opens app, types | Caption: "Operates apps via Accessibility" |
@@ -36,7 +36,7 @@
 Captions mandatory; no real personal data or keys on screen.
 
 ## Comparison
-| | **Skydive Android** | **Freefall** | **Skydive-Mobile** | **spacedive** | **OpenAI Skydive** |
+| | **DroidDive** | **Freefall** | **Skydive-Mobile** | **spacedive** | **OpenAI Skydive** |
 |---|---|---|---|---|---|
 | Platform | Android 8+, standalone | Desktop + Android client | Android companion + macOS host | macOS | macOS 26+ in ChatGPT |
 | Model | Gemini 4 Live, BYO key | Any model / Skydive | Mac's Skydive | Gemini 4 Live, BYO key | GPT-6.1 Terra |
@@ -49,7 +49,7 @@ Captions mandatory; no real personal data or keys on screen.
 Sources: GitHub (2026-12-17); openai.com/index/meet-skydive (2026-12-14). Re-verify before posting.
 
 ## Naming and legal
-- Working name: **"Skydive Android (unofficial)"**. **Not affiliated with, sponsored by, or endorsed by OpenAI, Google, or the Freefall/Skydive-Mobile/spacedive projects.**
+- Working name: **"DroidDive (unofficial)"**. **Not affiliated with, sponsored by, or endorsed by OpenAI, Google, or the Freefall/Skydive-Mobile/spacedive projects.**
 - "Skydive"/"ChatGPT" are OpenAI marks; "Gemini", "Google AI Studio", Android are Google marks. Use nominatively only; no OpenAI/Google logos or trade dress; original icon only.
 - Disclaimer in README, About screen, release notes, every launch post; keep a rename fallback.
 - Gemini API use follows Google's terms; BYO key; disclose frames/audio go to Google; never bundle keys or claim endorsement.

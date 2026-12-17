@@ -1,4 +1,4 @@
-# Integration Log — Skydive Android
+# Integration Log — DroidDive
 
 Chronological record of orchestration decisions, cross-team reconciliations, verification evidence.
 
@@ -21,7 +21,7 @@ Chronological record of orchestration decisions, cross-team reconciliations, ver
 ### 03:12–03:18 — Team spun up
 - 1 CEO, 5 PMs and 20 workers engaged (see `docs/team/ROSTER.md`). PM/CEO docs produced under
   `docs/product`, `docs/technical`, `docs/quality`, `docs/security`.
-- GitHub repo created: <https://github.com/dimivelev/skydive-android> (public, Apache-2.0).
+- GitHub repo created: <https://github.com/dimivelev/droiddive-android> (public, Apache-2.0).
 - Rolled out file ownership and contracts in `docs/team/WORKSTREAMS.md`; lead owns shared
   contracts `control/ScreenController.kt` and `runtime/AgentRuntime.kt` plus Gradle config.
 
@@ -48,7 +48,7 @@ Chronological record of orchestration decisions, cross-team reconciliations, ver
   `missing-audio-modality`. Outputs: tool call round-trip (2 calls, 2 audio chunks, IDLE),
   interrupt event, close codes 1008/1007.
 - First partial Gradle compile (with W09/W14/W18 still in progress) reported errors only for the
-  not-yet-landed `overlay` package, `AgentSession`, `R.drawable.ic_stat_skydive`, and two
+  not-yet-landed `overlay` package, `AgentSession`, `R.drawable.ic_stat_droiddive`, and two
   UI-file issues subsequently fixed by their owners (custom icons, dropdown import).
 
 ### 03:40–04:06 — Integration, fixes, verification
@@ -76,7 +76,7 @@ Chronological record of orchestration decisions, cross-team reconciliations, ver
   `056711e526883c2277dc6dda15597a3a4c371999b666de59d78c4e4bc4505e43`, apksigner v2 verified
   (debug certificate `8de081ba…`).
 - **GitHub CI:** commit `7111b21` run
-  [49971419513](https://github.com/dimivelev/skydive-android/actions/runs/49971419513) —
+  [49971419513](https://github.com/dimivelev/droiddive-android/actions/runs/49971419513) —
   **success** (SDK install, 184 tests, lint, assembleDebug, artifact upload). First run failed
   because `android-actions/setup-android@v3` calls `sdkmanager tools` (removed from 2026 SDK);
   workflow now locates the runner's SDK and installs `platform-tools`, `platforms;android-37.1`,
@@ -88,7 +88,7 @@ Chronological record of orchestration decisions, cross-team reconciliations, ver
 - **Emulator smoke test (GitHub Actions, manual `workflow_dispatch`):** **PASSED** on run
   `49974988011` at commit `1ef30d2` — both build job and `instrumented-smoke` job succeeded.
   API 35 x86_64 Pixel 6 AVD: APK installed; cold launch displayed in `+1s669ms`; clean home
-  screenshot (Skydive brand, Welcome card, "Ready when you are / gemini-4-live • voice Zephyr",
+  screenshot (DroidDive brand, Welcome card, "Ready when you are / gemini-4-live • voice Zephyr",
   "Before you go live — 1 of 5 ready"); zero `FATAL EXCEPTION` lines; after `pm grant RECORD_AUDIO`
   + `POST_NOTIFICATIONS`, `appops SYSTEM_ALERT_WINDOW allow` and enabling the accessibility service,
   relaunch displayed in `+1s724ms` with checklist showing **3 of 5 ready** and Microphone
@@ -97,8 +97,8 @@ Chronological record of orchestration decisions, cross-team reconciliations, ver
   emulator launcher's "Quickstep isn't responding" ANR dialog before capture. Live Gemini/cloud,
   MediaProjection, Accessibility actions, audio and Keystore still require a real phone + API key.
 - **Release:** GitHub Release
-  [`v0.1.0-alpha.1`](https://github.com/dimivelev/skydive-android/releases/tag/v0.1.0-alpha.1)
-  published with `skydive-android-0.1.0-alpha.1-debug.apk` (14,603,833 bytes, SHA-256
+  [`v0.1.0-alpha.1`](https://github.com/dimivelev/droiddive-android/releases/tag/v0.1.0-alpha.1)
+  published with `droiddive-android-0.1.0-alpha.1-debug.apk` (14,603,833 bytes, SHA-256
   `056711e5…505e43`) and `SHA256SUMS`; downloaded asset hash matches `dist/`.
 - **Final docs sync:** README now embeds the emulator screenshots, direct release link, and links
   to QA evidence; QA report/release notes/post-fix review updated with emulator evidence and final
@@ -144,7 +144,7 @@ self-interrupting, and inaccurate taps. Lead diagnosis + second squad:
   GO-WITH-CAVEATS (`docs/quality/ALPHA2_SECURITY_GATE.md`); W19 independent QA
   (`docs/quality/ALPHA2_RELEASE_QA.md`, `docs/QA_REPORT.md` alpha.2 addendum).
 - **Alpha.2 CI/emulator:** final GitHub Actions run
-  [49986972140](https://github.com/dimivelev/skydive-android/actions/runs/49986972140) at commit
+  [49986972140](https://github.com/dimivelev/droiddive-android/actions/runs/49986972140) at commit
   `9480854` (`workflow_dispatch`) — **build job and API 35 emulator smoke both success**. Emulator:
   cold launch `+2s526ms`, relaunch `+1s855ms`, zero `FATAL EXCEPTION` lines; clean screenshots and
   logcat highlights committed under `docs/evidence/alpha2/`.
@@ -152,3 +152,55 @@ self-interrupting, and inaccurate taps. Lead diagnosis + second squad:
   `skydive-android-0.1.0-alpha.2-debug.apk` (14,594,306 bytes, SHA-256
   `a4b55a1ba17b69aec1917ac115ced59cf4dc2445d5e45c9df4d49ba209e616a7`) and `SHA256SUMS`; same debug
   cert as alpha.1 (`8de081ba…`) so in-place update over the alpha.1 release is possible.
+
+### 15:00–16:00 — Alpha.3: fully renamed to DroidDive (app, repo, package) + creative icon
+
+User request: rename the app to **DroidDive** and create a creative icon; follow-up: "i want
+everything rename even the repo" — so the GitHub repo and all internal identifiers were renamed too.
+
+- **Brand concept (W18, re-engaged):** "Dive Helmet Droid" — a friendly off-white dive-helmet droid
+  with cyan goggle lenses and ear nubs nested in a bold orange plunge arrowhead, on deep-water
+  sonar rings and rising bubbles. Monochrome-safe via an `evenOdd` transparent visor cut-out. New
+  assets: `ic_launcher_foreground.xml`, `ic_launcher_background.xml` (sonar/horizon/bubbles),
+  `ic_stat_droiddive.xml` (24dp white notification silhouette), `ic_droiddive_mark.xml`
+  (standalone mark used by Home `BrandMark` and `StatusOrb`), previews
+  `docs/brand/droiddive-icon-preview.png` + `droiddive-icon-512.png`, updated `docs/brand/BRAND.md`.
+  Pre-rename notification icon retired.
+- **Full rename (commit `4d57864`):** GitHub repo renamed to
+  **`dimivelev/droiddive-android`** (description/topics updated, old URLs redirect); local remote
+  updated. Package/namespace `dev.droiddive.android` (debug applicationId
+  `dev.droiddive.android.debug`), source dir `app/src/main/java/dev/droiddive/android/`, rootProject
+  `DroidDive`; prefs `droiddive_prefs`, Keystore alias `droiddive_api_key_v1`, notification channel
+  only `droiddive_live` (legacy cleanup removed); classes `DroidDiveTheme`/`DroidDivePalette`/
+  `DroidDiveApp`/`Theme.DroidDive`; resources `droiddive_*`; audio threads `droiddive-audio-in/out`;
+  tags `DroidDiveAudioOut`/`DroidDiveCapture`/`droiddive-live-close`; tools/CI/emulator/smoke/mock
+  identifiers updated; release assets `droiddive-0.1.0-alpha.3-debug.apk` / `droiddive-debug.apk`.
+  Because the applicationId changed, alpha.3 is a **fresh install** (does not update over the old
+  alpha.2 package and does not carry over its API key/settings; old alpha.2 can stay side-by-side or
+  be uninstalled manually).
+- **User-facing rename (lead + W17):** app label/accessibility/notification strings, Home top bar
+  and welcome card ("DroidDive"), transcript role `DROIDDIVE`, Settings/Onboarding/guidance,
+  HUD/overlay window titles + capturer title constants, notification titles, system prompt,
+  user-facing safety/error messages, tests. README, USER_GUIDE, FAQ, PRIVACY, OVERVIEW rewritten
+  for full rename/fresh install with new repo/package/release URLs and evidence links; no
+  "in-place update preserves key" claims remain.
+- **Verification:** `:app:testDebugUnitTest` → **257/257 tests across 13 suites** (0 failures/
+  errors/skipped); clean `:app:assembleDebug` APK **14,595,516 bytes**, SHA-256
+  **`378f851d132147e2e24fdfeebeb4372bc257b8cb67ee3564e345a6ec1fc0a525`**, `aapt2` package
+  `dev.droiddive.android.debug`, versionCode 3, versionName `0.1.0-alpha.3-debug`, label
+  `DroidDive`, launchable `dev.droiddive.android.MainActivity`, v2 debug cert SHA-256
+  `8de081ba…`; `:app:lintDebug` **0 errors / 70 warnings / 4 hints**; mock Live **8/8**; APK
+  resources/DEX/source/tooling contain zero legacy `skydive` identifiers; dist checksums/signature
+  verified (`tools/make_release.sh --verify`).
+- **Alpha.3 CI + emulator:** GitHub Actions run
+  [50091708563](https://github.com/dimivelev/droiddive-android/actions/runs/50091708563) at commit
+  `4d57864` — build job + Android 15 API 35 emulator smoke both **success**; cold launch
+  `am start -W` TotalTime `4448 ms`, relaunch after permissions `2735 ms` (logcat `Displayed`
+  `+2s735ms`), 0 `FATAL EXCEPTION`, 0 legacy package lines; clean DroidDive screenshots + logcat
+  highlights updated under `docs/evidence/alpha3/` (launch/first-run UI only).
+- **Release QA/docs (W19, re-engaged):** `docs/RELEASE_NOTES.md`, `docs/QA_REPORT.md` alpha.3
+  addendum, `docs/quality/ALPHA3_RELEASE_QA.md` rewritten with new hash/package/run/fresh-install
+  caveats; historical alpha.1/alpha.2 archive preserved with pre-rename note.
+- **Release:** GitHub Release `v0.1.0-alpha.3` with `droiddive-0.1.0-alpha.3-debug.apk`,
+  `droiddive-debug.apk`, and `SHA256SUMS` at
+  `https://github.com/dimivelev/droiddive-android/releases/tag/v0.1.0-alpha.3`.

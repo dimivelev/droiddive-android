@@ -1,6 +1,206 @@
-# Skydive Android — QA Report (W19)
+# DroidDive (formerly Skydive for Android) — QA Report (W19)
 
-## v0.1.0-alpha.2 Release QA Addendum (latest — 2026-12-17)
+> **Historical archive note:** The alpha.1 and alpha.2 reports preserved below describe
+> pre-rename releases published as **Skydive for Android** under package `dev.skydive.android.debug`,
+> repository `skydive-android`, and historical asset names (for example
+> `skydive-android-0.1.0-alpha.2-debug.apk`). Current names and identifiers are **DroidDive**,
+> package `dev.droiddive.android` (debug `dev.droiddive.android.debug`), and repository
+> `github.com/dimivelev/droiddive-android`. Historical hashes, asset filenames, package IDs and
+> product names in archived sections are retained as historical record. References to “Skydive”
+> as OpenAI's macOS product describe OpenAI's product, not this app.
+
+## v0.1.0-alpha.3 — DroidDive full-rename addendum (latest — 2026-12-17)
+
+Author: W19 Release & Integration QA · Target: **`v0.1.0-alpha.3` debug preview** — **full rename
+to DroidDive** (`dev.droiddive.android.debug`, `versionCode 3`, `versionName 0.1.0-alpha.3-debug`).
+Scope: independent read-only verification of the frozen full-rename tree (commit `4d57864`) plus
+lead verification results: tests, lint, build/APK/dist, complete rename (source/tooling/APK/DEX),
+icon/adaptive/monochrome resources, notification channel simplification, fresh-install
+compatibility consequences, alpha.3 CI/emulator evidence, and residual risks. The alpha.2 addendum
+and alpha.1 archive are preserved below as history; alpha.2 `dist/` copies are superseded by
+alpha.3.
+
+> **Status:** automated QA **PASS** for the sideload debug preview — lead verification:
+> **257/257 JVM tests across 13 suites**, **lint 0 errors / 70 warnings / 4 hints**, clean debug
+> build (APK **14,595,516 bytes**, SHA-256
+> **`378f851d132147e2e24fdfeebeb4372bc257b8cb67ee3564e345a6ec1fc0a525`**), mock Live server
+> **8/8 ALL PASS** (transcript now DroidDive). Alpha.3 GitHub Actions run `50091708563`
+> (`workflow_dispatch`, commit `4d57864`) passed **both build job and Android 15 API 35 emulator
+> launch/first-run-UI smoke**. W19 read-only checks confirmed badging, signature, dist checksums/
+> idempotency, icon resources, `canTakeScreenshot`, zero legacy `skydive` identifiers in source/
+> tools/APK/DEX/resources, and clean secret/test-class scans.
+>
+> **⚠ Fresh install, not an update:** the applicationId changed from `dev.skydive.android.debug`
+> to **`dev.droiddive.android.debug`**. Alpha.3 does **not** install over alpha.2, does **not**
+> replace it, and does **not** carry over alpha.2's API key or settings (new prefs
+> `droiddive_prefs`, new Keystore alias `droiddive_api_key_v1`). Old alpha.2 remains a separate
+> app (side-by-side) or is uninstalled manually; users must re-enter the Gemini key and re-grant
+> permissions/Accessibility. The old “toggle Accessibility off/on after alpha.2→alpha.3 update”
+> advice is obsolete and removed. **Not verified:** physical-device alpha.3 (incl. real launcher
+> themed/monochrome icon rendering), live Gemini API-key session, real-device retest of the
+> alpha.2 fixes, actual old-alpha.2 coexist/uninstall behavior on a device, and release-signed
+> build. Debug-signed only.
+
+### A3.1 Evidence and verification table
+
+Lead verification was run on the frozen pushed commit `4d57864`; W19 independently performed
+read-only APK/dist and source/tooling scans (no heavy Gradle re-run required on the frozen tree).
+
+| Check | Evidence / command | Result |
+|---|---|---|
+| Unit tests (lead) | `./gradlew :app:testDebugUnitTest` | **257/257 PASS, 13 suites, 0 failures/errors/skipped**: AgentToolExecutor 21, AgentTools 7, EchoGuard 20, CaptureGeometry 31, SafetyPolicy 19, TapSnapper 21, UiTree 24, SettingsLogic 20, InkShape 23, LiveClientIntegration 5, LiveProtocol 29, ProtocolFixture 13, AgentRuntime 24. Tests assert DroidDive prompt/safety/HUD copy |
+| Clean debug build (lead) | `./gradlew clean :app:assembleDebug` | **BUILD SUCCESSFUL**; `app/build/outputs/apk/debug/app-debug.apk` = **14,595,516 bytes**, SHA-256 **`378f851d132147e2e24fdfeebeb4372bc257b8cb67ee3564e345a6ec1fc0a525`** |
+| Lint (lead) | `./gradlew :app:lintDebug` | **0 errors / 70 warnings / 4 hints** (74 issues) |
+| Mock Live server (lead) | `/tmp/opencode/ws-venv/bin/python tools/test_mock_client.py --all` | **ALL PASS 8/8**; mock transcript now “DroidDive local mock server” |
+| APK badging (W19) | `aapt2 dump badging app-debug.apk` | `package='dev.droiddive.android.debug'`, **`versionCode='3'`**, **`versionName='0.1.0-alpha.3-debug'`**, **`application-label:'DroidDive'`** (all locales), **`launchable-activity='dev.droiddive.android.MainActivity'`**, minSdk 26 / targetSdk 37 / compileSdk 37, `application-debuggable` |
+| Manifest (W19) | `aapt2 dump xmltree AndroidManifest.xml` | Same permission set as alpha.2 (INTERNET, ACCESS_NETWORK_STATE, RECORD_AUDIO, MODIFY_AUDIO_SETTINGS, FOREGROUND_SERVICE, FOREGROUND_SERVICE_MEDIA_PROJECTION, FOREGROUND_SERVICE_MICROPHONE, POST_NOTIFICATIONS, WAKE_LOCK, SYSTEM_ALERT_WINDOW, + `dev.droiddive.android.debug.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`); no QUERY_ALL_PACKAGES/storage/location/etc. MainActivity `dev.droiddive.android.MainActivity` exported launcher; `dev.droiddive.android.control.AgentAccessibilityService` exported + `BIND_ACCESSIBILITY_SERVICE`; `dev.droiddive.android.service.AgentForegroundService` unexported + `foregroundServiceType=0xa0`; debug-only exported `androidx.compose.ui.tooling.PreviewActivity`; AndroidX Startup provider (`dev.droiddive.android.debug.androidx-startup`) + DUMP-protected ProfileInstallReceiver; `allowBackup=false`; `usesCleartextTraffic=false` |
+| Backup rules (W19) | `res/xml/backup_rules.xml`, `data_extraction_rules.xml` | Both exclude `sharedpref/droiddive_prefs.xml` from backup/transfer |
+| Signature (W19) | `apksigner verify --verbose --print-certs` | **Verifies**; v2 true (v1/v3/v3.1/v3.2/v4 false); 1 signer `C=US, O=Android, CN=Android Debug`, RSA 2048; cert SHA-256 **`8de081ba8b7fe8122be5ff8479e4943d1402045f91629ac89cd17b57222953a0`** — same debug certificate as pre-rename releases, but the different applicationId forces a fresh install |
+| Dist packaging (W19) | `tools/make_release.sh --verify` twice; `sha256sum -c` | Only alpha.3 files in `dist/`: `droiddive-0.1.0-alpha.3-debug.apk`, `droiddive-debug.apk`, `SHA256SUMS`; both APKs hash `378f851d…`; `sha256sum -c` OK; `apksigner` pass; **idempotent** |
+| Accessibility XML/disclosure (W19) | `aapt2 dump xmltree res/xml/accessibility_service_config.xml`; `aapt2 dump resources` | `canTakeScreenshot="true"`, `canRetrieveWindowContent="true"`, `canPerformGestures="true"`; resources: `app_name`/`accessibility_service_label` = **DroidDive**, `accessibility_service_description` = DroidDive disclosure including app-window screenshot capture (Android 14+) |
+| Icons (W19) | `unzip -l`; `aapt2 dump xmltree res/mipmap-anydpi-v26/ic_launcher*.xml` | Present: `res/drawable/ic_droiddive_mark.xml`, `res/drawable/ic_stat_droiddive.xml`, `ic_launcher_foreground.xml`, `ic_launcher_background.xml`; `ic_launcher.xml` + `ic_launcher_round.xml` contain `background`→`ic_launcher_background`, `foreground`→`ic_launcher_foreground`, **`<monochrome>`→`ic_launcher_foreground`**; **`ic_stat_skydive` absent**; 15 DEX, 143 ZIP entries |
+| Notification channel (W19) | Source/DEX/resources scan | **`droiddive_live` only** (`NotificationHelper.kt:163`); legacy-channel delete logic removed; zero `skydive_live` in DEX/resources; notification copy/actions DroidDive-branded |
+| Legacy-identifier scan (W19) | `grep -RIi skydive app/src tools settings.gradle.kts build.gradle.kts app/build.gradle.kts gradle.properties .github`; `strings classes*.dex`/`resources.arsc`; `aapt2 dump resources` | **0** matches in source/tooling/Gradle/CI; **0** in APK DEX/resources (`skydive_dex=0`, `skydive_res=0`); no user-facing quoted Skydive strings in APK resources |
+| Secrets/test-class scan (W19) | `strings classes*.dex`/`resources.arsc`; `apkanalyzer dex packages --defined-only`; source regex/find | `AIza` full-key-pattern matches **0** in DEX/resources/source (4 benign validation/placeholder/redaction literals); no `okhttp3.mockwebserver` or unit-test classes defined; no `.jks`/keystore/`keystore.properties`/`.env*` files in repo |
+
+### A3.2 Rename completeness scan
+
+**Renamed across the entire project (verified zero legacy identifiers in code/tooling/APK):**
+- User-facing app name/launcher label `DroidDive`; Accessibility service label/description,
+  notification channel/title/text/actions, HUD status/buttons/window titles (`DroidDive HUD` /
+  `DroidDive Ink`, matched by `AccessibilityWindowCapturer` own-window constants), Home wordmark/
+  Welcome/transcript role `DROIDDIVE`/Settings/Onboarding/guidance, `SystemPrompt` (“You are
+  DroidDive”, HUD rule), and `SafetyPolicy`/controller messages. Tests updated.
+- Package/namespace/applicationId `dev.droiddive.android` (debug `dev.droiddive.android.debug`);
+  `MainActivity` `dev.droiddive.android.MainActivity`; source tree
+  `app/src/main/java/dev/droiddive/android/`; rootProject `DroidDive`.
+- Repository `https://github.com/dimivelev/droiddive-android` (old URLs redirect); description/
+  topics updated (`droiddive`); release assets `droiddive-0.1.0-alpha.3-debug.apk` /
+  `droiddive-debug.apk`.
+- Preferences `droiddive_prefs` (`droiddive_prefs.xml`); Keystore alias `droiddive_api_key_v1`;
+  classes/theme/style `DroidDiveTheme`, `DroidDivePalette`, `DroidDiveApp`, `Theme.DroidDive`,
+  `DroidDiveDarkColorScheme`, `DroidDiveLightColorScheme`, `DroidDiveTypography`, `DroidDiveShapes`,
+  `DroidDivePillShape`, etc.; resources `droiddive_*` colors, `ic_droiddive_mark.xml`,
+  `ic_stat_droiddive.xml` (old `ic_stat_skydive.xml` deleted).
+- Audio/capture/live identifiers: `droiddive-audio-in` / `droiddive-audio-out` threads,
+  `DroidDiveAudioOut` tag, `DroidDiveCapture` VirtualDisplay name, `droiddive-live-close` thread,
+  `droiddive_live` notification channel only, `droiddive-live-close` tag; tooling/mock server/
+  fixtures and mock transcript now DroidDive.
+- Repo metadata (`droiddive` topic/description) updated per lead; docs (README, USER_GUIDE, FAQ,
+  PRIVACY, OVERVIEW, BRAND, release docs) updated for full-rename/fresh-install guidance.
+
+**No legacy `skydive` identifiers remain in source, tooling, APK resources or DEX.** Documentation
+retains Skydive only intentionally as historical record (alpha.1/alpha.2 archived reports/assets
+such as `skydive-android-0.1.0-alpha.2-debug.apk` and `dev.skydive.android.debug`), trademark/
+history notes referring to OpenAI's macOS **Skydive** (OpenAI's product, not this app), and
+third-party/open-source projects. The alpha.1/alpha.2 sections below retain their historical
+hashes/asset names/packages under the top historical note.
+
+### A3.3 Fresh-install compatibility and test plan
+
+Because the applicationId changed (`dev.skydive.android.debug` → **`dev.droiddive.android.debug`**),
+alpha.3 is a **fresh install with a new app identity**:
+
+- **No in-place update:** Android installs DroidDive alongside the old alpha.2 app; it does not
+  replace or remove alpha.2. Users may keep both side-by-side or uninstall the old alpha.2 app
+  manually (e.g. `adb uninstall dev.skydive.android.debug` or app info → Uninstall).
+- **No data/key migration:** alpha.3 uses new prefs `droiddive_prefs` and Keystore alias
+  `droiddive_api_key_v1`, so the **API key and settings do not carry over**. The user must re-enter
+  the Gemini key in DroidDive Settings and re-grant Microphone, Display over other apps,
+  Notifications, and Accessibility (Android 13+ sideloads may need “Allow restricted settings”).
+  Uninstalling the old alpha.2 app removes only the old app's key/settings, not DroidDive's.
+- **Fresh Accessibility binding/channel:** a fresh install creates its own Accessibility binding
+  and the new `droiddive_live` notification channel; the old alpha.2→alpha.3 “toggle Accessibility
+  off/on after updating” advice is obsolete (no update path exists) and has been removed from
+  QA/release notes. Simply enable **DroidDive** Accessibility once on the fresh install.
+- **Unchanged debug cert:** certificate SHA-256 `8de081ba…` (CN Android Debug, v2) is the same as
+  alpha.1/alpha.2, but different package IDs cannot update each other. Debug-signed builds still
+  cannot upgrade in place to a future release-signed build.
+
+**Device test plan (pending — not yet executed on device):**
+1. On a phone with old alpha.2 installed (`dev.skydive.android.debug`), install
+   `droiddive-0.1.0-alpha.3-debug.apk`; confirm both packages coexist (`adb shell pm list packages |
+   grep -E 'dev\.(skydive|droiddive)\.android'`) and launcher shows two distinct apps.
+2. Launch DroidDive: confirm onboarding/setup starts fresh with no API key/settings (no carried
+   data from alpha.2); old alpha.2 still opens with its own data/key until uninstalled.
+3. Re-enter key, encrypt (`droiddive_prefs` / `droiddive_api_key_v1`), grant permissions and enable
+   DroidDive Accessibility; verify Go Live works and key persists across restart.
+4. Uninstall old alpha.2 manually (`adb uninstall dev.skydive.android.debug`); verify DroidDive and
+   its key/settings remain intact, old package/notification/Accessibility entry disappear, and
+   DroidDive's Accessibility entry/channel remain.
+5. Confirm only `droiddive_live` notification channel exists for DroidDive; old channel absent.
+
+### A3.4 Alpha.3 CI / emulator evidence
+
+- **Run `50091708563`** (GitHub Actions `workflow_dispatch`, commit `4d57864`): **build job
+  (tests/lint/APK) succeeded** and **Android 15 (API 35) emulator smoke job succeeded**.
+- Job log: cold launch `am start -W` TotalTime **4448 ms**; relaunch after permissions TotalTime
+  **2735 ms**; logcat `Displayed dev.droiddive.android.debug/dev.droiddive.android.MainActivity ...
+  +2s735ms`; **0 `FATAL EXCEPTION` lines**; **0 legacy `dev.skydive.android.debug` lines**.
+- Evidence committed under `docs/evidence/alpha3/`: `emulator-home.png`, `emulator-ready.png`,
+  `logcat-highlights.txt` (run `50091708563`, commit `4d57864`).
+- Scope: **launch/first-run UI only** (cold launch, DroidDive Home render, adb-grantable permission
+  checklist change). Does **not** exercise a live Gemini session, capture/audio, Accessibility
+  actions, real launcher themed/monochrome icon rendering, or side-by-side old-alpha.2
+  install/uninstall.
+
+### A3.5 What is NOT verified for alpha.3
+
+1. **Physical-device alpha.3 run** — no phone in sandbox: real launcher adaptive masks and Android
+   13+ themed/**monochrome** icon rendering, HUD/notification/Accessibility UI on real OEMs, and
+   real-device behavior of the alpha.2 fixes carried forward (no HUD flicker/echo-safe long
+   answers/manual Interrupt/tap snapping) are **not verified**; alpha.2 fixes remain
+   device-verify pending.
+2. **Live Gemini 4 Live cloud session** — no real API key; mock/protocol tests only.
+3. **Actual old-alpha.2 → new-alpha.3 side-by-side install/uninstall behavior on a device** — not
+   tested on emulator/phone; package identity logic is confirmed from manifest/badging only.
+4. **Fresh-install key/Keystore/onboarding flow on device** — key re-entry/encryption, permission
+   grant flow, Accessibility restricted-settings path, and key persistence require a real device.
+5. **Release build/signing** — only debug APK inspected; no `assembleRelease`/R8/release manifest
+   check; debug cert is generic Android debug key.
+6. **Device logcat/secret scan** — source/APK scans clean; live-session logcat requires a phone.
+
+### A3.6 Manual on-device alpha.3 retest checklist
+
+Preconditions: real phone (Android 14+ primary; ideally Android 8–13 too); keep old alpha.2
+installed for the coexist/uninstall test; test Gemini key with small quota; record device model/
+Android/build (`0.1.0-alpha.3-debug`), tester/date, last 4 key chars only; capture
+`adb logcat -c && adb logcat > qa-alpha3.txt` and search at end for key/`AIza`/`x-goog-api-key`.
+
+| Area | Steps | Expected |
+|---|---|---|
+| Fresh install / old app coexistence | Install `droiddive-0.1.0-alpha.3-debug.apk` on a phone that has old alpha.2 (Skydive `dev.skydive.android.debug`) installed. Check package list/app drawer; open both apps. | Alpha.3 installs as a new app (`dev.droiddive.android.debug`, label DroidDive) beside old alpha.2; no in-place replacement or data migration; old alpha.2 still works with its own key/settings; DroidDive starts fresh with no key/settings. |
+| Key re-entry / permissions re-grant | In DroidDive, verify setup checklist shows API key missing and permissions not granted; enter Gemini key, grant Mic/Overlay/Notifications, enable DroidDive Accessibility (Android 13+ “Allow restricted settings” if greyed out). Restart app and start Go Live. | Key must be re-entered and persists encrypted (`droiddive_prefs`, `droiddive_api_key_v1`); new permissions/Accessibility entry are separate from old alpha.2; fresh binding works without any update toggle; Go Live prompts screen-capture consent and connects (with live key). |
+| Uninstall old alpha.2 | Manually uninstall old Skydive app (`dev.skydive.android.debug` via app info or `adb uninstall`). Relaunch DroidDive; verify key/settings remain and Accessibility still works. Check Android Settings → Accessibility and notification settings show only DroidDive. | DroidDive and its data/key are unaffected; old app's icon/service/channel disappear; DroidDive Accessibility entry shows label DroidDive and only channel `droiddive_live` exists. |
+| **Launcher icon / icon system** | View app drawer/home/recents/app info/Settings app list; test adaptive masks (circle/squircle/rounded/square); on Android 13+ enable themed icons and check `<monochrome>` rendering; start a live session and inspect status-bar small icon. | Dive Helmet Droid icon (off-white helmet, cyan goggle lenses/ear nubs, orange plunge arrowhead on deep-water sonar) renders cleanly at all sizes/masks; themed/monochrome still reads helmet ring + eyes + plunge; notification icon is crisp white silhouette; no old parachute/Skydive icon anywhere. |
+| **Home / UI copy** | Review Home wordmark/Welcome/BrandMark/StatusOrb, transcript role label, Settings, Onboarding, guidance, safety/error messages. | All visible copy says **DroidDive**; no user-facing “Skydive” (except historical/trademark docs); layout/readability unchanged. |
+| **HUD / notification** | Start live; open 2–3 apps; drag HUD; check captions/buttons/window behavior; open shade/notification settings/lock screen. | HUD shows DroidDive state, mic/Interrupt (cyan stop icon while speaking), Stop; window titles are `DroidDive HUD`/`DroidDive Ink` and are excluded from frames; notification title/text/actions are DroidDive; channel settings show only **“DroidDive live session”** (`droiddive_live`); lock screen hides captions. |
+| **Accessibility label/disclosure** | Open Android Settings → Accessibility → Downloaded apps/Installed services; inspect DroidDive entry; toggle off/on; return to app. | Label **DroidDive**; description says DroidDive reads screen controls, can capture the app window (screenshot, Android 14+), can tap/swipe/scroll/type/open apps, only while live, stop via HUD/notification; service enables cleanly; no old Skydive entry. |
+| **Alpha.2 fixes carried forward** | On API 34+ with Accessibility enabled: start live, watch HUD 2–3 min while frames stream, ask for >10 s spoken answer, tap HUD/Home mic/Interrupt during speech, ask to tap small icon/label near coordinates, rotate portrait/landscape, test keyboard/split-screen. Also test fallback (API<34 or disable Accessibility) with/without ink. | No HUD/ink blink on API 34+, frames exclude HUD/ink; long answer completes without self-interruption; manual Interrupt stops playback immediately, drops stale reply, 250 ms tail, new request works; taps snap to control center, report actual hit, ripple actual coordinates; rotation/fallback align; fallback HUD never hidden (ink only briefly when visible); blocked apps denied/skipped. |
+| **Key/security regression** | Search `qa-alpha3.txt` for key/`AIza`/`x-goog-api-key`/`Authorization`; debug `adb shell run-as dev.droiddive.android.debug cat shared_prefs/droiddive_prefs.xml`; verify old app data remains only in old package until uninstall. | Zero key/secret logcat hits; DroidDive prefs contain only encrypted key ciphertext; correct new Keystore alias; no crash. |
+| **Stop/cleanup** | Stop via HUD, notification, End Session; swipe from Recents; force-stop; check `dumpsys window`/service/notification/mic indicator. | Clean teardown; no lingering HUD/ink/FGS/mic; relaunch clean. |
+
+### A3.7 Evidence artifacts (alpha.3 full rename)
+
+| Path | Description |
+|---|---|
+| `dist/droiddive-0.1.0-alpha.3-debug.apk` | Final canonical debug APK (14,595,516 bytes, SHA-256 `378f851d…fc0a525`) |
+| `dist/droiddive-debug.apk` | Byte-identical generic copy |
+| `dist/SHA256SUMS` | Both filenames with hash `378f851d132147e2e24fdfeebeb4372bc257b8cb67ee3564e345a6ec1fc0a525`; `sha256sum -c` OK |
+| `docs/quality/ALPHA3_RELEASE_QA.md` | Concise independent full-rename QA checklist/evidence (≤900 words) |
+| `docs/RELEASE_NOTES.md` | Rewritten full-rename `v0.1.0-alpha.3` release notes (fresh-install warning, icon, renamed surfaces, checksums, residuals) |
+| `docs/evidence/alpha3/` | CI emulator evidence: `emulator-home.png`, `emulator-ready.png`, `logcat-highlights.txt` (run `50091708563`, commit `4d57864`) |
+| `docs/brand/droiddive-icon-preview.png`, `droiddive-icon-512.png`, `BRAND.md` | Dive Helmet Droid brand/icon references |
+| `/tmp/opencode/w19_fullrename_make_release.log`, `w19_fullrename_make_release2.log` | W19 read-only dist verification + idempotency logs |
+| Historical alpha.1/alpha.2 sections below | Pre-rename reports preserved; see top historical archive note |
+
+No production Kotlin, resource, Gradle, tooling, README/FAQ/etc or team/brand docs were edited by
+W19 in this follow-up; only owned `dist/*`, `docs/QA_REPORT.md`, `docs/RELEASE_NOTES.md`, and
+`docs/quality/ALPHA3_RELEASE_QA.md` were updated.
+
+---
+
+## v0.1.0-alpha.2 Release QA Addendum (historical — 2026-12-17)
 
 Author: W19 Release & Integration QA · Target: **`v0.1.0-alpha.2` debug preview**
 (`dev.skydive.android.debug`, `versionCode 2`, `versionName 0.1.0-alpha.2-debug`).

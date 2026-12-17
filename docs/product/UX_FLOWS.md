@@ -1,4 +1,4 @@
-# Skydive Android — UX Flows & UI Copy
+# DroidDive — UX Flows & UI Copy
 
 v1.0 · 2026-12-17 · Owner: PM-1 (Product & UX) · Companion to `PRD.md`
 Scope: MVP (P0) flows. Audience: Android/Compose, overlay, and service engineers; QA; docs.
@@ -8,7 +8,7 @@ Scope: MVP (P0) flows. Audience: Android/Compose, overlay, and service engineers
 ## 0. Design principles
 
 1. **One decision per screen.** No screen asks for more than one thing.
-2. **Plain words, never platform jargon.** Say "show controls over other apps", not "overlay permission"; "let Skydive tap and type for you", not "AccessibilityService"; "screen sharing", not "MediaProjection". It is acceptable to name the Android setting label the user must look for ("Display over other apps", "Accessibility", "Start now") because they will see those exact words in system UI.
+2. **Plain words, never platform jargon.** Say "show controls over other apps", not "overlay permission"; "let DroidDive tap and type for you", not "AccessibilityService"; "screen sharing", not "MediaProjection". It is acceptable to name the Android setting label the user must look for ("Display over other apps", "Accessibility", "Start now") because they will see those exact words in system UI.
 3. **Explain, then hand off to Android.** Every permission has a short in-app rationale screen *before* the system dialog, plus a deep link and auto re-check when the user returns to the app.
 4. **Progress is visible and resumable.** The five-step checklist is the single source of truth; leaving mid-step loses nothing.
 5. **State is never a mystery.** The HUD always says what is happening in plain words ("Listening", "Thinking", "Speaking", "Connecting…", "Paused", "Muted").
@@ -41,20 +41,20 @@ Each checklist step has states: `To do` → `In progress` → `Done` (✓) or `N
 
 ### 2.1 Welcome (first launch only)
 
-- **Title:** "Meet Skydive"
-- **Body:** "Talk to your phone like a helpful friend sitting next to you. Skydive can see your screen, show you where to tap, and do it for you when you ask."
+- **Title:** "Meet DroidDive"
+- **Body:** "Talk to your phone like a helpful friend sitting next to you. DroidDive can see your screen, show you where to tap, and do it for you when you ask."
 - Three icon bullets:
   - "Ask out loud — or type."
   - "I'll highlight, point, and tap for you."
   - "Stop anytime with one tap."
-- **Disclosure box (always visible, not behind a link):** "While you're live, what's on your screen and what you say are sent to Google Gemini so Skydive can help. Nothing is recorded or saved on your phone."
+- **Disclosure box (always visible, not behind a link):** "While you're live, what's on your screen and what you say are sent to Google Gemini so DroidDive can help. Nothing is recorded or saved on your phone."
 - **Primary:** "Get started" ("Takes about 2 minutes" as helper text)
-- **Secondary:** "How Skydive keeps you safe" (opens short static sheet: blocklist, confirmations, no recordings, Stop).
+- **Secondary:** "How DroidDive keeps you safe" (opens short static sheet: blocklist, confirmations, no recordings, Stop).
 
 ### 2.2 API key
 
 - **Title:** "Connect to Gemini"
-- **Body:** "Skydive uses a Google Gemini API key to think and talk. It's free to start, and your key stays encrypted on this phone."
+- **Body:** "DroidDive uses a Google Gemini API key to think and talk. It's free to start, and your key stays encrypted on this phone."
 - **Numbered steps:**
   1. "Tap **Get my key** to open Google AI Studio."
   2. "Sign in and tap **Create API key**, then copy it."
@@ -81,43 +81,43 @@ Every permission step is a Compose screen with: icon, title, 1–3 sentence rati
 
 ### 2.4 Microphone
 
-- **Title:** "Let Skydive hear you"
-- **Body:** "Skydive listens only while you're live, so you can just say what you need. When the session ends, the microphone turns off."
+- **Title:** "Let DroidDive hear you"
+- **Body:** "DroidDive listens only while you're live, so you can just say what you need. When the session ends, the microphone turns off."
 - **Next line:** "Android will ask to allow the microphone. Tap **While using the app**."
 - **Primary:** "Continue" → system mic dialog.
-- **Declined recovery:** "The microphone is off. Skydive needs it to hear you — you can still type, but hands-free won't work." Buttons: "Try again" (re-request if allowed), "Open Settings" (app details → Permissions → Microphone).
+- **Declined recovery:** "The microphone is off. DroidDive needs it to hear you — you can still type, but hands-free won't work." Buttons: "Try again" (re-request if allowed), "Open Settings" (app details → Permissions → Microphone).
 
 ### 2.5 Display over other apps (overlay)
 
 - **Title:** "Show controls over other apps"
-- **Body:** "While you're live, Skydive shows its control pill and helpful drawings on top of whatever app you're using. You'll turn this on in the next screen: find **Skydive** and switch on **Display over other apps** (some phones call it **Appear on top**)."
-- **Primary:** "Open settings" → Android overlay access screen for Skydive.
+- **Body:** "While you're live, DroidDive shows its control pill and helpful drawings on top of whatever app you're using. You'll turn this on in the next screen: find **DroidDive** and switch on **Display over other apps** (some phones call it **Appear on top**)."
+- **Primary:** "Open settings" → Android overlay access screen for DroidDive.
 - **Auto-check on return:**
   - Granted: inline "All set — you can see controls over other apps." → next step.
-  - Not granted: **Recovery card:** "It's still off. Look for **Display over other apps** or **Appear on top** and turn it on for Skydive." Buttons: "Open settings again", "Where do I find it?" (OEM help sheet: Samsung: Settings → Apps → Skydive → Appear on top; stock/Pixel: Settings → Apps → Special app access → Display over other apps; Xiaomi/Redmi: Settings → Apps → Manage apps → Skydive → Display pop-up windows while running in background).
+  - Not granted: **Recovery card:** "It's still off. Look for **Display over other apps** or **Appear on top** and turn it on for DroidDive." Buttons: "Open settings again", "Where do I find it?" (OEM help sheet: Samsung: Settings → Apps → DroidDive → Appear on top; stock/Pixel: Settings → Apps → Special app access → Display over other apps; Xiaomi/Redmi: Settings → Apps → Manage apps → DroidDive → Display pop-up windows while running in background).
 
 ### 2.6 Accessibility ("tap and type for you")
 
-- **Title:** "Let Skydive tap and type for you"
-- **Body:** "Android calls this **Accessibility**. It lets Skydive read what's on screen and tap, scroll, and type for you when you ask — and only while you're live. Skydive never uses it in the background."
-- **Warning callout:** "Android will show a warning that Skydive can view and control your screen. That's expected for this feature — you can switch it off in Settings anytime."
+- **Title:** "Let DroidDive tap and type for you"
+- **Body:** "Android calls this **Accessibility**. It lets DroidDive read what's on screen and tap, scroll, and type for you when you ask — and only while you're live. DroidDive never uses it in the background."
+- **Warning callout:** "Android will show a warning that DroidDive can view and control your screen. That's expected for this feature — you can switch it off in Settings anytime."
 - **Steps card:**
   1. "Tap **Open settings**."
-  2. "Find **Skydive** under **Downloaded apps** (some phones say **Installed services** or **Installed apps**)."
-  3. "Turn on **Skydive** and confirm."
+  2. "Find **DroidDive** under **Downloaded apps** (some phones say **Installed services** or **Installed apps**)."
+  3. "Turn on **DroidDive** and confirm."
 - **Primary:** "Open settings" → Android Accessibility settings.
 - **Auto-check on return:**
-  - Enabled: "All set — Skydive can tap and type for you while you're live." → next step.
-  - Not enabled: "Skydive isn't switched on yet. On some phones it's under **Downloaded apps** or **Installed services**." Buttons: "Open settings again", "Open App info" (secondary).
-  - **Restricted settings** (sideloaded APK on Android 13+ blocks the toggle with "Restricted setting"): "Android blocked this switch because Skydive wasn't installed from the Play Store. Open **App info** → tap **⋮** → **Allow restricted settings**, then come back and turn on Accessibility." Buttons: "Open App info", "Open accessibility settings".
+  - Enabled: "All set — DroidDive can tap and type for you while you're live." → next step.
+  - Not enabled: "DroidDive isn't switched on yet. On some phones it's under **Downloaded apps** or **Installed services**." Buttons: "Open settings again", "Open App info" (secondary).
+  - **Restricted settings** (sideloaded APK on Android 13+ blocks the toggle with "Restricted setting"): "Android blocked this switch because DroidDive wasn't installed from the Play Store. Open **App info** → tap **⋮** → **Allow restricted settings**, then come back and turn on Accessibility." Buttons: "Open App info", "Open accessibility settings".
 
 ### 2.7 Notifications
 
 - **Title:** "Keep Stop one swipe away"
-- **Body:** "While you're live, a notification shows that Skydive is listening and puts a **Stop** button in your notification shade."
+- **Body:** "While you're live, a notification shows that DroidDive is listening and puts a **Stop** button in your notification shade."
 - **Next line (Android 13+ only):** "Android will ask to allow notifications. Tap **Allow**."
 - **Primary:** "Allow notifications" (runtime dialog on Android 13+; on older versions skip directly to Done).
-- **Declined recovery:** "Notifications are off. Without them, Android won't show Skydive's Stop button in your shade. Turn them on in Settings." Buttons: "Open settings", "Try again".
+- **Declined recovery:** "Notifications are off. Without them, Android won't show DroidDive's Stop button in your shade. Turn them on in Settings." Buttons: "Open settings", "Try again".
 
 ### 2.8 Ready
 
@@ -132,18 +132,18 @@ Every permission step is a Compose screen with: icon, title, 1–3 sentence rati
 
 ### 3.1 Layout (top to bottom)
 
-1. **Top app bar:** "Skydive" (left), Settings gear icon (right, content description "Settings").
+1. **Top app bar:** "DroidDive" (left), Settings gear icon (right, content description "Settings").
 2. **Hero card:** headline, tagline, big primary button (56 dp tall), helper line under the button.
 3. **Setup card** (hidden once all five are Done and the user has gone live at least once; a compact "Setup complete ✓" row remains in Settings): title, five checklist rows (icon, title, one-line reason, status chip, action button).
 4. **"Try saying" card:** three example prompts as tappable chips. When idle, tapping a chip copies the prompt to the clipboard and shows the snackbar "Copied. Say it out loud or paste it once you're live." When a session is live, tapping a chip opens the "Type instead" sheet with the prompt prefilled.
 5. **Safety disclosure** (small text, always visible on Home).
-6. **Footer:** "Skydive is open source · v1.0".
+6. **Footer:** "DroidDive is open source · v1.0".
 
 ### 3.2 Exact Home copy
 
 | Element | Copy |
 |---|---|
-| App title | "Skydive" |
+| App title | "DroidDive" |
 | Tagline | "Ask out loud. I'll show you where to tap — and do it for you." |
 | Primary button — setup incomplete | "Finish setup (2 left)" — count = unfinished items |
 | Primary button — ready | "Go Live" |
@@ -154,13 +154,13 @@ Every permission step is a Compose screen with: icon, title, 1–3 sentence rati
 | Row 1 title | "Connect to Gemini" |
 | Row 1 detail | "Add your Google AI Studio key. It stays encrypted on this phone." · done: "Key saved securely" · problem: "Your key isn't working — tap to fix" |
 | Row 1 actions | "Add key" / "Fix" / "Replace" |
-| Row 2 title | "Let Skydive listen" |
+| Row 2 title | "Let DroidDive listen" |
 | Row 2 detail | "So you can talk to it. The mic is only on while you're live." |
 | Row 2 actions | "Allow" / "Fix" |
 | Row 3 title | "Show controls over other apps" |
 | Row 3 detail | "Puts the control pill and drawings on top of any app while you're live." |
 | Row 3 actions | "Allow" / "Fix" |
-| Row 4 title | "Let Skydive tap and type for you" |
+| Row 4 title | "Let DroidDive tap and type for you" |
 | Row 4 detail | "Reads the screen and acts for you — only while you're live." |
 | Row 4 actions | "Turn on" / "Fix" |
 | Row 5 title | "Keep Stop in your notification shade" |
@@ -171,32 +171,32 @@ Every permission step is a Compose screen with: icon, title, 1–3 sentence rati
 | Example 1 | "What does this screen mean?" |
 | Example 2 | "Help me turn off notifications for this group." |
 | Example 3 | "Read this message to me." |
-| Disclosure | "While you're live, Skydive sends what's on your screen and what you say to Google Gemini to answer you. Nothing is recorded or saved. Stop anytime with the red Stop button." |
+| Disclosure | "While you're live, DroidDive sends what's on your screen and what you say to Google Gemini to answer you. Nothing is recorded or saved. Stop anytime with the red Stop button." |
 | Returning mid-setup hint | Unfinished rows keep "To do"; first unfinished row shows a small "Next" tag. |
 
 **Home visual notes:** Go Live is the only filled, high-emphasis button; Stop red (`#D32F2F` family) is reserved for live-session controls. Checklist rows collapse the detail line to one line with ellipsis when space is tight; full text is the accessibility label. Once setup is complete, the Hero card grows and a subtle "5 of 5 ready ✓" row appears under the button.
 
-**Settings screen copy:** "Settings" · "Gemini API key": "••••••••••••1234" with buttons "Replace key", "Remove key" (confirm sheet: "Remove your key? You won't be able to go live until you add one again." / "Remove key" · "Keep key") · "Privacy & safety" (same disclosure + blocklist explanation: "Skydive won't look at or act on banking, payment, password, installer, or system security screens. Some actions, like sending or deleting, always ask you first.") · "About" ("Skydive v1.0 · Open source · Not affiliated with Google") · "Permissions" (five rows with current status and Fix buttons).
+**Settings screen copy:** "Settings" · "Gemini API key": "••••••••••••1234" with buttons "Replace key", "Remove key" (confirm sheet: "Remove your key? You won't be able to go live until you add one again." / "Remove key" · "Keep key") · "Privacy & safety" (same disclosure + blocklist explanation: "DroidDive won't look at or act on banking, payment, password, installer, or system security screens. Some actions, like sending or deleting, always ask you first.") · "About" ("DroidDive v1.0 · Open source · Not affiliated with Google") · "Permissions" (five rows with current status and Fix buttons).
 
 ## 4. Go Live flow (from Home)
 
 Precondition: all five checklist items Done. If not, Home intercepts as in 3.2.
 
 1. **Tap Go Live.** Button shows inline spinner + "Getting ready…" (disabled).
-2. **Mic safety net:** if `RECORD_AUDIO` was revoked since onboarding, show the 2.4 rationale + system dialog; if denied, abort with snackbar "Skydive needs the microphone to hear you. Tap Fix beside 'Let Skydive listen'." and return to Idle.
-3. **Foreground service starts first** (Android 14+ requirement): notification appears with title "Skydive is getting ready" / text "Starting your session…" / action "Stop". The HUD pill appears at the top center of the screen in state **Connecting** with sublabel "Starting session…" so the user sees something is happening before the system consent dialog.
+2. **Mic safety net:** if `RECORD_AUDIO` was revoked since onboarding, show the 2.4 rationale + system dialog; if denied, abort with snackbar "DroidDive needs the microphone to hear you. Tap Fix beside 'Let DroidDive listen'." and return to Idle.
+3. **Foreground service starts first** (Android 14+ requirement): notification appears with title "DroidDive is getting ready" / text "Starting your session…" / action "Stop". The HUD pill appears at the top center of the screen in state **Connecting** with sublabel "Starting session…" so the user sees something is happening before the system consent dialog.
 4. **Pre-consent sheet (Compose, over Home):**
-   - **Title:** "Share your screen with Skydive"
-   - **Body:** "Android will ask what to share. Choose **Entire screen**, then tap **Start now**. Skydive only sees your screen while you're live, and never saves it."
+   - **Title:** "Share your screen with DroidDive"
+   - **Body:** "Android will ask what to share. Choose **Entire screen**, then tap **Start now**. DroidDive only sees your screen while you're live, and never saves it."
    - **Buttons:** "Cancel" (text) · "Continue" (filled).
    - **Cancel:** stops the service, removes HUD/notification, returns to Home with the Go Live flow cancelled silently (no error).
 5. **System screen-capture dialog** (Android 14+: choose "Entire screen" vs "A single app"; Android 15+ may show a screen-sharing chip in the status bar after approval). We never draw over or automate this dialog.
-   - **User cancels/denies:** service stops, HUD + notification removed; Home shows a calm inline note under Go Live: "Screen sharing is needed so Skydive can see what you're working on. Tap Go Live when you're ready." (no error styling).
+   - **User cancels/denies:** service stops, HUD + notification removed; Home shows a calm inline note under Go Live: "Screen sharing is needed so DroidDive can see what you're working on. Tap Go Live when you're ready." (no error styling).
    - **User approved:** HUD sublabel "Connecting to Gemini…" while the Live session sets up; audio and video are not sent until `setupComplete`.
    - If the user chose "A single app" (Android 14+), the session still works inside that app. First time this happens, show a one-time HUD caption: "Sharing one app only. To get help in any app, tap Stop and choose Entire screen."
    - **Capability gap note:** Android does not reliably report single-app vs entire-screen selection, so this hint is best-effort content-based, not a hard guarantee.
-6. **Connection established:** HUD switches to **Listening**; notification updates to "Skydive is live" with actions "Mute" and "Stop". First session only: a dismissible coach bubble beside the HUD says "I'm listening. Open any app and ask me for help." with button "Got it".
-7. **Opening Home while live:** the session keeps running (HUD stays on top). The hero button becomes a red outlined **"Stop session"** with helper text "Skydive is live. Use the control pill on top of your apps to talk, type, or stop." Tapping "Stop session" runs the normal Stop flow (5.5).
+6. **Connection established:** HUD switches to **Listening**; notification updates to "DroidDive is live" with actions "Mute" and "Stop". First session only: a dismissible coach bubble beside the HUD says "I'm listening. Open any app and ask me for help." with button "Got it".
+7. **Opening Home while live:** the session keeps running (HUD stays on top). The hero button becomes a red outlined **"Stop session"** with helper text "DroidDive is live. Use the control pill on top of your apps to talk, type, or stop." Tapping "Stop session" runs the normal Stop flow (5.5).
 
 Targets: HUD "Connecting" visible ≤ 300 ms after tapping Go Live (excluding time the user spends in system dialogs); Live ≤ 5 s after approval on a healthy network.
 
@@ -276,7 +276,7 @@ The HUD is a classic-View overlay (`WindowManager`), draggable, snapping to the 
 | `hud.single_app` | "Sharing one app only. To get help in any app, tap Stop and choose Entire screen." |
 | `hud.speaking.caption_prefix` | none (agent words shown verbatim; max 2 lines) |
 | `hud.listening.you_prefix` | "You: " |
-| `caption.action.tap` content desc | "Skydive tapped <target>" |
+| `caption.action.tap` content desc | "DroidDive tapped <target>" |
 | `caption.ink` content desc | None — ink is decorative and excluded from accessibility focus. |
 
 Caption behavior: when the agent's reply is long, captions show the live tail; the full transcript (P1) is a sheet opened by tapping the caption, not required for MVP.
@@ -286,7 +286,7 @@ Caption behavior: when the agent's reply is long, captions show the live tail; t
 ### 5.3 "Type instead" sheet
 
 - Title: "Type instead" · close (X, content description "Close typing")
-- Text field placeholder: "Ask Skydive anything…" (autofocus, send button becomes enabled when non-empty)
+- Text field placeholder: "Ask DroidDive anything…" (autofocus, send button becomes enabled when non-empty)
 - Send button: label "Send", content description "Send message". After send, the sheet closes back to the pill and the keyboard hides so the app underneath is visible; pill state → Thinking. Blank input does nothing (Send disabled).
 - Helper while Muted: "You're muted. Typed messages still work." (mic stays muted)
 - Back closes the sheet without ending the session.
@@ -295,13 +295,13 @@ Caption behavior: when the agent's reply is long, captions show the live tail; t
 
 | Session state | Title | Text | Actions |
 |---|---|---|---|
-| Preparing | "Skydive is getting ready" | "Starting your session…" | "Stop" |
-| Live (Listening / Thinking / Speaking) | "Skydive is live" | "Listening" / "Thinking" / "Speaking" (mirrors pill) | "Mute", "Stop" |
-| Muted | "Skydive is live" | "Muted — tap the mic in the pill to talk" | "Unmute", "Stop" |
-| Paused (protected screen) | "Skydive is paused" | "Protected screen — not looking or touching" | "Stop" |
-| Stopped by system | "Skydive stopped" | "Your session ended because its controls were hidden." (tap opens Home) | — (removed on swipe) |
+| Preparing | "DroidDive is getting ready" | "Starting your session…" | "Stop" |
+| Live (Listening / Thinking / Speaking) | "DroidDive is live" | "Listening" / "Thinking" / "Speaking" (mirrors pill) | "Mute", "Stop" |
+| Muted | "DroidDive is live" | "Muted — tap the mic in the pill to talk" | "Unmute", "Stop" |
+| Paused (protected screen) | "DroidDive is paused" | "Protected screen — not looking or touching" | "Stop" |
+| Stopped by system | "DroidDive stopped" | "Your session ended because its controls were hidden." (tap opens Home) | — (removed on swipe) |
 
-Channel name: "Live session" · description: "Shows when Skydive is listening and lets you stop it." Ongoing, low importance (no sound/vibration), visible on lock screen without content.
+Channel name: "Live session" · description: "Shows when DroidDive is listening and lets you stop it." Ongoing, low importance (no sound/vibration), visible on lock screen without content.
 
 ### 5.5 Ending a session
 
@@ -343,7 +343,7 @@ Every tool call has an observable consequence on screen, even before the action 
 - **Structure:** icon + title · body showing exactly what will happen (recipient + full message text up to 4 lines; merchant + amount; item name; contact/number) · reassurance line · two buttons: **Cancel** (outlined, left) and the action verb (filled, right). Default accessibility focus is on the title; neither button is auto-focused or auto-activated. Buttons are ≥ 48 dp.
 - **Titles:** "Send this message?" · "Send this email?" · "Post this comment?" · "Delete this?" · "Uninstall <app>?" · "Call <name/number>?" · "Pay <amount> to <merchant>?" · "Place this order?" · "Submit this form?"
 - **Primary button labels:** "Send" · "Post" · "Delete" · "Uninstall" · "Call" · "Pay <amount>" · "Place order" · "Submit" (never a generic "OK").
-- **Body examples:** "To Alex Rivera: ‘Running late, be there at 6.’" + "Skydive will tap Send for you." · "Delete ‘Draft 3’? This can't be undone." · "Pay $24.50 to Corner Cafe." · "Skydive won't tap Send until you say so."
+- **Body examples:** "To Alex Rivera: ‘Running late, be there at 6.’" + "DroidDive will tap Send for you." · "Delete ‘Draft 3’? This can't be undone." · "Pay $24.50 to Corner Cafe." · "DroidDive won't tap Send until you say so."
 - **Voice path:** while the card is open, the agent asks a short yes/no question (e.g., "Should I send it?"). User speech "yes", "send it", "do it" confirms; "no", "cancel", "stop", "don't" declines. A declined card closes immediately; the agent answers "Okay, I didn't send it." Confirmation is accepted only while the card is open; confirmations are never inferred from earlier conversation ("send it" said before the card appeared does not auto-confirm).
 - **Typing path:** "Type instead" remains available with the card open; typed "yes"/"no" counts as the answer; any other typed text is treated first as an answer if it clearly confirms/declines, otherwise the card stays open and the message is queued after the card resolves.
 - **Timeout:** 30 s with no answer → auto-decline, card closes, HUD caption "Not sent — I didn't get a yes." (matching verb), tool response `user_declined`, session continues Listening.
@@ -390,22 +390,22 @@ The rule: say what happened, why (in plain words), and the one next action. Neve
 | 1 | Offline at Go Live | Home (inline under Go Live) / HUD if connecting | "No internet connection. Connect to Wi-Fi or mobile data, then try again." | "Try again" | Idle |
 | 2 | Gemini unreachable at connect (timeout 10 s) | HUD Connecting → Home banner | "Couldn't reach Gemini. Check your connection and try again." | "Try again" · "Close" | Idle |
 | 3 | Socket drops mid-session | HUD | "Connection lost. Reconnecting…" (auto-retry twice, ~1 s then 2 s) → if still failing: "Lost connection. Your session ended. Nothing was saved." | "Try again" (on Home banner) | Ended → Idle |
-| 4 | Key rejected (401/403) live or at start | HUD (3 s) then session ends; Home banner | Live: "Your API key isn't working. Update it in Skydive." Home: "Update your Gemini key to go live." | Home: "Fix key" → 2.2 prefilled flow | Ended → Home |
+| 4 | Key rejected (401/403) live or at start | HUD (3 s) then session ends; Home banner | Live: "Your API key isn't working. Update it in DroidDive." Home: "Update your Gemini key to go live." | Home: "Fix key" → 2.2 prefilled flow | Ended → Home |
 | 5 | Rate limited / quota (429) | HUD | "Gemini is busy right now. Trying again in a moment…" (one automatic retry after ~3 s) → "Gemini is busy. Wait a minute, then tap Go Live again." | "OK" | Ended |
 | 6 | Server/model error / unexpected close | HUD, then Home banner | "Something went wrong on Gemini's side. Tap Go Live to try again. Nothing was saved." | "OK" | Ended |
 | 7 | Quiet for too long (75 s hint; 120 s server idle close) | HUD caption; on close, Home banner | Hint: "Still there? Tap the mic and say something, or type." Close: "The session timed out after a quiet spell. Tap Go Live to start again." | "OK" | Hint keeps session; close → Ended |
 | 8 | Mic error mid-session (device busy, revoked) | HUD caption | "Microphone unavailable. Tap Type to keep going, or Stop." If permission revoked: "Mic turned off. Turn it back on in Settings to talk again." | "Settings" · "Type" · Stop always present | Session continues text-only, Muted badge; or Ended if session cannot continue |
 | 9 | Screen sharing stopped by user/system (status-bar chip, Android 15+) | Notification (if user is in another app) + Home banner; HUD disappears | "Screen sharing stopped, so I ended the session. Nothing was saved." | — | Ended immediately |
 | 10 | Accessibility turned off mid-session | HUD caption + Home banner after end | "Accessibility is off, so I can't tap or type for you. Turn it back on to let me act." | "Open settings" · "Keep talking" | Session continues voice-only (tool calls refused with "Accessibility is off"); resumes when re-enabled and user returns |
-| 11 | Overlay permission revoked mid-session | System removes HUD; notification + Home banner | Notification: "Skydive stopped" / "Your session ended because its controls were hidden. Tap to reopen." Home: "Turn on 'Display over other apps' to keep your controls visible while live." | "Fix" (deep link to 2.5) | Ended immediately |
-| 12 | Capture consent denied or cancelled | Home | "Screen sharing is needed so Skydive can see what you're working on. Tap Go Live when you're ready." | none (user retries Go Live) | Idle |
+| 11 | Overlay permission revoked mid-session | System removes HUD; notification + Home banner | Notification: "DroidDive stopped" / "Your session ended because its controls were hidden. Tap to reopen." Home: "Turn on 'Display over other apps' to keep your controls visible while live." | "Fix" (deep link to 2.5) | Ended immediately |
+| 12 | Capture consent denied or cancelled | Home | "Screen sharing is needed so DroidDive can see what you're working on. Tap Go Live when you're ready." | none (user retries Go Live) | Idle |
 | 13 | Protected screen (banking, payment, installer, permission, security settings, password manager) | HUD | "Paused — protected screen" / "I don't look at or touch banking and security screens. Leave this screen to continue." | Stop (always) | Paused → auto-resume Listening on leaving screen |
 | 14 | Agent action refused by guard (blocked surface, secure field) | HUD + agent speech | "I can't do that on this screen." (agent explains) | — | Session continues |
 | 15 | Agent action fails in the UI (element gone, timeout 10 s) | HUD + agent speech | "That didn't work — trying another way." Once retried: "That didn't work. Ask me to try again." | — | Thinking → Speaking/Listening |
 | 16 | Confirmation unanswered for 30 s | HUD caption | "Not sent — I didn't get a yes." (verb matches: "Not deleted…", "Not called…") | — | Card closes; Listening |
 | 17 | Tool-call limit reached | HUD + agent speech | "Let's take a short pause — lots of steps at once." | — | Paused actions for 30 s; agent asks user to say "continue" |
 | 18 | Screen turns off / phone locked | Silent | No copy on screen; session auto-pauses | Unlock resumes | Asleep → previous state ≤ 1 s after unlock |
-| 19 | Fatal first-run permission loss at Go Live | Home inline | "Skydive needs the microphone to hear you. Tap Fix beside 'Let Skydive listen'." | "Fix" | Idle |
+| 19 | Fatal first-run permission loss at Go Live | Home inline | "DroidDive needs the microphone to hear you. Tap Fix beside 'Let DroidDive listen'." | "Fix" | Idle |
 
 **Reconnect policy (case 3):** during the 2 automatic retries, mic and video are not sent, ink clears, and HUD shows the reconnecting label with a spinner. A retry never replays old audio; it reconnects, waits for `setupComplete`, then resumes Listening and tells the agent via a text turn that the screen may have changed. After two failures, end the session cleanly.
 
@@ -414,7 +414,7 @@ The rule: say what happened, why (in plain words), and the one next action. Neve
 ## 9. Accessibility and copy checklist
 
 - Every icon-only control (Settings gear, close, mic, type) has a content description; Stop has visible text in addition to its icon.
-- Session state changes are announced to TalkBack at most once per state change and never interrupt the user mid-typing ("Skydive: Speaking", "Skydive: Listening"). Captions are not a live region by default (to avoid reading every word twice while the agent speaks); they are readable via focus.
+- Session state changes are announced to TalkBack at most once per state change and never interrupt the user mid-typing ("DroidDive: Speaking", "DroidDive: Listening"). Captions are not a live region by default (to avoid reading every word twice while the agent speaks); they are readable via focus.
 - Ink is decorative and excluded from accessibility; its meaning must always also exist in agent speech (e.g., "I've put a box around Settings at the top right").
 - Buttons and chips have text labels, not color-only states; "Done" carries a check icon and word.
 - Copy rules: second person, contractions, ≤ 16 words per sentence where possible, no "just", "simply", "oops", no exclamation marks in errors, sentence case for buttons, action verbs on buttons ("Save and check", not "Submit").
@@ -422,11 +422,11 @@ The rule: say what happened, why (in plain words), and the one next action. Neve
 
 ## 10. Platform assumptions, verification notes, and risks
 
-- **Permission intents (verify against targetSdk 37):** overlay via `Settings.ACTION_MANAGE_OVERLAY_PERMISSION` with `package:dev.skydive.android`; accessibility via `Settings.ACTION_ACCESSIBILITY_SETTINGS` (or `ACTION_ACCESSIBILITY_DETAILS_SETTINGS` when available); notifications via `Settings.ACTION_APP_NOTIFICATION_SETTINGS`; app details via `Settings.ACTION_APPLICATION_DETAILS_SETTINGS`; mic runtime permission `RECORD_AUDIO` first.
+- **Permission intents (verify against targetSdk 37):** overlay via `Settings.ACTION_MANAGE_OVERLAY_PERMISSION` with `package:dev.droiddive.android`; accessibility via `Settings.ACTION_ACCESSIBILITY_SETTINGS` (or `ACTION_ACCESSIBILITY_DETAILS_SETTINGS` when available); notifications via `Settings.ACTION_APP_NOTIFICATION_SETTINGS`; app details via `Settings.ACTION_APPLICATION_DETAILS_SETTINGS`; mic runtime permission `RECORD_AUDIO` first.
 - **Android 14+ ordering:** start the `mediaProjection`-typed foreground service before requesting/using MediaProjection; the pre-consent sheet and notification wording ("getting ready") are designed around that. Android 14+ also lets users share a single app; Android 15+ adds a status-bar screen-sharing chip. Flow 4 and error #9 cover both, with single-app detection treated as best-effort only.
 - **Restricted settings:** sideloaded APK installs (the primary distribution for an open-source app) can hit "Restricted setting" on Accessibility on Android 13+; the 2.6 recovery card is required, and docs should show the same steps with screenshots.
 - **OEM variance:** Samsung, Xiaomi, and others rename "Display over other apps" and place Accessibility under different menus; the help sheet in 2.5/2.6 is a mitigation. QA should test at least Pixel + Samsung + Xiaomi if devices are available.
 - **Overlay vs. secure windows:** Android blocks overlays over some secure/system windows; the "Paused" state and the always-available Stop button are the user-facing contract when that happens.
 - **Voice confirmation ambiguity:** short yes/no words can be misrecognized inside noisy audio. Mitigation: the card stays open until a clear answer, typed confirmation always works, and silence auto-declines. If transcripts show false positives in testing, narrow accepted phrases to explicit verbs ("yes, send", "confirm send").
 - **Barge-in timing:** the 150 ms silence target depends on local speech-onset detection in addition to the server `interrupted` event; the UX (pill flips to Listening and audio stops immediately) must not wait on round-trip latency.
-- **P1 hooks:** transcript sheet (opened from a "History" link in the "Type instead" sheet), full "what I did" action log, HUD size/opacity/side preferences, and a "What can Skydive do?" walkthrough on Home are designed to slot into the existing surfaces without changing these flows.
+- **P1 hooks:** transcript sheet (opened from a "History" link in the "Type instead" sheet), full "what I did" action log, HUD size/opacity/side preferences, and a "What can DroidDive do?" walkthrough on Home are designed to slot into the existing surfaces without changing these flows.

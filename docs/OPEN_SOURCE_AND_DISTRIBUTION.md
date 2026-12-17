@@ -1,6 +1,6 @@
-# Open Source & Distribution — Skydive Android
+# Open Source & Distribution — DroidDive
 
-Status: PM-5 proposal (2026-12-17), aligned with `docs/product/CEO_BRIEF.md`, `docs/team/CEO_REVIEW.md`, and `docs/product/PRD.md`. Owner: PM-5; build/release mechanics owned by W01 (CI) and W19 (release QA). Related: `docs/product/GO_TO_MARKET.md`, `docs/GLOSSARY.md`, `docs/team/CHARTER.md`.
+Status: PM-5 proposal (2026-12-17), aligned with `docs/product/CEO_BRIEF.md`, `docs/team/CEO_REVIEW.md`, and `docs/product/PRD.md`. Owner: PM-5; build/release mechanics owned by W01 (CI) and W19 (release QA). Repo `dimivelev/droiddive-android`, package `dev.droiddive.android`. Related: `docs/product/GO_TO_MARKET.md`, `docs/GLOSSARY.md`, `docs/team/CHARTER.md`.
 
 **Phase alignment:** the one-day Phase 0 Hackathon MVP ships a CI-built **debug APK** (vertical slice, no release signing/R8 yet). Signed release APK, Obtainium-friendly release workflow, Play internal testing, and release hygiene are **Beta (Phase 1)** gates; public Play 1.0 and F-Droid are **Phase 2/later**. "On-device" in our copy always means *runs on the phone*, never *processed locally*: audio and screen frames go to Google's Gemini API.
 
@@ -14,12 +14,12 @@ Required repo files:
 - `LICENSE` — full Apache-2.0 text.
 - `NOTICE` — project copyright line; list third-party components (OkHttp, kotlinx.serialization, kotlinx.coroutines, Compose/AndroidX) per their licenses; Google/OpenAI trademarks are not licensed.
 - SPDX header in source files: `// SPDX-License-Identifier: Apache-2.0`.
-- `TRADEMARKS.md` (or README section): "Skydive Android (unofficial)" is not affiliated with or endorsed by OpenAI or Google; "Skydive", "ChatGPT", "Gemini", "Google AI Studio", and Android are marks of their owners; app icon and artwork are original.
+- `TRADEMARKS.md` (or README section): "DroidDive (unofficial)" is not affiliated with or endorsed by OpenAI or Google; "Skydive", "ChatGPT", "Gemini", "Google AI Studio", and Android are marks of their owners; app icon and artwork are original.
 - No Google/OpenAI proprietary assets, fonts, or sample code without a compatible license.
 
 ## 2. Repository structure (outline; * = proposed addition, not yet created)
 ```
-skydive-android/
+droiddive-android/
 ├── app/                          # single :app module (Kotlin, Compose + classic Views for overlays)
 │   └── src/{main,test}/          # JVM JUnit4 tests for protocol, tools, prompt, safety
 ├── gradle/  gradlew  gradlew.bat  settings.gradle.kts  build.gradle.kts
@@ -52,10 +52,10 @@ skydive-android/
 9. **Docs, roadmap, contributing, license + disclaimer.** Links to `CHANGELOG.md`, `GLOSSARY.md`, Discussions.
 
 ## 3. How users get the APK
-1. **GitHub Releases (primary):** `https://github.com/dimivelev/skydive-android/releases`.
+1. **GitHub Releases (primary):** `https://github.com/dimivelev/droiddive-android/releases`.
    - **Phase 0 (today):** CI-built, debug-signed preview APK (`v0.0.1-alpha.1`) attached as a pre-release with `SHA-256SUMS`, release notes, and source archives. Label it "hackathon preview / debug-signed". Warn users it cannot upgrade in place to a release-signed build (uninstall → install at Beta).
-   - **Phase 1 Beta+:** signed universal release APK (`skydive-android-vX.Y.Z.apk`) built by `release.yml`; verify with `apksigner verify --print-certs`; document certificate fingerprint and checksum steps in README. Debug builds remain for contributors only (different signature).
-2. **Obtainium (recommended auto-update):** add `https://github.com/dimivelev/skydive-android`; Obtainium tracks GitHub Releases APK assets directly, no account or store needed. Today users must opt in to pre-releases; after Beta's signed release they get in-place updates (one-time reinstall when switching from debug signature).
+   - **Phase 1 Beta+:** signed universal release APK (`droiddive-android-vX.Y.Z.apk`) built by `release.yml`; verify with `apksigner verify --print-certs`; document certificate fingerprint and checksum steps in README. Debug builds remain for contributors only (different signature).
+2. **Obtainium (recommended auto-update):** add `https://github.com/dimivelev/droiddive-android`; Obtainium tracks GitHub Releases APK assets directly, no account or store needed. Today users must opt in to pre-releases; after Beta's signed release they get in-place updates (one-time reinstall when switching from debug signature).
 3. **Google Play (Beta internal testing → 1.0 public, per CEO roadmap):** requires Play App Bundle, Play signing, Data safety form, privacy policy URL, and policy review for AccessibilityService/computer-use apps (core-function disclosure, no misleading claims, permission prompts). Treat Play approval as uncertain until reviewed; do not block open-source distribution on it.
 4. **F-Droid (later, after launch/1.0):** submit via RFP/merge request once repo is public and reproducible. Requirements: FOSS-only dependencies (no Google Play Services, no proprietary blobs), reproducible builds, fastlane metadata (title, descriptions, 6 screenshots, icon 512px, feature graphic), anti-feature disclosures (network access; likely "NonFreeNet" because Gemini Live is a proprietary network service). Users bring their own key; no Play billing.
 5. **Build from source:** JDK 21, Android SDK platform 37.1 / build-tools 37.0.0; `./gradlew assembleDebug` or `tools/build_apk.sh` / `tools/verify.sh`; document the Maven mirror / `redirector.gvt1.com` note for restricted networks in `docs/BUILD.md`, setup steps in `docs/USER_GUIDE.md`, troubleshooting in `docs/FAQ.md`.
@@ -94,12 +94,12 @@ skydive-android/
 - `CHANGELOG.md` follows Keep a Changelog (Added/Changed/Fixed/Security). Pin `models/gemini-4-live` and API version in one place (`AppSettings`/protocol); note model/API changes in changelog. Breaking changes to tool schemas or key storage require MINOR (or MAJOR after 1.0) plus migration notes; signature changes (debug → release) are called out in release notes.
 
 ## 9. Star-worthy differentiators
-- **Only standalone Android Skydive alternative found:** no PC, no Mac host, no root, no Shizuku, no WebRTC stack — just a phone and a Gemini API key.
+- **Only standalone Android Skydive-style alternative found:** no PC, no Mac host, no root, no Shizuku, no WebRTC stack — just a phone and a Gemini API key.
 - **Native Android agent surface:** AccessibilityService (tap/long-press/swipe/type/scroll/read tree/tap text/open apps) + MediaProjection + click-through ink overlay + draggable HUD.
 - **Conservative guardrails:** blocklist (banking/payments/installer/system settings), password-field no-type rule, capped tool calls, confirm-before-irreversible, encrypted key, no key logging, instant stop — honest limitations, no "perfect security" claims.
 - **Hackable and legible:** small Kotlin/Compose codebase, manual DI, plain JVM tests, documented contracts, CI, reproducible build instructions, then signed releases in Beta.
 - **Demo-native:** 45s vertical video showing annotate → open app → type, with side-by-side comparison against desktop-only projects.
-- **Fast follower in a hot topic:** `openai-skydive` had 52 repos on 2026-12-17, nearly all desktop; own the "Android" slot and engage the awesome-list/community.
+- **Fast follower in a hot topic:** `openai-droiddive` had 52 repos on 2026-12-17, nearly all desktop; own the "Android" slot and engage the awesome-list/community.
 
 ## 10. Roadmap (aligned with CEO Brief / PRD)
 - **Phase 0 — Hackathon MVP (today, 2026-12-17):** vertical slice — setup → `setupComplete` → 16 kHz PCM mic → JPEG screen ≤1 FPS → 24 kHz playback → barge-in → `turnComplete`; basic actions (tap text/node/coords, swipe/scroll, type, Back/Home, open app); HUD + click-through ink (ripple/box/arrow/label) + Stop; Keystore key + conservative guardrails; CI-built debug APK (`v0.0.1-alpha.1`), JVM tests, README/setup/architecture/known limitations, 45s demo video. **Explicit gap:** no KVM in sandbox → on-device verification is a human launch gate.
@@ -112,7 +112,7 @@ skydive-android/
 1. **Accessibility + screen-capture trust:** users/mods may treat "reads screen and taps" as spyware; mitigate with explicit disclosures, conservative guardrails, inspectable source, demo video, and no unnecessary permissions.
 2. **Unverified on real devices:** no local emulator/KVM; gates (FGS ordering, projection consent, OEM kills, live latency) may fail on hardware; require a human on-device smoke test before public launch claims.
 3. **Gemini API availability/cost/model drift:** `gemini-4-live` quota, pricing, region access, or protocol changes can break the only backend; pin model ID, contract tests + mock server, plain-language errors, document BYO-key limits.
-4. **Trademark/naming:** "Skydive Android" uses OpenAI's product name and references Gemini; disclaimer + rename readiness + original icon mandatory.
+4. **Trademark/naming:** DroidDive has its own name and original icon, references Gemini, and includes a non-affiliation disclaimer; keep the OpenAI/Google trademark notice accurate.
 5. **Safety incident on launch:** an agent sending/deleting/paying or a prompt-injection bypass would dominate HN; confirm-before-irreversible, blocklist, tool caps, instant Stop, and honest "conservative guardrails" wording must ship first.
 6. **APK trust/signature transition:** debug-signed preview → release-signed Beta requires reinstall and could confuse Obtainium users; label clearly, publish checksums/fingerprint in Beta, protect release secrets, never ship leaked debug keys.
-7. **Crowded fast-moving topic:** dozens of `openai-skydive` repos and large desktop incumbents (Freefall ~19k stars on 2026-12-17) can drown the launch; lead with the unique Android/no-PC wedge, guide-first annotation story, and demo-first posts.
+7. **Crowded fast-moving topic:** dozens of `openai-droiddive` repos and large desktop incumbents (Freefall ~19k stars on 2026-12-17) can drown the launch; lead with the unique Android/no-PC wedge, guide-first annotation story, and demo-first posts.

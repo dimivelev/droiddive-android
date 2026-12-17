@@ -1,11 +1,11 @@
-# Glossary — Skydive Android
+# Glossary — DroidDive
 
 Concise terms used across product, technical, security, and GTM docs. Where docs conflict, `docs/team/CHARTER.md` and the official Gemini Live API docs (ai.google.dev, accessed 2026-12-17) win.
 
 | Term | Meaning |
 |---|---|
 | **Skydive (OpenAI)** | OpenAI's December 2026 macOS computer-use mode in the ChatGPT app: it watches the screen, hears/reads the user, answers, annotates, and operates apps with GPT-6.1 Terra. Closed source, macOS only. Our project is independent and unofficial. |
-| **Skydive Android** | This project: an open-source, standalone Android app (`dev.skydive.android`) giving phones the core Skydive experience using Gemini 4 Live, with no PC, root, or Shizuku. "On-device" means it runs on the phone — audio and screen frames are processed by Google's Gemini API, not locally. |
+| **DroidDive** | This project: an open-source, standalone Android app (`dev.droiddive.android`) giving phones the core Skydive experience using Gemini 4 Live, with no PC, root, or Shizuku. "On-device" means it runs on the phone — audio and screen frames are processed by Google's Gemini API, not locally. |
 | **Gemini 4 Live (`gemini-4-live`)** | Google's GA realtime multimodal model used by the app; send ID as `models/gemini-4-live`. Default fast mode omits `thinkingLevel` or uses `MINIMAL`; `LOW/MEDIUM/HIGH` enables background reasoning with async (`NON_BLOCKING`) tools. |
 | **Live API** | Google's low-latency, bidirectional streaming API for Gemini models (voice, video frames, text, and tool calls) over a persistent session. |
 | **BidiGenerateContent** | The Live API WebSocket method used here: `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent` (v1beta). |
@@ -18,7 +18,7 @@ Concise terms used across product, technical, security, and GTM docs. Where docs
 | **Function calling / tool call** | Model-requested action delivered as `toolCall.functionCalls[] {id,name,args}`; the app executes it and replies with `toolResponse.functionResponses[] {id,name,response}`. In-flight calls can be revoked with `toolCallCancellation.ids`. |
 | **MediaProjection** | Android API for screen capture. Requires explicit user consent per session; the app captures JPEG frames (≤1 FPS) and must follow Android 14+ foreground-service start ordering. |
 | **Foreground Service (FGS)** | Android service that keeps the live session, microphone, and screen capture running with a persistent notification. Android 14+ requires declaring FGS types (`microphone`, `mediaProjection`) and starting the service while the app is visible. |
-| **AccessibilityService** | Android service the user enables in system settings; lets Skydive Android read the UI tree and perform actions: tap, long press, swipe, scroll, type, press keys/global actions, open apps/URLs, tap text. |
+| **AccessibilityService** | Android service the user enables in system settings; lets DroidDive read the UI tree and perform actions: tap, long press, swipe, scroll, type, press keys/global actions, open apps/URLs, tap text. |
 | **UI tree / Accessibility node** | The hierarchy of on-screen controls exposed via Accessibility (`AccessibilityNodeInfo`): text, content descriptions, bounds, clickable state — used to locate targets and verify state. |
 | **Blocklist / safety gate** | Conservative in-app guardrails that refuse to observe or act on protected surfaces (banking, payments, installers, permission controller, system settings), block typing into password fields, and cap tool calls. Confirmation covers sends/deletes/payments; the user can stop instantly. No "strict security" claims. |
 | **Ink overlay** | A click-through, non-focusable system overlay (`SYSTEM_ALERT_WINDOW`) drawn above other apps showing boxes, circles, arrows, labels, and tap ripples without blocking touch. |

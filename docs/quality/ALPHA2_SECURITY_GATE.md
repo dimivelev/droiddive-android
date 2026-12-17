@@ -28,7 +28,7 @@ Residuals: 28 dp snap may hit a neighbouring control (smallest containing node w
 ## Safety and privacy implications
 
 - **`canTakeScreenshot="true"`** broadens AccessibilityService capability, but `accessibility_service_description` still mentions only reading text/controls and tapping — not screenshots. Update disclosure. F-Droid/sideload is acceptable; Google Play’s AccessibilityService policy may reject non-accessibility use.
-- **Own-window filtering** excludes Skydive package/root and HUD/ink titles; third-party overlays and system windows (shade, IME) are composited and may be uploaded. Skydive’s own activity falls back to MediaProjection.
+- **Own-window filtering** excludes DroidDive package/root and HUD/ink titles; third-party overlays and system windows (shade, IME) are composited and may be uploaded. DroidDive’s own activity falls back to MediaProjection.
 - **Blocked-package frames** are still skipped in `runFrameLoop`, but via cached `foregroundPackage`, failing open on null. In split-screen, a blocked app pane may be captured while another app is foreground; frame suppression is weaker than fail-closed actions.
 - **Fallback HUD in frames:** HUD captions/state can reach Gemini; prompt says ignore it, yet private previews/captions remain exposed.
 - **Silent PCM gating / manual drop / AEC-NS:** no new permissions (`MODIFY_AUDIO_SETTINGS` existed). Gated silence may bill input audio tokens; manual interrupt drops server audio up to 3 s while real mic resumes after 250 ms; AEC/NS reliability varies by device.
@@ -46,4 +46,4 @@ Residuals: 28 dp snap may hit a neighbouring control (smallest containing node w
 4. Tap small icons/keyboard keys/split-screen/rotated screens; reported target/actual hit matches; banking/settings screen (including split-screen) is neither acted on nor uploaded.
 5. Stop from HUD/notification: mic indicator, capture, overlays, service and WebSocket end; background/lock/rotation behave; HUD captions do not leak into API 34+ frames.
 
-**File:** `/root/skydive-android/docs/quality/ALPHA2_SECURITY_GATE.md` · **Verdict: GO-WITH-CAVEATS (sideload alpha.2 only)**
+**File:** `/root/droiddive-android/docs/quality/ALPHA2_SECURITY_GATE.md` · **Verdict: GO-WITH-CAVEATS (sideload alpha.2 only)**

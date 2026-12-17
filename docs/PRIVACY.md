@@ -1,8 +1,8 @@
 # DroidDive — Privacy Policy
 
-**Last updated:** 2026-12-17 · **Applies to:** DroidDive (formerly Skydive for Android) (`dev.skydive.android`, preview `v0.1.0-alpha.3`, debug build `dev.skydive.android.debug`)
+**Last updated:** 2026-12-17 · **Applies to:** DroidDive (`dev.droiddive.android`, preview `v0.1.0-alpha.3`, debug build `dev.droiddive.android.debug`)
 
-This is a plain-language description of what the app does with your data. It describes the app's actual behaviour and design. Where a feature is planned or must be confirmed in a release build, we say so. DroidDive is the new name of Skydive for Android as of `v0.1.0-alpha.3`; the rename does not change what data the app processes or where it goes. The Android package ID (`dev.skydive.android`, debug `dev.skydive.android.debug`), internal preferences file (`skydive_prefs`), and Keystore alias (`skydive_api_key_v1`) are unchanged, so alpha.3 installs over alpha.2 and keeps your settings and encrypted API key.
+This is a plain-language description of what the app does with your data. It describes the app's actual behaviour and design. Where a feature is planned or must be confirmed in a release build, we say so. DroidDive was formerly Skydive for Android; `v0.1.0-alpha.3` is a full rename with a **new Android package** (`dev.droiddive.android`, debug `dev.droiddive.android.debug`), preferences file (`droiddive_prefs`, stored as `droiddive_prefs.xml`), and Keystore alias (`droiddive_api_key_v1`). Because the package ID changed, alpha.3 installs as a **fresh app** and does not inherit API keys, settings, or transcripts from the earlier alpha.2 app. The rename and fresh install do not change what data the app processes or where it goes.
 
 ## The short version
 
@@ -46,8 +46,9 @@ While live:
 
 ## 3. What stays on your phone
 
-- **API key:** encrypted using a non-exportable Android Keystore key (AES-256-GCM, fresh IV per write; internal alias `skydive_api_key_v1`, kept unchanged across the DroidDive rename) and stored as ciphertext in the app's private preferences. If the Keystore key is invalidated (for example after a lock-screen credential change), the app cannot decrypt the old value and asks you to paste your key again.
-- **Backups excluded:** `android:allowBackup="false"`, and backup/data-extraction rules explicitly exclude the app's preferences file (`skydive_prefs.xml`, internal name unchanged by the rename) from cloud backup and device-to-device transfer.
+- **Fresh install (alpha.3):** DroidDive has its own Android package (`dev.droiddive.android`; debug `dev.droiddive.android.debug`) and its own app-private storage. It does not read, import, or migrate data from the earlier alpha.2 app (a separate app with a different package, preferences file, and Keystore alias). You re-enter your Gemini API key in DroidDive; the old app's data stays in that app's storage until you uninstall it.
+- **API key:** encrypted using a non-exportable Android Keystore key (AES-256-GCM, fresh IV per write; internal alias `droiddive_api_key_v1`) and stored as ciphertext in the app's private preferences. If the Keystore key is invalidated (for example after a lock-screen credential change), the app cannot decrypt the old value and asks you to paste your key again.
+- **Backups excluded:** `android:allowBackup="false"`, and backup/data-extraction rules explicitly exclude the app's preferences file (`droiddive_prefs.xml`) from cloud backup and device-to-device transfer.
 - **Settings:** stored in the same app-private preferences file.
 - **Transcripts and captions:** held only in the app's memory for the current session. They are cleared when a session ends (at the latest when the next session starts) and when the app restarts. There is no history screen, export, or database.
 - **No recordings or screenshots:** the app never writes microphone audio, model audio, or screen frames (from Accessibility window capture or MediaProjection) to files, and nothing is kept on any developer server.
@@ -110,7 +111,7 @@ The microphone can pick up anyone near you, and the screen may show other people
 | Prevent certain screens from being seen | Apps with `FLAG_SECURE` (banking, password managers, DRM video) automatically appear black. Do not open other sensitive content while live. |
 | Delete your API key from the phone | Settings → Remove key. |
 | Revoke the key for all uses | Delete/regenerate it at <https://aistudio.google.com/apikey>. |
-| Remove all local app data | Uninstall DroidDive or clear its storage in Android Settings → Apps → DroidDive. |
+| Remove all local app data | Uninstall DroidDive or clear its storage in Android Settings → Apps → DroidDive. The old alpha.2 app (if kept installed) has separate storage; uninstall it separately to remove its data. |
 | Check what is stored | App-private preferences contain only your settings and the encrypted key payload (`v1:<iv>:<ciphertext>`). No media or transcript files are created. |
 
 ---

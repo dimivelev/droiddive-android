@@ -1,7 +1,7 @@
-# Building Skydive Android
+# Building DroidDive
 
-Skydive Android is a single-module (`:app`) Kotlin + Jetpack Compose Gradle project
-(package `dev.skydive.android`, `minSdk 26`, `compileSdk`/`targetSdk 37` / platform
+DroidDive (package `dev.droiddive.android`; formerly Skydive for Android) is a single-module (`:app`) Kotlin + Jetpack Compose Gradle project
+(package `dev.droiddive.android`, `minSdk 26`, `compileSdk`/`targetSdk 37` / platform
 `android-37.1`, build-tools `37.0.0`).
 
 Toolchain versions are pinned in `gradle/libs.versions.toml`,
@@ -82,7 +82,7 @@ then prints the debug APK path, size and SHA-256. This mirrors the CI `build` jo
 # Android lint (warnings only; abortOnError = false in app/build.gradle.kts)
 ./gradlew :app:lintDebug --stacktrace
 
-# Debug APK (applicationId dev.skydive.android.debug)
+# Debug APK (applicationId dev.droiddive.android.debug)
 ./gradlew :app:assembleDebug --stacktrace
 
 # Release APK (unsigned until release signing is wired up)
@@ -100,7 +100,7 @@ already heavy; the lead owns the build/test loop.
 ### Building distribution APKs
 
 ```bash
-# Debug only -> dist/skydive-android-debug.apk + .sha256
+# Debug only -> dist/droiddive-debug.apk + .sha256
 tools/build_apk.sh
 
 # Debug + release (requires signing env vars, see below)
@@ -118,20 +118,20 @@ Enable USB debugging, connect the phone, then:
 ```bash
 adb devices
 
-# Debug build — applicationId is dev.skydive.android.debug
+# Debug build — applicationId is dev.droiddive.android.debug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
-adb shell am start -n dev.skydive.android.debug/dev.skydive.android.MainActivity
+adb shell am start -n dev.droiddive.android.debug/dev.droiddive.android.MainActivity
 
 # Useful checks
-adb shell pidof dev.skydive.android.debug
-adb logcat --pid="$(adb shell pidof dev.skydive.android.debug | tr -d '\r')"
-adb uninstall dev.skydive.android.debug
+adb shell pidof dev.droiddive.android.debug
+adb logcat --pid="$(adb shell pidof dev.droiddive.android.debug | tr -d '\r')"
+adb uninstall dev.droiddive.android.debug
 ```
 
 Notes:
 - The debug variant has `applicationIdSuffix = ".debug"` and `versionNameSuffix = "-debug"`;
-  the launcher activity class is still `dev.skydive.android.MainActivity`.
-- The release variant (`dev.skydive.android`) must be uninstalled before installing the
+  the launcher activity class is still `dev.droiddive.android.MainActivity`.
+- The release variant (`dev.droiddive.android`) must be uninstalled before installing the
   debug variant on the same device, and vice versa.
 - A real API key is required at runtime; never bake keys into the APK, repo or CI.
 
@@ -157,22 +157,22 @@ permissions are `contents: read`.
 7. `./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --stacktrace`
 8. Uploads `test-reports` artifact (`if: always()`): `app/build/reports/tests`,
    `app/build/test-results`.
-9. Uploads `skydive-debug-apk` artifact: `app/build/outputs/apk/debug/app-debug.apk`.
+9. Uploads `droiddive-debug-apk` artifact: `app/build/outputs/apk/debug/app-debug.apk`.
 10. Prints the APK SHA-256 (also written to the job step summary).
 
 ### `instrumented-smoke` job (optional, manual, best-effort)
 
 Runs only on `workflow_dispatch` after `build` succeeds, with
 `continue-on-error: true` because KVM availability varies on hosted runners.
-It downloads `skydive-debug-apk` and uses
+It downloads `droiddive-debug-apk` and uses
 `reactivecircus/android-emulator-runner@v2` (API 35, `x86_64`, `pixel_6`,
 animations disabled) to:
 
 ```bash
 adb install -r app/build/outputs/apk/debug/app-debug.apk
-adb shell am start -n dev.skydive.android.debug/dev.skydive.android.MainActivity
+adb shell am start -n dev.droiddive.android.debug/dev.droiddive.android.MainActivity
 sleep 5
-adb shell pidof dev.skydive.android.debug
+adb shell pidof dev.droiddive.android.debug
 ```
 
 A failure here does not fail the workflow. Local emulators are unavailable in the
@@ -187,7 +187,7 @@ sandbox (no KVM).
 | Unit test HTML report | `app/build/reports/tests/testDebugUnitTest/index.html` |
 | Unit test XML results | `app/build/test-results/testDebugUnitTest/` |
 | Lint report | `app/build/reports/lint-results-debug.html` |
-| Distribution copies | `dist/skydive-android-debug.apk`, `dist/skydive-android-release.apk` + `.sha256` |
+| Distribution copies | `dist/droiddive-debug.apk`, `dist/droiddive-release.apk` + `.sha256` |
 
 ## Release signing (placeholder — to be finalized)
 

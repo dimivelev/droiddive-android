@@ -1,4 +1,4 @@
-# Skydive Android — Tap Accuracy Fix (v0.1.0-alpha.2)
+# DroidDive — Tap Accuracy Fix (v0.1.0-alpha.2)
 
 Status: implementation-ready · Owner: BF-ARCH-3 (W24/W25/W26/W21 coordination)
 
@@ -44,7 +44,7 @@ Defaults 1280px / JPEG 70 in `AppSettings`, `AccessibilityWindowCapturer`, and `
 
 ## 5. Prompt and tool descriptions
 
-Keep 13 tool names and all args/ranges/defaults unchanged. `SystemPrompt` (≤420 words; existing test): coordinates are full-display 0..1000 including system bars; prefer `tap_text` for labels, else `get_ui_tree` and tap node `center`, raw coords last; `tap`/`long_press` snap within ~28dp and report actual coords/target/method—check the target; ignore floating Skydive HUD/ink and never tap it; verify with fresh frame/UI tree before next action/claim. Descriptions: `tap` (prefer tap_text/get_ui_tree centers; snap + payload; HUD warning), `long_press` (snap, duration), `get_ui_tree` (tap returned centers), `tap_text` (first choice; action then center gesture). Preserve asserted substrings (`finger up`, `defaults 200,120`, `defaults x+150,y+150`). Update `AGENT_PROMPT_AND_TOOLS.md` result table.
+Keep 13 tool names and all args/ranges/defaults unchanged. `SystemPrompt` (≤420 words; existing test): coordinates are full-display 0..1000 including system bars; prefer `tap_text` for labels, else `get_ui_tree` and tap node `center`, raw coords last; `tap`/`long_press` snap within ~28dp and report actual coords/target/method—check the target; ignore floating DroidDive HUD/ink and never tap it; verify with fresh frame/UI tree before next action/claim. Descriptions: `tap` (prefer tap_text/get_ui_tree centers; snap + payload; HUD warning), `long_press` (snap, duration), `get_ui_tree` (tap returned centers), `tap_text` (first choice; action then center gesture). Preserve asserted substrings (`finger up`, `defaults 200,120`, `defaults x+150,y+150`). Update `AGENT_PROMPT_AND_TOOLS.md` result table.
 
 ## 6. Pure helper APIs and tests
 

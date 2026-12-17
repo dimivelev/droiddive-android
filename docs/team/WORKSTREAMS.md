@@ -1,19 +1,19 @@
-# Skydive Android — Worker Workstreams & File Ownership
+# DroidDive — Worker Workstreams & File Ownership
 
-Repo root: `/root/skydive-android`. Package: `dev.skydive.android`.
+Repo root: `/root/droiddive-android`. Package: `dev.droiddive.android`.
 Every worker: only write files you own. Never run `git`, `gh`, or push. Never print real keys.
 Do not run concurrent Gradle builds unless your assignment explicitly says so (the lead runs the
 build/test loop; Gradle + 6 GB RAM cannot take 20 daemons). Write clean, compiling Kotlin.
 
 ## Shared, lead-owned contracts (read these before coding)
-- `app/src/main/java/dev/skydive/android/control/ScreenController.kt`
+- `app/src/main/java/dev/droiddive/android/control/ScreenController.kt`
   - `data class ToolResult(ok, message, data: JsonObject)`
   - `interface AnnotationSink { fun addInk(shape: InkShape); fun clearInk() }`
   - `interface ScreenController` with: `screenGeometry()`, `tap`, `longPress`, `swipe`, `scroll`,
     `typeText(text, submit, clearExisting)`, `pressKey`, `openApp`, `openUrl`, `waitMillis`,
     `getUiTree(maxElements, interactiveOnly)`, `tapText(text, exact, index)`, `drawAnnotation(...)`,
     `clearAnnotations()`. All suspend except geometry. Coordinates are normalized 0..1000.
-- `app/src/main/java/dev/skydive/android/runtime/AgentRuntime.kt`
+- `app/src/main/java/dev/droiddive/android/runtime/AgentRuntime.kt`
   - `AgentPhase { IDLE, CONNECTING, LIVE, THINKING, SPEAKING, ERROR }`
   - `TranscriptRole { USER, AGENT, SYSTEM, TOOL }`, `TranscriptEntry`, `AgentUiState`
   - `object AgentRuntime` with `state: StateFlow<AgentUiState>`, `setPhase`, `beginSession`,
@@ -63,11 +63,11 @@ build/test loop; Gradle + 6 GB RAM cannot take 20 daemons). Write clean, compili
   permission controller + package installer patterns. W08/W12 call it.
 - `service/AgentSession.kt` (W14): orchestrator; see worker 14.
 - `service/AgentForegroundService.kt` + `NotificationHelper.kt` (W20): see worker 20.
-- `MainActivity.kt` + `ui/SkydiveApp.kt` + `ui/HomeScreen.kt` + `ui/HomeComponents.kt` (W10).
+- `MainActivity.kt` + `ui/DroidDiveApp.kt` + `ui/HomeScreen.kt` + `ui/HomeComponents.kt` (W10).
 - `ui/SettingsScreen.kt` + `ui/Onboarding.kt` (W11): compose settings with exact signature
   `@Composable fun SettingsScreen(settings: AppSettings, hasApiKey: Boolean, onSave: (AppSettings, String?) -> Unit, onClearApiKey: () -> Unit, onBack: () -> Unit)`.
-- `ui/theme/Theme.kt` (W18): `@Composable fun SkydiveTheme(darkTheme: Boolean = true, content: @Composable () -> Unit)`.
-- Tests live in `app/src/test/java/dev/skydive/android/...` mirroring the package. JUnit4.
+- `ui/theme/Theme.kt` (W18): `@Composable fun DroidDiveTheme(darkTheme: Boolean = true, content: @Composable () -> Unit)`.
+- Tests live in `app/src/test/java/dev/droiddive/android/...` mirroring the package. JUnit4.
 
 ## Workers
 - **W01 Build & CI** — `.github/workflows/ci.yml`, `tools/verify.sh`, `tools/build_apk.sh`, `docs/BUILD.md`. Do not edit app build files unless the lead asks.
@@ -79,7 +79,7 @@ build/test loop; Gradle + 6 GB RAM cannot take 20 daemons). Write clean, compili
 - **W07 Accessibility** — `control/AgentAccessibilityService.kt`, `control/UiTree.kt`, `res/xml/accessibility_service_config.xml`.
 - **W08 System Control** — `control/AndroidScreenController.kt`, `control/AppLauncher.kt`.
 - **W09 Overlay & Ink** — `overlay/InkShape.kt`, `overlay/InkOverlayView.kt`, `overlay/HudOverlayView.kt`, `overlay/OverlayController.kt`, `test/.../overlay/InkShapeTest.kt`.
-- **W10 Home UI** — `MainActivity.kt`, `ui/SkydiveApp.kt`, `ui/HomeScreen.kt`, `ui/HomeComponents.kt`.
+- **W10 Home UI** — `MainActivity.kt`, `ui/DroidDiveApp.kt`, `ui/HomeScreen.kt`, `ui/HomeComponents.kt`.
 - **W11 Settings & Onboarding UI** — `ui/SettingsScreen.kt`, `ui/Onboarding.kt`.
 - **W12 Agent Tools & Prompt** — `agent/AgentTools.kt`, `agent/SystemPrompt.kt`, `agent/AgentToolExecutor.kt`, tests.
 - **W13 Safety** — `control/SafetyPolicy.kt`, `test/.../control/SafetyPolicyTest.kt`, `docs/security/SAFETY_RULES.md`.
@@ -87,6 +87,6 @@ build/test loop; Gradle + 6 GB RAM cannot take 20 daemons). Write clean, compili
 - **W15 Protocol Fixtures & Mock Server** — `tools/mock_live_server.py`, `tools/fixtures/*.json`, `docs/technical/MOCK_SERVER.md`, `test/.../protocol/ProtocolFixtureTest.kt`.
 - **W16 QA Unit Tests** — `test/.../runtime/AgentRuntimeTest.kt`, `test/.../control/UiTreeTest.kt`, `test/.../overlay/InkGeometryTest.kt` (only if helper exists; otherwise test InkShape/Overlay geometry via pure functions requested from W09; coordinate via lead). Prefer adding tests for existing pure code; do not duplicate W03/W04/W12/W13 tests.
 - **W17 User Docs** — `README.md`, `docs/USER_GUIDE.md`, `docs/FAQ.md`, `docs/PRIVACY.md`, `docs/architecture/OVERVIEW.md` (draft from CHARTER/contracts; lead updates facts at integration).
-- **W18 Brand & Theme** — `ui/theme/Theme.kt`, `res/drawable/ic_launcher_foreground.xml`, `res/drawable/ic_launcher_background.xml`, `res/drawable/ic_stat_skydive.xml`, `res/mipmap-anydpi-v26/ic_launcher.xml`, `res/mipmap-anydpi-v26/ic_launcher_round.xml`, `docs/brand/BRAND.md`.
+- **W18 Brand & Theme** — `ui/theme/Theme.kt`, `res/drawable/ic_launcher_foreground.xml`, `res/drawable/ic_launcher_background.xml`, `res/drawable/ic_stat_droiddive.xml`, `res/mipmap-anydpi-v26/ic_launcher.xml`, `res/mipmap-anydpi-v26/ic_launcher_round.xml`, `docs/brand/BRAND.md`.
 - **W19 Release & Integration QA** — spawned after code compiles: build, fix compile errors (lead coordinates), `dist/`, `docs/QA_REPORT.md`, `docs/RELEASE_NOTES.md`, `tools/make_release.sh`.
 - **W20 Service & Notification** — `runtime/AgentSessionHost.kt`? No: `service/AgentForegroundService.kt`, `service/NotificationHelper.kt`, `service/ServiceContract.kt` (companion helper for intents; keep start/stop/toggle/sendText static methods there and service delegates).

@@ -1,6 +1,6 @@
-# Skydive Safety Rules
+# DroidDive Safety Rules
 
-Skydive can see and operate your phone through Accessibility. These rules are enforced in code
+DroidDive can see and operate your phone through Accessibility. These rules are enforced in code
 (`control/SafetyPolicy.kt`), not just the model prompt. Strict mode is on by default.
 
 ## What strict mode blocks
@@ -42,7 +42,7 @@ is blocked.
 
 ## Disabling strict mode
 
-Turn off **Strict safety** in Skydive Settings (`AppSettings.strictSafety = false`, constructing
+Turn off **Strict safety** in DroidDive Settings (`AppSettings.strictSafety = false`, constructing
 `SafetyPolicy(strict = false)`). This disables only the package blocklist and card detection;
 password-field denial, the 4,000-character limit, and the 40-call cap remain. Not recommended for
 everyday use.

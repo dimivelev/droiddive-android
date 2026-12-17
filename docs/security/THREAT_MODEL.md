@@ -1,11 +1,11 @@
-# Skydive Android — Threat Model (v1)
+# DroidDive — Threat Model (v1)
 
 Owner: PM-4 (Quality, Security & Release) · Date: 2026-12-17 · Status: Day-one baseline
 Companion document: [`docs/quality/QA_PLAN.md`](../quality/QA_PLAN.md)
 
 ## 1. Scope and summary
 
-Skydive Android is an on-device, open-source Android agent. The user speaks or types; the agent
+DroidDive is an on-device, open-source Android agent. The user speaks or types; the agent
 sees the current screen, answers aloud, draws click-through annotations over other apps, and can
 operate the phone through an AccessibilityService. It connects directly from the phone to
 Google's Gemini 4 Live API (`models/gemini-4-live`, `BidiGenerateContent` v1beta WebSocket).
@@ -162,7 +162,7 @@ controls" are design requirements; QA verification IDs reference `QA_PLAN.md` §
 | ID | Threat / scenario | L/I | Mapped mitigations | Residual risk / verification |
 |---|---|---|---|---|
 | T-09 | **Malicious app reads data or drives our app via exported components/intents** | M/H | Minimal exported surface: only launcher activity (no deep links or untrusted extras processing); AccessibilityService protected with `android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"` (system-only binding) and no custom Binder API; other components unexported; PendingIntents explicit/immutable; no `QUERY_ALL_PACKAGES`; validate all intent data. | A malicious app with its own AccessibilityService or overlay can observe/control the device independently of us (OS-level); outside app control. Verify: manifest review, lint exported checks. |
-| T-10 | **Malicious app hides/spoofs HUD or ink, or tapjacks the user** | M/H | HUD/ink use `TYPE_APPLICATION_OVERLAY`; ink is click-through (`FLAG_NOT_TOUCHABLE`, alpha ≤ 0.8 on Android 12+ to satisfy untrusted-touch rules) and draws only annotations; HUD contains minimal touch target with unequivocal Stop; persistent notification with Stop action cannot be hidden by other overlays; app never trusts its own overlay as a security boundary. On API 31+ system limits touch pass-through from opaque untrusted overlays. | Other overlay apps can still draw over/around our HUD, or a malicious app can show fake "Skydive" styling. Persistent notification + lock-screen/OS controls are secondary stop paths. Verify: HUD-01…05, OVL-02/05, STP-02. |
+| T-10 | **Malicious app hides/spoofs HUD or ink, or tapjacks the user** | M/H | HUD/ink use `TYPE_APPLICATION_OVERLAY`; ink is click-through (`FLAG_NOT_TOUCHABLE`, alpha ≤ 0.8 on Android 12+ to satisfy untrusted-touch rules) and draws only annotations; HUD contains minimal touch target with unequivocal Stop; persistent notification with Stop action cannot be hidden by other overlays; app never trusts its own overlay as a security boundary. On API 31+ system limits touch pass-through from opaque untrusted overlays. | Other overlay apps can still draw over/around our HUD, or a malicious app can show fake "DroidDive" styling. Persistent notification + lock-screen/OS controls are secondary stop paths. Verify: HUD-01…05, OVL-02/05, STP-02. |
 | T-11 | **Malicious app injects fake accessibility events/UI nodes to steer tools** | M/M | Accessibility events only drive UI-tree reads, never auto-execute tools; all node data treated as untrusted; tool calls come only from the model, validated independently; actions target current screen and re-check blocklist/sensitive surface before dispatch; password and secure-window guards. | Accessibility cannot always distinguish a spoofed UI from a real one; user-visible HUD and confirmation gate limit damage. |
 | T-12 | **Tapjacking / clickjacking during automation** | M/H | Before tapping, verify foreground package against blocklist and active window is not protected; disable taps while confirmation/HUD hidden; ignore touches obscured by other overlays where detectable; block system settings, permission controller, package installer, and banking/payment packages; confirmation gate for destructive/high-impact actions. | Race conditions (screen changes between check and tap) and unknown sensitive apps (new banking apps, web banking in a browser) are not fully covered. Blocklist is an arms race; treat as damage reduction. Verify: TL-09, SAF-03. |
 

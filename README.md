@@ -1,14 +1,14 @@
 # DroidDive
 
-[![CI](https://github.com/dimivelev/skydive-android/actions/workflows/ci.yml/badge.svg)](https://github.com/dimivelev/skydive-android/actions/workflows/ci.yml)
+[![CI](https://github.com/dimivelev/droiddive-android/actions/workflows/ci.yml/badge.svg)](https://github.com/dimivelev/droiddive-android/actions/workflows/ci.yml)
 
-> **Formerly Skydive for Android.** As of **v0.1.0-alpha.3**, the app is named **DroidDive** and has a new droid-meets-dive icon. The Android package/applicationId (`dev.skydive.android`; debug `dev.skydive.android.debug`), preferences file (`skydive_prefs`), Keystore alias, and GitHub repository URL (`github.com/dimivelev/skydive-android`) are unchanged, so existing alpha.2 users can update **in place** (same package and debug signing certificate, `versionCode 3`) and keep their API key and settings.
+> **v0.1.0-alpha.3 — full rename to DroidDive.** The app was formerly Skydive for Android. This release renames the app, its Android package (`dev.droiddive.android`; debug `dev.droiddive.android.debug`), repository (`github.com/dimivelev/droiddive-android`), and release assets. Because the applicationId changed, **alpha.3 is a fresh install**: it does **not** update over the old alpha.2 app, and it does **not** carry over alpha.2's API key or settings. You can keep the old alpha.2 app installed side-by-side or uninstall it manually.
 
 **Talk or type to your phone: a Gemini 4 Live agent sees your screen, answers aloud, draws click-through annotations over your apps, and can tap, swipe, type, and open apps for you — no PC, no root, no Shizuku.**
 
 `Android 8.0+ (API 26)` · `Kotlin + Jetpack Compose` · `Gemini 4 Live (gemini-4-live)` · `Apache-2.0`
 
-> **Status:** hackathon preview — **v0.1.0-alpha.3** (debug-signed, DroidDive rebrand release). Independent open-source project — not affiliated with, sponsored by, or endorsed by OpenAI or Google. **"Runs on the phone" means the app runs on your phone, not that processing happens on it:** your mic audio and screen frames are sent to Google's Gemini API while you are live.
+> **Status:** hackathon preview — **v0.1.0-alpha.3** (debug-signed, full-rename release). Independent open-source project — not affiliated with, sponsored by, or endorsed by OpenAI or Google. **"Runs on the phone" means the app runs on your phone, not that processing happens on it:** your mic audio and screen frames are sent to Google's Gemini API while you are live.
 
 ## Demo
 
@@ -23,30 +23,25 @@ A 45–55 second demo is scripted in [`docs/product/GO_TO_MARKET.md`](docs/produ
 | 38–48 s | Draft not sent; HUD | You stay in control: review the draft yourself, and tap **Stop** (or **End Session** on Home) when done. |
 | 48–55 s | End card | HUD and ink vanish; mic, screen capture, and notification stop. |
 
-**Emulator smoke check (Android 15, API 35):** the DroidDive build launches, renders the first-run
-home screen, and responds to adb-grantable permission changes on a clean emulator. That check covers
-**launch and first-run UI only** — it does not exercise a live Gemini session, screen capture, audio,
-or Accessibility actions. **No physical-device run and no live-key session has been verified by the
-maintainers for alpha.3.** Evidence and run details: [`docs/QA_REPORT.md`](docs/QA_REPORT.md) and
-[`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md).
+**Emulator smoke check (Android 15, API 35):** GitHub Actions run [`50091708563`](https://github.com/dimivelev/droiddive-android/actions/runs/50091708563) at commit `4d57864` passed the build job and the Android 15 API 35 emulator smoke check for the alpha.3 DroidDive build — it launches and renders the first-run home screen. That check covers **launch and first-run UI only**; it does not exercise a live Gemini session, screen capture, audio, or Accessibility actions. **No physical-device run and no live-key session has been verified by the maintainers for alpha.3.** Timings and full evidence: [`docs/QA_REPORT.md`](docs/QA_REPORT.md) and [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md).
 
 | First launch (`1 of 5 ready`) | After adb-grantable permissions (`3 of 5 ready`) |
 |---|---|
 | ![DroidDive first-run home screen on Android 15 emulator](docs/evidence/alpha3/emulator-home.png) | ![DroidDive home screen after granting microphone and permissions](docs/evidence/alpha3/emulator-ready.png) |
 
-*DroidDive on an Android 15 (API 35) emulator — alpha.3 launch/first-run UI smoke only (screenshots added to `docs/evidence/alpha3/` by the release owner).*
+*DroidDive on an Android 15 (API 35) emulator — alpha.3 launch/first-run UI smoke only.*
 
 ## What's new in v0.1.0-alpha.3
 
-Alpha.3 is the **DroidDive rebrand release**, with the alpha.2 bug fixes carried forward:
+Alpha.3 is the **full DroidDive rename**, with the alpha.2 bug fixes carried forward:
 
-- **Renamed to DroidDive, with a new icon.** The launcher label, app icon, in-app brand mark, HUD and notification text, system prompt, release assets, and docs now say **DroidDive**. The new creative icon is a **droid-meets-dive** mark (adaptive launcher icon, matching flat notification icon, and in-app mark). The Android package ID (`dev.skydive.android`; debug `dev.skydive.android.debug`), internal preference/Keystore identifiers, and GitHub repo URL are deliberately unchanged, so **alpha.3 installs over alpha.2 in place** (`versionCode 3`, same debug signing certificate) and preserves your API key and settings. The notification channel is new (`droiddive_live`; the old `skydive_live` channel is removed), so any per-channel notification settings may need to be re-applied.
-- **Android 14+ Accessibility toggle reminder after updating.** Window capture relies on a capability Android binds when the Accessibility service connects. After installing alpha.3 over alpha.2, open **Settings → Accessibility → Downloaded apps → DroidDive** and toggle **DroidDive** off and on once so Android refreshes that capability — then frames exclude the HUD and ink with no flicker.
+- **Everything is DroidDive now.** App name, launcher label, Dive Helmet Droid icon, in-app brand mark, HUD and notification text, system prompt, Android package/namespace (`dev.droiddive.android`), preferences (`droiddive_prefs`), Keystore alias (`droiddive_api_key_v1`), repository (`dimivelev/droiddive-android`), release assets, and docs are DroidDive. The notification channel is `droiddive_live` ("DroidDive live session").
+- **Fresh install, not an update.** The new applicationId (`dev.droiddive.android`; debug `dev.droiddive.android.debug`) gives DroidDive a separate app identity. It cannot install over the old alpha.2 app and does not inherit alpha.2's API key, settings, or permissions. Keep old alpha.2 installed side-by-side or uninstall it manually, then set up DroidDive fresh (key, microphone, overlay, notifications, Accessibility).
 - **No HUD flicker on Android 14+ (from alpha.2).** With Accessibility enabled, DroidDive captures visible app windows through `AccessibilityService.takeScreenshotOfWindow` and composites them onto a full-display frame. The HUD and ink are never hidden and don't appear in frames. On Android 8–13, or when that capability is unavailable or stale, DroidDive falls back to MediaProjection: the HUD **stays visible** (it may appear in frames; the model is told to ignore it) and only ink is briefly hidden when annotations or ripples are on screen.
 - **No self-interruption; interrupting is manual (from alpha.2).** While DroidDive is speaking, the microphone uplink carries silent PCM (and platform echo cancellation/noise suppression run where available), so speaker echo cannot trigger the server's voice detection. Server VAD is tuned lower/slower (LOW sensitivity, 80 ms prefix, 650 ms silence). **To cut in, tap the mic button in the HUD or on Home** — while DroidDive speaks it becomes **Interrupt** (cyan stop icon, "Tap mic to interrupt"): playback stops, the rest of that reply is dropped, and after a 250 ms tail you can speak. When DroidDive is quiet, the same button mutes or unmutes. Talking over the agent is intentionally not used for barge-in.
 - **More accurate taps (from alpha.2).** Frame defaults are **1280 px long side / JPEG quality 70** (configurable). `tap` and `long_press` snap to the nearest visible clickable/editable/checkable Accessibility control within about 28 dp (24 dp for long-press), preferring an accessibility click or a tap at the control's center, and report the actual coordinates and target back to the model. A ripple is drawn at the actual hit point. All tap, UI-tree, gesture, and capture paths share one full-display geometry.
 
-The 13 tool names and their arguments are unchanged. Alpha.3 is still a debug-signed preview; exact copy may still differ slightly between builds.
+The 13 tool names and their arguments are unchanged. Alpha.3 is still a debug-signed preview; exact copy may differ slightly between builds.
 
 ## What it does
 
@@ -71,7 +66,7 @@ mic (16 kHz PCM; silent while DroidDive speaks)  +  screen (JPEG <= 1 FPS)  +  t
         └─ tool calls ─► safety checks ─────► AccessibilityService / AppLauncher / ink overlay
 ```
 
-A foreground service (`AgentForegroundService`) owns the session; the Compose UI, HUD, and notification all observe one process-wide `StateFlow` (`AgentRuntime`). Screen frames come from `AccessibilityWindowCapturer` (Android 14+, when available) or the `ScreenCaptureManager` MediaProjection fallback. The live notification uses channel `droiddive_live` (the pre-rename `skydive_live` channel is removed on startup). See [`docs/architecture/OVERVIEW.md`](docs/architecture/OVERVIEW.md) for the component diagram, threading model, session state machine, tool-call loop, echo gate, safety pipeline, and design decisions.
+A foreground service (`AgentForegroundService`) owns the session; the Compose UI, HUD, and notification all observe one process-wide `StateFlow` (`AgentRuntime`). Screen frames come from `AccessibilityWindowCapturer` (Android 14+, when available) or the `ScreenCaptureManager` MediaProjection fallback. The live notification uses channel `droiddive_live`. See [`docs/architecture/OVERVIEW.md`](docs/architecture/OVERVIEW.md) for the component diagram, threading model, session state machine, tool-call loop, echo gate, safety pipeline, and design decisions.
 
 ## Requirements
 
@@ -80,17 +75,17 @@ A foreground service (`AgentForegroundService`) owns the session; the Compose UI
 | Phone | **Android 8.0+ (API 26+)**. **Android 14+ recommended** — flicker-free window capture and current foreground-service/capture behaviour. |
 | Gemini API key | Your own key from [Google AI Studio](https://aistudio.google.com/apikey) with access to `gemini-4-live`. Per Google's docs a free tier is available; quotas, regions, and data-use terms are set by Google. |
 | Network | Wi-Fi or mobile data. The app talks only to `generativelanguage.googleapis.com` over TLS. |
-| Size | Roughly 10–20 MB (the debug preview APK is ≈14–15 MB; alpha.2 was 14.6 MB; a release build is smaller). |
+| Size | **14,595,516 bytes (≈14.6 MB)** for the alpha.3 debug APK; a release build is smaller. |
 | Not required | PC, Mac, root, ADB, Shizuku, or a developer account. |
 
 ## Get the APK
 
-**1. GitHub Releases (recommended).** Download the latest APK from [github.com/dimivelev/skydive-android/releases](https://github.com/dimivelev/skydive-android/releases) — direct link for this preview: [`v0.1.0-alpha.3` APK](https://github.com/dimivelev/skydive-android/releases/download/v0.1.0-alpha.3/droiddive-0.1.0-alpha.3-debug.apk) (asset `droiddive-0.1.0-alpha.3-debug.apk`, also mirrored as `droiddive-debug.apk`, tag `v0.1.0-alpha.3`; the repository name stays `skydive-android`).
+**1. GitHub Releases (recommended).** Download the latest APK from [github.com/dimivelev/droiddive-android/releases](https://github.com/dimivelev/droiddive-android/releases) — direct link for this preview: [`v0.1.0-alpha.3` APK](https://github.com/dimivelev/droiddive-android/releases/download/v0.1.0-alpha.3/droiddive-0.1.0-alpha.3-debug.apk) (asset `droiddive-0.1.0-alpha.3-debug.apk`, also mirrored as `droiddive-debug.apk`, tag `v0.1.0-alpha.3`).
 
-- **Updating from alpha.2:** install it **over** your existing preview. The package ID (`dev.skydive.android.debug`), debug signing certificate, and preferences/Keystore storage are unchanged (`versionCode 3`), so it installs in place and keeps your API key and settings. After updating on Android 14+, toggle **DroidDive** Accessibility off and on once (Settings → Accessibility → Downloaded apps → DroidDive) so window capture refreshes cleanly.
-- **Verify the download:** check the APK's SHA-256 against the release's `SHA256SUMS` (published with the release and recorded in [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md) by release QA). Don't trust a checksum from anywhere else. No hash is hard-coded here.
-- Hackathon builds are debug-signed previews: a debug build cannot be upgraded in place to a later release-signed build (uninstall first).
-- If Android reports a **signature mismatch** when installing, your old build was signed with a different debug key (for example, some CI artifacts) — uninstall the old preview first. That clears the saved key and settings. If no release is listed yet, use the CI artifact or build from source below.
+- **Verify the download:** alpha.3 debug APK is **14,595,516 bytes**, SHA-256 `378f851d132147e2e24fdfeebeb4372bc257b8cb67ee3564e345a6ec1fc0a525` (check against the release's `SHA256SUMS`; also recorded in [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md)).
+- **Installing alongside / replacing old alpha.2:** DroidDive has a new applicationId (`dev.droiddive.android.debug`), so it installs as a **separate app** — it does not update the old alpha.2 app in place. You can keep the old alpha.2 installed side-by-side or uninstall it manually. **Your old API key and settings are not carried over:** open DroidDive, paste your Gemini key again, and re-grant microphone, overlay, notifications, and Accessibility (on Android 13+ enable **DroidDive** under Downloaded apps, allowing restricted settings if prompted). The launcher now shows **DroidDive** with the Dive Helmet Droid icon.
+- Hackathon builds are debug-signed previews: a debug build cannot be upgraded in place to a later release-signed build (uninstall first). If you are updating from an older DroidDive debug build signed with a different debug key and Android reports a **signature mismatch**, uninstall that older build first (that clears its saved key and settings).
+- If no release asset is listed yet, use the CI artifact or build from source below.
 
 **2. CI artifact.** The GitHub Actions workflow builds the debug APK and uploads it as an artifact on the repository's **Actions** tab.
 
@@ -108,19 +103,19 @@ The APK is written to `app/build/outputs/apk/debug/app-debug.apk`. Install it wi
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-The debug variant still installs as `dev.skydive.android.debug` (internal ID kept from earlier releases) with launcher label **DroidDive**, so it can coexist with a release install.
+The debug variant installs as `dev.droiddive.android.debug` with launcher label **DroidDive**, so it can coexist with a release install.
 
 ## 5-minute setup
 
 1. **Get a Gemini API key.** Open <https://aistudio.google.com/apikey>, sign in, create a key, and copy it. A free-tier key works for trying the app; prefer a dedicated project with a quota cap, and avoid sensitive accounts on the free tier (see [Safety & privacy](#safety--privacy)).
-2. **Install the app** from Releases, the CI artifact, or `adb install -r ...` (above). Updating from alpha.2? Just install alpha.3 over it — your key and settings stay.
-3. **Save your key.** Open **Settings** in DroidDive (or follow the setup checklist), paste the key, and save. It is encrypted with Android Keystore and never shown in full again.
+2. **Install DroidDive** from Releases, the CI artifact, or `adb install -r ...` (above). Coming from the old alpha.2 app? DroidDive is a separate, fresh install — keep or uninstall old alpha.2 manually, and expect to enter your key and grant permissions again.
+3. **Save your key.** Open **Settings** in DroidDive (or follow the setup checklist), paste the key, and save. It is encrypted with Android Keystore in DroidDive's own storage and never shown in full again.
 4. **Grant the permissions** the checklist links to:
    - **Microphone** — allow while using the app.
    - **Overlay ("Display over other apps" / "Appear on top")** — draws the HUD and ink over other apps.
-   - **Accessibility** — enable **DroidDive** under *Downloaded apps* / *Installed apps* / *Installed services*. On Android 14+ this also enables flicker-free window capture (HUD kept out of frames). **Android 13+ sideload tip:** if the switch is greyed out with a "Restricted setting" notice, open **App info → ⋮ → Allow restricted settings**, then come back and enable Accessibility. **After updating from alpha.2 (or earlier) on Android 14+**, toggle **DroidDive** Accessibility off and on once if the HUD still flickers or Settings shows the capture note.
+   - **Accessibility** — enable **DroidDive** under *Downloaded apps* / *Installed apps* / *Installed services*. On Android 14+ this also enables flicker-free window capture (HUD kept out of frames). **Android 13+ sideload tip:** if the switch is greyed out with a "Restricted setting" notice, open **App info → ⋮ → Allow restricted settings**, then come back and enable Accessibility. *(If the HUD ever flickers on Android 14+, toggle DroidDive Accessibility off and on once and start a new session.)*
    - **Notifications** (Android 13+) — optional but recommended, so the Stop button stays in your notification shade.
-5. **Tap Go Live** on Home and accept Android's screen-capture prompt (**Entire screen → Start now**). The prompt is still shown every session (used for the MediaProjection fallback); the HUD pill appears on top of your apps.
+5. **Tap Go Live** on Home and accept Android's screen-capture prompt (**Entire screen → Start now**). The prompt is shown every session (used for the MediaProjection fallback); the HUD pill appears on top of your apps.
 6. **Talk or type.** Open any app and ask; or use the type-instead control to send a written message. While DroidDive speaks, tap the mic/Interrupt button (HUD or Home) to cut in.
 
 Full walkthrough and fixes: [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md).
@@ -138,7 +133,7 @@ Full walkthrough and fixes: [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md).
 ## Safety & privacy
 
 - **What leaves your phone:** while you are live, audio (live mic, or silent PCM while DroidDive speaks), downscaled screen frames (JPEG, ≤1 FPS, defaults 1280 px long side / quality 70), typed text, UI-tree summaries, and tool results go directly from your phone to Google's Gemini API. Frames come from Accessibility window capture on Android 14+ when available, otherwise from MediaProjection. There is **no developer server** and **no analytics**; DroidDive does not save frames or audio.
-- **What stays on your phone:** the API key, encrypted at rest with Android Keystore (AES-256-GCM; internal alias unchanged by the rename) and excluded from cloud backup and device transfer; app settings; in-memory captions/transcripts that are not written to storage.
+- **What stays on your phone:** the API key, encrypted at rest with Android Keystore (AES-256-GCM) and excluded from cloud backup and device transfer; app settings; in-memory captions/transcripts that are not written to storage. DroidDive stores its data only in its own app storage — the old alpha.2 app keeps its own data separately until you uninstall it.
 - **Guardrails, not magic:** code-enforced blocklist for banking/payment/password-manager and system-settings/permission/installer surfaces (keep the **Strict safety** setting on), no typing into password fields or card numbers, bounded tool calls, and Stop always one tap away. With Strict safety on, frames from a blocklisted foreground app are not uploaded. Secure windows (`FLAG_SECURE`) capture as black. Prompt injection and an incomplete blocklist remain real limits — watch what the agent is doing, and don't use it for sensitive accounts. There is **no confirm-before-send card yet**: the model is asked to check with you before irreversible actions, but do sends, deletes, and payments yourself. Details: [`docs/security/SAFETY_RULES.md`](docs/security/SAFETY_RULES.md).
 - **Google's terms apply:** on the Gemini API free tier, Google may use input and output (including your screen frames and audio) to improve its products, and human reviewers may read or annotate it. Use a paid-tier key or non-sensitive test content if that is not acceptable.
 - **Stop:** HUD **Stop**, the notification's **Stop**, or **End Session** on Home closes the connection and releases mic, screen capture, overlays, and the foreground service.
@@ -147,8 +142,8 @@ Read [`docs/PRIVACY.md`](docs/PRIVACY.md) for the full plain-language policy and
 
 ## Known limitations
 
-- **Not yet verified on a physical device or against a live Gemini session for alpha.3.** Automated checks cover the JVM tests (protocol, settings, safety, echo gate, capture geometry, tap snapping, tool loop, protocol fixtures), lint, and the debug build; the Android 15 emulator smoke check covers the DroidDive build's **launch and first-run UI only**. The alpha.2 fixes (window capture and HUD exclusion, echo gate and manual interrupt, tap snapping) and the alpha.3 rebrand still need a real-phone pass. See [`docs/QA_REPORT.md`](docs/QA_REPORT.md) for the evidence and active on-device checklist.
-- **Capture fallback changes what the model sees.** On Android 14+ with Accessibility enabled (and the screenshot capability granted), frames are composited from app windows and exclude the HUD and ink — nothing is hidden, so nothing flickers. On Android 8–13, or if that capability is unavailable/stale, DroidDive falls back to MediaProjection: the HUD stays visible and may appear in frames (the model is told to ignore it), and only ink is briefly hidden when annotations/ripples are on screen. If the HUD still flickers on Android 14+ after updating (including alpha.2 → alpha.3), toggle **DroidDive** Accessibility off/on once to refresh the capability.
+- **Not yet verified on a physical device or against a live Gemini session for alpha.3.** Automated evidence: **257 JVM tests across 13 suites** (protocol, settings, safety, echo gate, capture geometry, tap snapping, tool loop, protocol fixtures), lint/static checks, the debug build, and GitHub Actions run [`50091708563`](https://github.com/dimivelev/droiddive-android/actions/runs/50091708563) at commit `4d57864` (build + Android 15 API 35 emulator smoke). The emulator check covers **launch and first-run UI only**. The alpha.2 fixes (window capture and HUD exclusion, echo gate and manual interrupt, tap snapping) and the full rename still need a real-phone pass. See [`docs/QA_REPORT.md`](docs/QA_REPORT.md) for lint details, evidence, and the active on-device checklist.
+- **Capture fallback changes what the model sees.** On Android 14+ with Accessibility enabled (and the screenshot capability granted), frames are composited from app windows and exclude the HUD and ink — nothing is hidden, so nothing flickers. On Android 8–13, or if that capability is unavailable/stale, DroidDive falls back to MediaProjection: the HUD stays visible and may appear in frames (the model is told to ignore it), and only ink is briefly hidden when annotations/ripples are on screen. If the HUD ever flickers on Android 14+, confirm Accessibility is enabled for **DroidDive** and toggle DroidDive off/on once in Android Settings → Accessibility to refresh the capability.
 - **Manual interrupt, not voice barge-in.** While DroidDive speaks, the mic uplink carries silent PCM so speaker echo can't make the agent interrupt itself. You cannot cut in by talking over it — tap the mic/Interrupt button (HUD or Home). Device echo cancellation/noise suppression are best-effort and vary by phone; a brief 250 ms tail follows an interrupt.
 - **Tap snapping is heuristic.** `tap`/`long_press` snap to the nearest visible clickable/editable/checkable (or long-clickable) control within ~28 dp (~24 dp for long-press) and report the actual coordinates/target; taps far from any control are sent raw. Dense or overlapping layouts can still snap to the wrong control — ask by label (`tap_text`) when possible.
 - **1 FPS vision.** The model sees at most one screenshot per second (new frames are sent as early as the budget allows after tool calls or typed messages), so fast animations and transient popups can be missed, and coordinates can be slightly stale.
@@ -165,12 +160,13 @@ Read [`docs/PRIVACY.md`](docs/PRIVACY.md) for the full plain-language policy and
 
 ```text
 app/src/main/
-├── java/dev/skydive/android/     Kotlin sources (package ID unchanged by the DroidDive rename)
-│   ├── MainActivity.kt, ui/      Compose UI: Home, Settings, Onboarding, BrandMark, theme
+├── java/dev/droiddive/android/   Kotlin sources
+│   ├── MainActivity.kt, ui/      Compose UI: Home, Settings, Onboarding, BrandMark, theme (DroidDiveApp/Theme)
 │   ├── service/                  AgentForegroundService, AgentSession (orchestrator), NotificationHelper
-│   │                             (notification channel droiddive_live; legacy skydive_live removed)
+│   │                             (notification channel droiddive_live)
 │   ├── protocol/                 LiveMessages, LiveProtocol, LiveClient (BidiGenerateContent over WebSocket)
-│   ├── audio/                    AudioInput (16 kHz PCM in, best-effort AEC/NS), AudioOutput (24 kHz out, drain tracking)
+│   ├── audio/                    AudioInput (16 kHz PCM in, best-effort AEC/NS, thread droiddive-audio-in),
+│   │                             AudioOutput (24 kHz out, drain tracking, thread droiddive-audio-out)
 │   ├── capture/                  AccessibilityWindowCapturer + CaptureGeometry (API 34+ primary),
 │   │                             ScreenCaptureManager (MediaProjection fallback)
 │   ├── control/                  ScreenController, AndroidScreenController, TapSnapper, AgentAccessibilityService,
@@ -178,17 +174,17 @@ app/src/main/
 │   ├── agent/                    AgentToolCatalog, SystemPrompt, AgentToolExecutor, EchoGuard (echo-gate state)
 │   ├── overlay/                  OverlayController, HudOverlayView, InkOverlayView, InkShape
 │   ├── runtime/                  AgentRuntime (StateFlow UI state)
-│   └── data/                     AppSettings (defaults 1280 px / JPEG 70), SettingsStore (skydive_prefs), KeystoreCipher
-└── res/                          New DroidDive identity + theme resources
-    ├── drawable/ic_droiddive_mark.xml      In-app DroidDive BrandMark (droid-meets-dive icon)
+│   └── data/                     AppSettings (defaults 1280 px / JPEG 70), SettingsStore (droiddive_prefs), KeystoreCipher
+└── res/                          DroidDive identity + theme resources
+    ├── drawable/ic_droiddive_mark.xml      In-app DroidDive BrandMark (Dive Helmet Droid)
     ├── drawable/ic_stat_droiddive.xml      Flat notification status-bar icon
     ├── drawable/ic_launcher_foreground.xml, ic_launcher_background.xml   Adaptive launcher foreground/background
     ├── mipmap-anydpi-v26/ic_launcher.xml, ic_launcher_round.xml          Adaptive launcher icon (also monochrome)
     └── xml/accessibility_service_config.xml, network_security_config.xml, backup_rules.xml, data_extraction_rules.xml
-app/src/test/java/dev/skydive/android/   JVM JUnit4 tests (protocol, tools, prompt, safety, settings,
-                                         EchoGuard, TapSnapper, CaptureGeometry, runtime, ink, …)
-docs/                                     product, technical, architecture, brand, security, quality, team
-tools/                                    mock_live_server.py, fixtures/, verify.sh, build_apk.sh, emulator_smoke.sh
+app/src/test/java/dev/droiddive/android/   JVM JUnit4 tests (13 suites, 257 tests: protocol, tools, prompt,
+                                           safety, settings, EchoGuard, TapSnapper, CaptureGeometry, runtime, ink, …)
+docs/                                      product, technical, architecture, brand, security, quality, team
+tools/                                     mock_live_server.py, fixtures/, verify.sh, build_apk.sh, emulator_smoke.sh
 ```
 
 Common commands:
@@ -204,8 +200,8 @@ Protocol tests can run against the mock Live server — see [`docs/technical/MOC
 
 | Document | What's inside |
 |---|---|
-| [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) | Step-by-step setup, updating from alpha.2, HUD, interrupting, safety rules, troubleshooting table |
-| [`docs/FAQ.md`](docs/FAQ.md) | Common questions (rename, cost, privacy, Accessibility, flicker, interrupt, snapping, models) |
+| [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) | Step-by-step setup, fresh install, HUD, interrupting, safety rules, troubleshooting table |
+| [`docs/FAQ.md`](docs/FAQ.md) | Common questions (rename, old alpha.2, cost, privacy, Accessibility, flicker, interrupt, snapping, models) |
 | [`docs/PRIVACY.md`](docs/PRIVACY.md) | What data goes where, and how to control it |
 | [`docs/architecture/OVERVIEW.md`](docs/architecture/OVERVIEW.md) | Components, threading, state machine, echo gate, capture path, tap snapping, ADRs |
 | [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md) | Release notes, asset names, and checksums |

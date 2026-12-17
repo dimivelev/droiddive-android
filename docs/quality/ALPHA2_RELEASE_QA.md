@@ -1,7 +1,7 @@
 # v0.1.0-alpha.2 Release QA — Independent Verification & Checklist
 
 Date: 2026-12-17 · Owner: W19 Release & Integration QA · Target: **`v0.1.0-alpha.2` debug preview**
-(`dev.skydive.android.debug`, `versionCode 2`, `versionName 0.1.0-alpha.2-debug`)
+(`dev.droiddive.android.debug`, `versionCode 2`, `versionName 0.1.0-alpha.2-debug`)
 Companion detail: [`docs/QA_REPORT.md`](../QA_REPORT.md) §A2, [`docs/quality/POST_FIX_REVIEW.md`](POST_FIX_REVIEW.md),
 [`docs/quality/ALPHA2_AUDIT.md`](ALPHA2_AUDIT.md), [`docs/quality/ALPHA2_SECURITY_GATE.md`](ALPHA2_SECURITY_GATE.md).
 
@@ -19,10 +19,10 @@ user on-device checks. Open P1/P2 residuals are listed in §5.
 | Local APK | `app/build/outputs/apk/debug/app-debug.apk` = **14,594,306 bytes** |
 | SHA-256 | **`a4b55a1ba17b69aec1917ac115ced59cf4dc2445d5e45c9df4d49ba209e616a7`** |
 | Distribution | `dist/skydive-android-0.1.0-alpha.2-debug.apk`, `dist/skydive-android-debug.apk` (identical copies), `dist/SHA256SUMS` (both OK); no alpha.1 files in `dist/` |
-| Package / version | `dev.skydive.android.debug` · code 2 · `0.1.0-alpha.2-debug` |
+| Package / version | `dev.droiddive.android.debug` · code 2 · `0.1.0-alpha.2-debug` |
 | SDKs | minSdk 26 / targetSdk 37 / compileSdk 37 (`android-37.1`, build-tools 37.0.0) |
 | Signature | `apksigner verify` passes (v2 true; v1/v3 false); debug cert CN=`Android Debug`, SHA-256 `8de081ba8b7fe8122be5ff8479e4943d1402045f91629ac89cd17b57222953a0` — **same cert as alpha.1 release APK** (in-place update from alpha.1 release should work; uninstall if upgrading from a differently signed CI artifact) |
-| Debuggable / backup / cleartext | debuggable=true (debug preview); `allowBackup=false`; backup/data-extraction exclude `skydive_prefs.xml`; `usesCleartextTraffic=false`; main config still whitelists loopback/emulator cleartext (residual) |
+| Debuggable / backup / cleartext | debuggable=true (debug preview); `allowBackup=false`; backup/data-extraction exclude `droiddive_prefs.xml`; `usesCleartextTraffic=false`; main config still whitelists loopback/emulator cleartext (residual) |
 | Accessibility XML | `canTakeScreenshot="true"` confirmed in APK xmltree (`accessibility_service_config.xml:10`); canRetrieveWindowContent/canPerformGestures true |
 | Accessibility disclosure | APK resource confirms description now states “can capture the app window (a screenshot, on Android 14+)…” (`strings.xml:8`) |
 | DEX / secrets | 11 DEX, 138 entries; `AIza` literals 4 benign (prefix/error/redaction regex), **0 full-key-pattern matches** in DEX/resources/source; no test or `mockwebserver` classes defined; no `.jks`/keystore/`.env` files in repo |

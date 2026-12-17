@@ -1,4 +1,4 @@
-# CEO Brief — Skydive Android
+# CEO Brief — DroidDive
 
 **Date:** 2026-12-17 · **Owner:** CEO · **Status:** Hackathon MVP directive
 
@@ -6,7 +6,7 @@
 
 **Vision:** Every Android phone gets a live, voice-first agent that sees the screen, explains and annotates, and acts — with no PC, no root, no Shizuku.
 
-**Positioning:** OpenAI's Skydive (macOS, Dec 14, 2026) proved the see → talk → annotate → act loop on desktop, but it is Mac-only and locked to ChatGPT. Skydive Android is the open-source, phone-native equivalent: Gemini 4 Live over the Live API, `AccessibilityService` + `MediaProjection`, bring-your-own API key, and an annotation-first overlay useful even when the user does not want the agent to act.
+**Positioning:** OpenAI's Skydive (macOS, Dec 14, 2026) proved the see → talk → annotate → act loop on desktop, but it is Mac-only and locked to ChatGPT. DroidDive is the open-source, phone-native equivalent: Gemini 4 Live over the Live API, `AccessibilityService` + `MediaProjection`, bring-your-own API key, and an annotation-first overlay useful even when the user does not want the agent to act.
 
 **Honest framing:** "Runs on the phone" ≠ "processed on device." Live audio and screen frames go to the Gemini API. Say so in README and onboarding.
 

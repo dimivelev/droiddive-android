@@ -1,4 +1,4 @@
-# Skydive Android — Local Mock Gemini Live Server & Protocol Fixtures
+# DroidDive — Local Mock Gemini Live Server & Protocol Fixtures
 
 Status: development/test tooling (W15) · Verified: 2026-12-17 · Protocol source:
 [`LIVE_API_SPEC.md`](LIVE_API_SPEC.md)
@@ -10,7 +10,7 @@ Files described here:
 | `tools/mock_live_server.py` | Standalone local WebSocket mock of Gemini Live `BidiGenerateContent` |
 | `tools/test_mock_client.py` | Asyncio smoke client + self-contained `--all` scenario runner |
 | `tools/fixtures/*.json` | Canonical lowerCamelCase Live API message fixtures (14 files, all valid JSON) |
-| `app/src/test/java/dev/skydive/android/protocol/ProtocolFixtureTest.kt` | JUnit4 contract tests: fixtures ↔ `LiveProtocol` parser/builders |
+| `app/src/test/java/dev/droiddive/android/protocol/ProtocolFixtureTest.kt` | JUnit4 contract tests: fixtures ↔ `LiveProtocol` parser/builders |
 | `docs/technical/MOCK_SERVER.md` | This document |
 
 The mock is **not** shipped in the APK. It never contacts Google and needs no real API key.
@@ -123,7 +123,7 @@ additional triggers are logged as `turnSkipped` and do not interleave.
 | Scenario | Trigger | Server behaviour |
 |---|---|---|
 | `tool_call` *(default)* | Text input, or first >= 3 audio chunks | Sends `serverContent` with `outputTranscription: "Let me highlight that for you."` and a 0.35 s 440 Hz 24 kHz PCM16LE `modelTurn.parts[].inlineData` (`audio/pcm;rate=24000`). ~50 ms later sends `toolCall.functionCalls` with two calls: `call_1` `draw_annotation` `{kind:"BOX",x:350,y:300,w:300,h:160,label:"Mock target"}` and `call_2` `get_ui_tree` `{max_elements:10}`. Waits up to **10 s** for a `toolResponse` containing both ids. On success logs `toolCallResult` (ids/names/ok/messages) and sends a final `serverContent` with `outputTranscription: "Done. The highlight is on your screen."`, another 0.35 s audio chunk, `turnComplete: true`, `interactionStatus: "IDLE"`. On timeout logs `toolCallTimeout` with expected/received ids and ends the turn. |
-| `smoke` | Text input, or first >= 3 audio chunks | No tool call. Sends one `serverContent` with transcript `"This is the Skydive local mock server. I can see your screen."`, one 0.35 s audio chunk, `turnComplete: true`, `interactionStatus: "IDLE"`. |
+| `smoke` | Text input, or first >= 3 audio chunks | No tool call. Sends one `serverContent` with transcript `"This is the DroidDive local mock server. I can see your screen."`, one 0.35 s audio chunk, `turnComplete: true`, `interactionStatus: "IDLE"`. |
 | `interrupt` | Text input, or first >= 3 audio chunks | Streams two partial `serverContent` updates (~0.2 s apart): transcripts `"Let me show "` + `"you the screen..."` and 0.12 s audio chunks (440 Hz, then 660 Hz). Waits **0.4 s**, then sends `{"serverContent":{"interrupted":true,"turnComplete":true,"interactionStatus":"IDLE"}}` (barge-in test; no `generationComplete`). |
 | `error_auth` | Valid `setup` received | Logs the setup summary, then closes **1008** with reason `"Invalid API key"` **without** sending `setupComplete`. |
 | `slow` | Text input, or first >= 3 audio chunks | Streams 25 audio chunks of 0.08 s each **every 80 ms (~2 s total)**; the first carries `outputTranscription: "Here is a slower response."`. Then sends `serverContent` with `turnComplete: true`, `interactionStatus: "IDLE"`. Use for Testing `AudioTrack` pacing, cancellation and turn timing. |
@@ -208,7 +208,7 @@ Additional checks:
 python3 -c "import glob,json; [json.load(open(p)) for p in glob.glob('tools/fixtures/*.json')]; print(len(glob.glob('tools/fixtures/*.json')), 'ok')"
 
 # JVM contract tests (run by the build/QA owner; workers do not run Gradle)
-./gradlew :app:testDebugUnitTest --tests "dev.skydive.android.protocol.ProtocolFixtureTest"
+./gradlew :app:testDebugUnitTest --tests "dev.droiddive.android.protocol.ProtocolFixtureTest"
 ```
 
 ### Verified results (2026-12-17)
