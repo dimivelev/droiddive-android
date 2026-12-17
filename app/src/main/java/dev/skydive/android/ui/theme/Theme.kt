@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * Skydive Android brand palette — "night dive / mission control".
+ * DroidDive Android brand palette — "night dive / mission control".
  *
  * Deep navy-black surfaces keep the screen calm; signal colors carry meaning:
  * - [Cyan]   live signal, agent presence, primary emphasis
@@ -312,11 +312,11 @@ val SkydiveShapes = Shapes(
 val SkydivePillShape = RoundedCornerShape(percent = 50)
 
 /**
- * Skydive Android theme.
+ * DroidDive Android theme.
  *
  * Dark-first ("night dive"): the default is [darkTheme] = true. Pass `darkTheme = false` for
  * the daylight scheme. Both schemes are complete Material 3 palettes, so standard Material
- * components pick up Skydive colors automatically.
+ * components pick up DroidDive colors automatically.
  */
 @Composable
 fun SkydiveTheme(

@@ -15,8 +15,8 @@ class SafetyPolicyTest {
     private val strict = SafetyPolicy(strict = true)
     private val relaxed = SafetyPolicy(strict = false)
 
-    private val passwordReason = "Skydive won't type into password fields. Please enter it yourself."
-    private val cardReason = "That looks like a payment card number. Skydive won't type card numbers."
+    private val passwordReason = "DroidDive won't type into password fields. Please enter it yourself."
+    private val cardReason = "That looks like a payment card number. DroidDive won't type card numbers."
     private val limitReason =
         "Tool call limit reached for this turn. Stop and tell the user what you completed."
 
@@ -185,12 +185,12 @@ class SafetyPolicyTest {
     fun checkActionDeniesBlockedPackageWithUserFacingReason() {
         assertDenied(
             strict.checkAction("com.android.settings", "tap"),
-            "Skydive won't use tap inside com.android.settings because it looks like a banking, " +
+            "DroidDive won't use tap inside com.android.settings because it looks like a banking, " +
                 "payment, password, or system-security app. Please do that step yourself.",
         )
         assertDenied(
             strict.checkAction("com.paypal.android.p2pmobile", "type_text"),
-            "Skydive won't use type_text inside com.paypal.android.p2pmobile because it looks like " +
+            "DroidDive won't use type_text inside com.paypal.android.p2pmobile because it looks like " +
                 "a banking, payment, password, or system-security app. Please do that step yourself.",
         )
     }
@@ -217,7 +217,7 @@ class SafetyPolicyTest {
         val decision = strict.checkTextInput("com.android.settings", "hello", false)
         assertTrue(decision is Decision.Deny)
         assertEquals(
-            "Skydive won't type inside com.android.settings because it looks like a banking, " +
+            "DroidDive won't type inside com.android.settings because it looks like a banking, " +
                 "payment, password, or system-security app. Please do that step yourself.",
             (decision as Decision.Deny).reason,
         )

@@ -13,6 +13,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -72,7 +73,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -83,7 +83,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.painterResource
 import androidx.core.content.ContextCompat
+import dev.skydive.android.R
 import dev.skydive.android.control.AgentAccessibilityService
 import dev.skydive.android.runtime.AgentPhase
 import dev.skydive.android.runtime.AgentUiState
@@ -214,7 +216,7 @@ fun hasNotificationPermission(context: Context): Boolean {
 fun hasOverlayPermission(context: Context): Boolean =
     runCatching { Settings.canDrawOverlays(context) }.getOrDefault(false)
 
-/** True when Skydive's accessibility service is enabled in system settings. */
+/** True when DroidDive's accessibility service is enabled in system settings. */
 fun hasAccessibilityEnabled(context: Context): Boolean =
     runCatching { AgentAccessibilityService.isEnabled(context) }.getOrDefault(false)
 
@@ -239,7 +241,7 @@ fun AgentPhase.isSessionActive(): Boolean =
         this == AgentPhase.SPEAKING
 
 /**
- * True when the round mic control should act as "Interrupt Skydive" instead of mute: the agent
+ * True when the round mic control should act as "Interrupt DroidDive" instead of mute: the agent
  * is audibly speaking, the mic is not muted, and no tool call is running. When this is false
  * (agent quiet / muted), the same control toggles mute/unmute.
  */
@@ -264,7 +266,7 @@ internal fun transcriptRoleColor(role: TranscriptRole): Color = when (role) {
 
 internal fun transcriptRoleLabel(role: TranscriptRole): String = when (role) {
     TranscriptRole.USER -> "YOU"
-    TranscriptRole.AGENT -> "SKYDIVE"
+    TranscriptRole.AGENT -> "DROIDDIVE"
     TranscriptRole.SYSTEM -> "SYSTEM"
     TranscriptRole.TOOL -> "TOOL"
 }
@@ -274,52 +276,17 @@ internal fun transcriptRoleLabel(role: TranscriptRole): String = when (role) {
 // ---------------------------------------------------------------------------------------------
 
 /**
- * Draws the Skydive parachute glyph centered at [center]. [span] is the approximate glyph
- * diameter in pixels.
- */
-internal fun DrawScope.drawParachuteMark(color: Color, center: Offset, span: Float) {
-    val s = span
-    val cx = center.x
-    val cy = center.y - s * 0.05f
-    val canopy = Path().apply {
-        moveTo(cx - s * 0.44f, cy + s * 0.02f)
-        cubicTo(
-            cx - s * 0.44f, cy - s * 0.44f,
-            cx + s * 0.44f, cy - s * 0.44f,
-            cx + s * 0.44f, cy + s * 0.02f,
-        )
-        quadraticTo(cx + s * 0.22f, cy + s * 0.12f, cx, cy - s * 0.02f)
-        quadraticTo(cx - s * 0.22f, cy + s * 0.12f, cx - s * 0.44f, cy + s * 0.02f)
-        close()
-    }
-    drawPath(canopy, color = color)
-    val lineWidth = s * 0.055f
-    val rigPoint = Offset(cx, cy + s * 0.36f)
-    drawLine(color, Offset(cx - s * 0.27f, cy + s * 0.07f), rigPoint, strokeWidth = lineWidth, cap = StrokeCap.Round)
-    drawLine(color, Offset(cx + s * 0.27f, cy + s * 0.07f), rigPoint, strokeWidth = lineWidth, cap = StrokeCap.Round)
-    drawLine(color, Offset(cx, cy), rigPoint, strokeWidth = lineWidth, cap = StrokeCap.Round)
-    drawCircle(color, radius = s * 0.075f, center = Offset(cx, cy + s * 0.42f))
-}
-
-/**
- * Rounded-square app mark with a flat parachute glyph on brand cyan (no gradients, no image
- * resources), matching the Skydive brand guide.
+ * DroidDive brand mark: the dive-helmet droid (off-white helmet, cyan goggle lenses and ear
+ * nubs, signal-orange plunge arrowhead) rendered from the shared vector drawable so the in-app
+ * mark always matches the launcher/notification icon. Tuned for dark navy surfaces.
  */
 @Composable
 fun BrandMark(modifier: Modifier = Modifier, size: Dp = 36.dp) {
-    val shape = RoundedCornerShape(size * 0.30f)
-    Canvas(
-        modifier = modifier
-            .size(size)
-            .clip(shape)
-            .background(SkydivePalette.Cyan),
-    ) {
-        drawParachuteMark(
-            color = SkydivePalette.OnCyan,
-            center = Offset(this.size.width / 2f, this.size.height / 2f + this.size.height * 0.02f),
-            span = this.size.minDimension * 0.68f,
-        )
-    }
+    Image(
+        painter = painterResource(id = R.drawable.ic_droiddive_mark),
+        contentDescription = null,
+        modifier = modifier.size(size),
+    )
 }
 
 /** Small rounded status pill with optional leading/trailing icons. */
@@ -403,7 +370,8 @@ fun StatusOrb(
         pulse = 0f
     }
 
-    Canvas(modifier = modifier.size(208.dp)) {
+    Box(modifier = modifier.size(208.dp), contentAlignment = Alignment.Center) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
         val center = Offset(size.width / 2f, size.height / 2f)
         val radius = size.minDimension / 2f
 
@@ -459,11 +427,12 @@ fun StatusOrb(
             style = Stroke(width = 1.5.dp.toPx()),
         )
 
-        // Parachute glyph.
-        drawParachuteMark(
-            color = lerp(Color.White, accent, 0.28f),
-            center = center,
-            span = coreRadius * 0.98f,
+        }
+        // DroidDive dive-helmet mark at the center of the orb.
+        Image(
+            painter = painterResource(id = R.drawable.ic_droiddive_mark),
+            contentDescription = null,
+            modifier = Modifier.size(124.dp),
         )
     }
 }
@@ -806,7 +775,7 @@ fun PrerequisiteCard(
  * when no key is stored). Active: round mic control + red "End Session" button.
  *
  * [interruptMode] (see [isSpeakingInterrupt]) turns the round mic control into "Interrupt
- * Skydive" while agent audio plays: the icon becomes a stop square and [onToggleMute] still
+ * DroidDive" while agent audio plays: the icon becomes a stop square and [onToggleMute] still
  * goes through the same `AgentForegroundService.toggleMute` action, which the session maps to
  * interrupt-while-speaking / mute-toggle-when-quiet. Muted state always wins visually.
  */
@@ -879,12 +848,12 @@ fun ControlBar(
             else -> MicIcon
         }
         val buttonDescription = when {
-            interrupt -> "Interrupt Skydive"
+            interrupt -> "Interrupt DroidDive"
             micMuted -> "Unmute microphone"
             else -> "Mute microphone"
         }
         val hint = when {
-            interrupt -> "Tap to interrupt Skydive while it speaks; when quiet, it mutes or unmutes."
+            interrupt -> "Tap to interrupt DroidDive while it speaks; when quiet, it mutes or unmutes."
             micMuted -> "Microphone muted — tap to unmute, or type below."
             else -> null
         }

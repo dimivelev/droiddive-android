@@ -13,7 +13,7 @@ enum class ThinkingLevel {
 }
 
 /**
- * User-configurable Skydive settings.
+ * User-configurable DroidDive settings.
  *
  * Defaults are the safe product defaults: official `gemini-4-live` model, 1 FPS screen frames at
  * JPEG quality 70 / long side 1280 (higher-fidelity frames for better tap/vision accuracy),
@@ -35,7 +35,7 @@ data class AppSettings(
     val hapticFeedback: Boolean = true,
 ) {
     companion object {
-        /** The only model path supported by Skydive (sent over Live API as `models/gemini-4-live`). */
+        /** The only model path supported by DroidDive (sent over Live API as `models/gemini-4-live`). */
         const val DEFAULT_MODEL: String = "gemini-4-live"
         const val DEFAULT_VOICE: String = "Zephyr"
 

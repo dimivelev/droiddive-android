@@ -33,7 +33,7 @@ import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * W20: foreground service that owns a live Skydive session.
+ * W20: foreground service that owns a live DroidDive session.
  *
  * Lifecycle:
  * - `ACTION_START`: enters the foreground immediately with a CONNECTING notification
@@ -533,7 +533,7 @@ class AgentForegroundService : Service() {
         private const val ERROR_NO_API_KEY = "Add your Gemini API key in Settings first."
         private const val ERROR_GENERIC_START = "Could not start live session. Please try again."
         private const val ERROR_START_BACKGROUND =
-            "Could not start live session. Open Skydive and tap Go Live again."
+            "Could not start live session. Open DroidDive and tap Go Live again."
 
         /** Starts a live session from a foreground Activity after MediaProjection consent. */
         fun start(context: Context, resultCode: Int, data: Intent) {

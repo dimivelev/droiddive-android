@@ -3,7 +3,7 @@ package dev.skydive.android.control
 import java.util.Locale
 
 /**
- * Pure-Kotlin safety policy for Skydive (no Android imports).
+ * Pure-Kotlin safety policy for DroidDive (no Android imports).
  *
  * Decisions are enforced in code, independent of the model prompt. [strict] mode enables the
  * package blocklist and payment-card detection; password-field protection, text length limits
@@ -65,7 +65,7 @@ class SafetyPolicy(val strict: Boolean = true) {
     fun checkAction(packageName: String?, action: String): Decision {
         if (isBlockedPackage(packageName)) {
             return Decision.Deny(
-                "Skydive won't use $action inside $packageName because it looks like a banking, " +
+                "DroidDive won't use $action inside $packageName because it looks like a banking, " +
                     "payment, password, or system-security app. Please do that step yourself.",
             )
         }
@@ -76,20 +76,20 @@ class SafetyPolicy(val strict: Boolean = true) {
     fun checkTextInput(packageName: String?, text: String, isPasswordField: Boolean): Decision {
         // Password fields are NEVER typed into, regardless of strict mode or package.
         if (isPasswordField) {
-            return Decision.Deny("Skydive won't type into password fields. Please enter it yourself.")
+            return Decision.Deny("DroidDive won't type into password fields. Please enter it yourself.")
         }
         if (isBlockedPackage(packageName)) {
             return Decision.Deny(
-                "Skydive won't type inside $packageName because it looks like a banking, payment, " +
+                "DroidDive won't type inside $packageName because it looks like a banking, payment, " +
                     "password, or system-security app. Please do that step yourself.",
             )
         }
         if (strict && containsPaymentCardNumber(text)) {
-            return Decision.Deny("That looks like a payment card number. Skydive won't type card numbers.")
+            return Decision.Deny("That looks like a payment card number. DroidDive won't type card numbers.")
         }
         if (text.length > MAX_TEXT_LENGTH) {
             return Decision.Deny(
-                "Text is too long. Skydive can type at most $MAX_TEXT_LENGTH characters at once.",
+                "Text is too long. DroidDive can type at most $MAX_TEXT_LENGTH characters at once.",
             )
         }
         return Decision.Allow

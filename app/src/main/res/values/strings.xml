@@ -1,32 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <string name="app_name">Skydive</string>
+    <string name="app_name">DroidDive</string>
 
     <!-- Accessibility service disclosure shown in Android Accessibility settings. -->
-    <string name="accessibility_service_label">Skydive</string>
-    <string name="accessibility_service_description">Skydive reads the text and controls on your screen and can capture the app window (a screenshot, on Android 14+) to understand what you are looking at while a live session is active. It can also tap, swipe, scroll, type, and open apps for you. This only happens while you have started a live session and given your permission. Skydive never accepts permission, payment, or system dialogs automatically, and you can stop it at any time from the floating HUD or notification.</string>
+    <string name="accessibility_service_label">DroidDive</string>
+    <string name="accessibility_service_description">DroidDive reads the text and controls on your screen and can capture the app window (a screenshot, on Android 14+) to understand what you are looking at while a live session is active. It can also tap, swipe, scroll, type, and open apps for you. This only happens while you have started a live session and given your permission. DroidDive never accepts permission, payment, or system dialogs automatically, and you can stop it at any time from the floating HUD or notification.</string>
     <!-- Alias kept for documentation and spec references. -->
     <string name="accessibility_desc">@string/accessibility_service_description</string>
 
     <!-- Foreground service notification channel. -->
     <string name="notification_channel_name">Live session</string>
-    <string name="notification_channel_description">Shows when Skydive is live, with controls to mute the microphone or stop the session.</string>
+    <string name="notification_channel_description">Shows when DroidDive is live, with controls to mute the microphone or stop the session.</string>
     <string name="notification_channel_desc">@string/notification_channel_description</string>
 
     <!-- Foreground service notification content and actions. -->
-    <string name="notification_title">Skydive is live</string>
-    <string name="notification_title_connecting">Starting Skydive…</string>
-    <string name="notification_title_error">Skydive needs attention</string>
+    <string name="notification_title">DroidDive is live</string>
+    <string name="notification_title_connecting">Starting DroidDive…</string>
+    <string name="notification_title_error">DroidDive needs attention</string>
     <string name="notification_text_live">Listening and sharing your screen with Gemini.</string>
     <string name="notification_text_connecting">Connecting to Gemini Live…</string>
     <string name="notification_text_muted">Microphone muted. Screen sharing continues.</string>
-    <string name="notification_text_error">The live session stopped. Open Skydive for details.</string>
+    <string name="notification_text_error">The live session stopped. Open DroidDive for details.</string>
     <string name="notification_text_stopped">Session ended.</string>
     <string name="notification_action_stop">Stop</string>
     <string name="notification_action_mute">Mute</string>
     <string name="notification_action_unmute">Unmute</string>
-    <string name="notification_action_open">Open Skydive</string>
+    <string name="notification_action_open">Open DroidDive</string>
 
     <!-- Floating HUD labels. -->
     <string name="hud_state_idle">Idle</string>
@@ -38,7 +38,7 @@
     <string name="hud_action_stop">Stop</string>
     <string name="hud_action_mute">Mute</string>
     <string name="hud_action_unmute">Unmute</string>
-    <string name="hud_action_open_app">Open Skydive</string>
+    <string name="hud_action_open_app">Open DroidDive</string>
     <string name="hud_protected_screen">Protected screen — not sharing or acting.</string>
 
 </resources>

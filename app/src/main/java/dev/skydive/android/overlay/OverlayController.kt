@@ -27,7 +27,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 /**
- * Owns the two `TYPE_APPLICATION_OVERLAY` windows used by Skydive:
+ * Owns the two `TYPE_APPLICATION_OVERLAY` windows used by DroidDive:
  *
  * 1. **Ink overlay** (added lazily by [showInk] / [addInk] / [addRipple]): full-screen,
  *    non-touchable, non-focusable canvas that draws annotations and tap ripples. Its window alpha
@@ -66,7 +66,7 @@ class OverlayController(
     }
 
     companion object {
-        private const val TAG = "SkydiveOverlay"
+        private const val TAG = "DroidDiveOverlay"
 
         /** Maximum persistent ink shapes cached by the controller (oldest dropped first). */
         const val MAX_INK_SHAPES: Int = 20
@@ -580,7 +580,7 @@ class OverlayController(
         )
         params.gravity = Gravity.TOP or Gravity.START
         applyCutoutMode(params)
-        params.title = "Skydive HUD"
+        params.title = "DroidDive HUD"
         params.alpha = 1f
         if (hudHasPosition) {
             params.x = hudX
@@ -653,7 +653,7 @@ class OverlayController(
         )
         params.gravity = Gravity.TOP or Gravity.START
         applyCutoutMode(params)
-        params.title = "Skydive Ink"
+        params.title = "DroidDive Ink"
         // Android 12+ untrusted-touch rule: a non-touchable overlay with alpha > 0.8 blocks touches
         // to apps underneath even with FLAG_NOT_TOUCHABLE. Stay at/below the max obscuring opacity.
         params.alpha = safeInkWindowAlpha()

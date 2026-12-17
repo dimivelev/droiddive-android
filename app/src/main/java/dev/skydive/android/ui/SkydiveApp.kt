@@ -138,7 +138,7 @@ fun SkydiveApp() {
             }
         } else {
             // User dismissed or declined the system screen-sharing dialog.
-            guidance = "Screen sharing is needed so Skydive can see what you're working on. Tap Go Live when you're ready."
+            guidance = "Screen sharing is needed so DroidDive can see what you're working on. Tap Go Live when you're ready."
         }
     }
 
@@ -240,7 +240,7 @@ fun SkydiveApp() {
                 // Fall through to the next, less specific settings destination.
             }
         }
-        guidance = "Couldn't open overlay settings. Open Settings › Apps › Skydive › Display over other apps."
+        guidance = "Couldn't open overlay settings. Open Settings › Apps › DroidDive › Display over other apps."
     }
 
     fun openAccessibilitySettings() {
@@ -253,7 +253,7 @@ fun SkydiveApp() {
         try {
             context.startActivity(Intent(Settings.ACTION_SETTINGS))
         } catch (_: Exception) {
-            guidance = "Couldn't open Accessibility settings. Open Settings › Accessibility › Skydive manually."
+            guidance = "Couldn't open Accessibility settings. Open Settings › Accessibility › DroidDive manually."
         }
     }
 

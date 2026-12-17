@@ -45,7 +45,7 @@ import kotlin.math.roundToInt
  * Captures the visible app windows through `AccessibilityService.takeScreenshotOfWindow` (API 34+)
  * and composites them onto a black full-display-aspect canvas.
  *
- * This path never touches Skydive's HUD or ink overlay views, so they are not hidden or mirrored
+ * This path never touches DroidDive's HUD or ink overlay views, so they are not hidden or mirrored
  * into captured frames. Own windows (package match or HUD/ink titles), accessibility/magnification
  * overlays, split-screen dividers and window-control windows are excluded. The caller should fall
  * back to MediaProjection whenever [isAvailable] is false or [captureFrame] returns `null`.
@@ -385,7 +385,7 @@ class AccessibilityWindowCapturer(
             type == AccessibilityWindowInfo.TYPE_WINDOW_CONTROL
 
     /**
-     * `TYPE_APPLICATION_OVERLAY` windows (Skydive HUD/ink and third-party overlays) are reported
+     * `TYPE_APPLICATION_OVERLAY` windows (DroidDive HUD/ink and third-party overlays) are reported
      * as `TYPE_SYSTEM`, so filter by known own titles and by root package as well as window type.
      */
     private fun isOwnWindow(window: AccessibilityWindowInfo, ownPackage: String?): Boolean {
@@ -842,8 +842,8 @@ class AccessibilityWindowCapturer(
         const val FALLBACK_DISPLAY_WIDTH = 1080
         const val FALLBACK_DISPLAY_HEIGHT = 1920
         const val ASPECT_TOLERANCE = 0.01
-        const val OWN_HUD_TITLE = "Skydive HUD"
-        const val OWN_INK_TITLE = "Skydive Ink"
+        const val OWN_HUD_TITLE = "DroidDive HUD"
+        const val OWN_INK_TITLE = "DroidDive Ink"
         const val LOCAL_ERROR_TIMEOUT = -1
         const val LOCAL_ERROR_CONVERT = -2
         const val LOCAL_ERROR_CALL = -3

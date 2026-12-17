@@ -899,7 +899,7 @@ class AgentSession(
                         "The session timed out after a quiet spell. Tap Go Live to start again."
                     lower.contains("key") || lower.contains("auth") || lower.contains("permission") ||
                         lower.contains("forbidden") || lower.contains("denied") ->
-                        "Your API key isn't working. Update it in Skydive."
+                        "Your API key isn't working. Update it in DroidDive."
                     reason.isNotEmpty() -> "The session was closed by Gemini: ${reason.take(MAX_REASON_CHARS)}"
                     else -> "The session was closed by Gemini. Tap Go Live to start again."
                 }

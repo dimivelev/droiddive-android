@@ -682,7 +682,7 @@ class AndroidScreenController(
     private fun actionDenied(packageName: String?, action: String): ToolResult? {
         if (safety.strict && packageName.isNullOrBlank()) {
             return ToolResult.failure(
-                "Skydive couldn't verify which app is on screen, so it won't $action. " +
+                "DroidDive couldn't verify which app is on screen, so it won't $action. " +
                     "Bring the app to the foreground and try again.",
             )
         }
@@ -870,7 +870,7 @@ class AndroidScreenController(
 
     companion object {
         const val MSG_ACCESSIBILITY_DISABLED =
-            "Accessibility service is not enabled. Ask the user to enable Skydive in " +
+            "Accessibility service is not enabled. Ask the user to enable DroidDive in " +
                 "Settings > Accessibility."
         const val MSG_OVERLAY_UNAVAILABLE = "Overlay not available"
 

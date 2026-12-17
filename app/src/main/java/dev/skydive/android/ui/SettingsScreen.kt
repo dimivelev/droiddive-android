@@ -75,7 +75,7 @@ import dev.skydive.android.data.SettingsValidation
 import dev.skydive.android.data.ThinkingLevel
 import kotlin.math.roundToInt
 
-private const val APP_VERSION = "0.1.0-alpha.2"
+private const val APP_VERSION = "0.1.0-alpha.3"
 private const val AI_STUDIO_URL = "https://aistudio.google.com/apikey"
 
 /** Fallback used only if [SettingsValidation.VOICES] is somehow empty. */
@@ -86,7 +86,7 @@ private val FALLBACK_VOICES =
 private val FRAME_SIZE_OPTIONS = listOf(768, 1024, 1280)
 
 /**
- * Full-screen Settings UI for Skydive.
+ * Full-screen Settings UI for DroidDive.
  *
  * Renders directly on the outer [MaterialTheme] (dark premium Material 3) and owns its own
  * status/navigation/IME insets so it can be hosted from any navigation host.
@@ -570,7 +570,7 @@ fun SettingsScreen(
                 )
 
                 Text(
-                    text = "Android 14+: with Accessibility enabled, screen frames exclude the Skydive HUD (no flicker). After updating the app, toggle Accessibility off/on once so Skydive can refresh its capture capability; older Android versions keep the HUD visible in frames.",
+                    text = "Android 14+: with Accessibility enabled, screen frames exclude the DroidDive HUD (no flicker). After updating the app, toggle Accessibility off/on once so DroidDive can refresh its capture capability; older Android versions keep the HUD visible in frames.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -591,7 +591,7 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.error.copy(alpha = 0.12f),
                     ) {
                         Text(
-                            text = "Strict safety is off. Skydive may interact with sensitive apps and type sensitive text. Turn it back on unless you have a specific reason.",
+                            text = "Strict safety is off. DroidDive may interact with sensitive apps and type sensitive text. Turn it back on unless you have a specific reason.",
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -606,7 +606,7 @@ fun SettingsScreen(
                     color = MaterialTheme.colorScheme.surfaceContainerHighest,
                 ) {
                     Text(
-                        text = "Skydive still sends screen/audio to Google while live.",
+                        text = "DroidDive still sends screen/audio to Google while live.",
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -667,7 +667,7 @@ fun SettingsScreen(
                     )
                 }
                 Text(
-                    text = "Skydive Android is open source. It runs Gemini 4 Live directly on your phone.",
+                    text = "DroidDive Android is open source. It runs Gemini 4 Live directly on your phone.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -722,7 +722,7 @@ fun SettingsScreen(
             title = { Text("Remove saved API key?") },
             text = {
                 Text(
-                    "Skydive won't be able to connect to Gemini Live until you add a key again. " +
+                    "DroidDive won't be able to connect to Gemini Live until you add a key again. " +
                         "The saved key will be deleted from this device."
                 )
             },

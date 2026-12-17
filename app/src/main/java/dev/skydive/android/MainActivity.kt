@@ -10,10 +10,10 @@ import dev.skydive.android.ui.SkydiveApp
 import dev.skydive.android.ui.theme.SkydiveTheme
 
 /**
- * Single activity for Skydive.
+ * Single activity for DroidDive.
  *
  * The activity itself is intentionally thin: it enables edge-to-edge drawing (required from
- * Android 15 / targetSdk 35+), applies the dark system-bar style used by the Skydive theme, and
+ * Android 15 / targetSdk 35+), applies the dark system-bar style used by the DroidDive theme, and
  * hosts [SkydiveApp]. All permission/consent launchers live in the Compose tree
  * (see `ui/SkydiveApp.kt`) so they survive configuration changes via `rememberLauncherForActivityResult`.
  */

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  DroidDive standalone brand mark (no background plate, transparent, centred).
+  108x108 viewport; same geometry as ic_launcher_foreground scaled x1.5 about the mark
+  centre (54,55.6) -> (54,54), so it fills ~80-90% of the box and reads crisply at 36dp.
+  Tuned for dark/ink surfaces (off-white + cyan + orange on navy); on light surfaces place
+  it on an Ink or primary-container chip.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Goggle-strap ears / droid ear nubs (cyan) -->
+    <path
+        android:fillColor="#FF5EE7F7"
+        android:pathData="M15.15,34.72 H20.85 A3.38,3.38 0 0 1 20.85,41.47 H15.15 A3.38,3.38 0 0 1 15.15,34.72 Z" />
+    <path
+        android:fillColor="#FF5EE7F7"
+        android:pathData="M87.15,34.72 H92.85 A3.38,3.38 0 0 1 92.85,41.47 H87.15 A3.38,3.38 0 0 1 87.15,34.72 Z" />
+
+    <!-- Helmet shell with transparent visor slot (evenOdd hole) -->
+    <path
+        android:fillColor="#FFF2F6FF"
+        android:fillType="evenOdd"
+        android:pathData="M43.5,8.1 H64.5 A27,27 0 0 1 91.5,35.1 V38.1 A27,27 0 0 1 64.5,65.1 H43.5 A27,27 0 0 1 16.5,38.1 V35.1 A27,27 0 0 1 43.5,8.1 Z M36.75,25.35 H71.25 A12.75,12.75 0 0 1 84,38.1 A12.75,12.75 0 0 1 71.25,50.85 H36.75 A12.75,12.75 0 0 1 24,38.1 A12.75,12.75 0 0 1 36.75,25.35 Z" />
+
+    <!-- Goggle lens, left (cyan) -->
+    <path
+        android:fillColor="#FF5EE7F7"
+        android:pathData="M39.38,30.22 H44.62 A6.75,6.75 0 0 1 51.38,36.97 V39.22 A6.75,6.75 0 0 1 44.62,45.97 H39.38 A6.75,6.75 0 0 1 32.62,39.22 V36.97 A6.75,6.75 0 0 1 39.38,30.22 Z" />
+
+    <!-- Goggle lens, right (cyan) -->
+    <path
+        android:fillColor="#FF5EE7F7"
+        android:pathData="M63.38,30.22 H68.62 A6.75,6.75 0 0 1 75.38,36.97 V39.22 A6.75,6.75 0 0 1 68.62,45.97 H63.38 A6.75,6.75 0 0 1 56.62,39.22 V36.97 A6.75,6.75 0 0 1 63.38,30.22 Z" />
+
+    <!-- Orange plunge arrowhead -->
+    <path
+        android:fillColor="#FFFF8A4C"
+        android:pathData="M10.8,64.35 C24,73.35 39,78.6 54,78.6 C69,78.6 84,73.35 97.2,64.35 C88.5,77.85 73.5,91.35 54,99.9 C34.5,91.35 19.5,77.85 10.8,64.35 Z" />
+</vector>

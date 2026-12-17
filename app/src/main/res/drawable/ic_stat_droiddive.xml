@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  DroidDive notification status-bar icon (24x24, white alpha silhouette only).
+  Simplified Dive Helmet Droid: rounded helmet with two goggle lenses floating in a transparent
+  visor slot (evenOdd), ear nubs, and a bold plunge arrowhead beneath. Bold shapes and open
+  negative space keep it legible at 24dp.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+
+    <!-- Ear nubs / goggle-strap bumps -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M2.45,8.5 A1.45,1.45 0 1 1 5.35,8.5 A1.45,1.45 0 1 1 2.45,8.5 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M18.65,8.5 A1.45,1.45 0 1 1 21.55,8.5 A1.45,1.45 0 1 1 18.65,8.5 Z" />
+
+    <!-- Helmet shell (x 4.2..19.8, y 2.8..14.2, r 5.2) with transparent visor slot -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M9.4,2.8 H14.6 A5.2,5.2 0 0 1 19.8,8 V9 A5.2,5.2 0 0 1 14.6,14.2 H9.4 A5.2,5.2 0 0 1 4.2,9 V8 A5.2,5.2 0 0 1 9.4,2.8 Z M8.6,5.9 H15.4 A2.6,2.6 0 0 1 18,8.5 A2.6,2.6 0 0 1 15.4,11.1 H8.6 A2.6,2.6 0 0 1 6,8.5 A2.6,2.6 0 0 1 8.6,5.9 Z" />
+
+    <!-- Goggle lens, left -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M8.75,7.1 H9.95 A1.2,1.2 0 0 1 11.15,8.3 V8.7 A1.2,1.2 0 0 1 9.95,9.9 H8.75 A1.2,1.2 0 0 1 7.55,8.7 V8.3 A1.2,1.2 0 0 1 8.75,7.1 Z" />
+
+    <!-- Goggle lens, right -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M14.05,7.1 H15.25 A1.2,1.2 0 0 1 16.45,8.3 V8.7 A1.2,1.2 0 0 1 15.25,9.9 H14.05 A1.2,1.2 0 0 1 12.85,8.7 V8.3 A1.2,1.2 0 0 1 14.05,7.1 Z" />
+
+    <!-- Plunge arrowhead (wing tips 2.5,13.3 / 21.5,13.3; point 12,21.5) -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M2.5,13.3 C5.0,15.2 8.4,16.7 12,16.7 C15.6,16.7 19.0,15.2 21.5,13.3 C19.7,16.0 16.8,18.8 12,21.5 C7.2,18.8 4.3,16.0 2.5,13.3 Z" />
+</vector>

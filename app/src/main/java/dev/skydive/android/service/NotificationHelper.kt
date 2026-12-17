@@ -22,7 +22,7 @@ import dev.skydive.android.runtime.AgentUiState
  *   captions and errors are not exposed on the lock screen.
  * - All visible notification strings are self-contained constants (no string-resource
  *   dependency, so a missing/renamed resource can never break the FGS start path). The only
- *   resource reference is the status-bar icon `R.drawable.ic_stat_skydive`.
+ *   resource reference is the status-bar icon `R.drawable.ic_stat_droiddive`.
  * - Notification text is sanitized: API-key-shaped substrings and `key=...` patterns are
  *   redacted, newlines collapsed, and lengths capped.
  * - Mute/stop actions target [AgentForegroundService] via `PendingIntent.getService` with
@@ -47,21 +47,24 @@ class NotificationHelper(private val context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = notificationManager ?: return
         try {
-            if (manager.getNotificationChannel(CHANNEL_ID) != null) return
-            val channel =
-                NotificationChannel(
-                    CHANNEL_ID,
-                    CHANNEL_NAME,
-                    NotificationManager.IMPORTANCE_LOW,
-                ).apply {
-                    description = CHANNEL_DESCRIPTION
-                    setShowBadge(false)
-                    lockscreenVisibility = Notification.VISIBILITY_PRIVATE
-                    setSound(null, null)
-                    enableVibration(false)
-                    enableLights(false)
-                }
-            manager.createNotificationChannel(channel)
+            if (manager.getNotificationChannel(CHANNEL_ID) == null) {
+                val channel =
+                    NotificationChannel(
+                        CHANNEL_ID,
+                        CHANNEL_NAME,
+                        NotificationManager.IMPORTANCE_LOW,
+                    ).apply {
+                        description = CHANNEL_DESCRIPTION
+                        setShowBadge(false)
+                        lockscreenVisibility = Notification.VISIBILITY_PRIVATE
+                        setSound(null, null)
+                        enableVibration(false)
+                        enableLights(false)
+                    }
+                manager.createNotificationChannel(channel)
+            }
+            // Remove the legacy pre-rename channel so notification settings show only DroidDive.
+            manager.deleteNotificationChannel(LEGACY_CHANNEL_ID)
         } catch (_: RuntimeException) {
             // Channel creation is best-effort; the notification will still post on API < 26
             // and on API 26+ the system tolerates a missing channel for foreground services.
@@ -89,7 +92,7 @@ class NotificationHelper(private val context: Context) {
 
         val builder =
             NotificationCompat.Builder(appContext, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_stat_skydive)
+                .setSmallIcon(R.drawable.ic_stat_droiddive)
                 .setColor(ACCENT_COLOR)
                 .setContentTitle(title)
                 .setContentText(text)
@@ -132,12 +135,12 @@ class NotificationHelper(private val context: Context) {
 
     private fun titleFor(phase: AgentPhase): String =
         when (phase) {
-            AgentPhase.CONNECTING -> "Skydive · Connecting…"
-            AgentPhase.LIVE -> "Skydive is live"
-            AgentPhase.THINKING -> "Skydive · Working on it…"
-            AgentPhase.SPEAKING -> "Skydive is speaking"
-            AgentPhase.ERROR -> "Skydive · Needs attention"
-            AgentPhase.IDLE -> "Skydive"
+            AgentPhase.CONNECTING -> "DroidDive · Connecting…"
+            AgentPhase.LIVE -> "DroidDive is live"
+            AgentPhase.THINKING -> "DroidDive · Working on it…"
+            AgentPhase.SPEAKING -> "DroidDive is speaking"
+            AgentPhase.ERROR -> "DroidDive · Needs attention"
+            AgentPhase.IDLE -> "DroidDive"
         }
 
     private fun contentTextFor(state: AgentUiState): String {
@@ -159,11 +162,12 @@ class NotificationHelper(private val context: Context) {
 
     companion object {
         const val NOTIFICATION_ID: Int = 4201
-        const val CHANNEL_ID: String = "skydive_live"
+        const val CHANNEL_ID: String = "droiddive_live"
+        private const val LEGACY_CHANNEL_ID: String = "skydive_live"
 
-        private const val CHANNEL_NAME: String = "Skydive live session"
+        private const val CHANNEL_NAME: String = "DroidDive live session"
         private const val CHANNEL_DESCRIPTION: String =
-            "Shows when Skydive is live, with controls to mute the microphone or stop the session."
+            "Shows when DroidDive is live, with controls to mute the microphone or stop the session."
 
         private const val REQUEST_CONTENT: Int = 100
         private const val REQUEST_TOGGLE_MUTE: Int = 101

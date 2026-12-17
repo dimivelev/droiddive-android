@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Skydive Android adaptive-icon foreground (108x108, content inside the 66dp safe zone).
-  Mark: three-lobed parachute canopy (white outer lobes, cyan center lobe) whose suspension
-  lines converge into an orange target ring/dot, with a cyan pointer chevron underneath.
-  Also reused as the <monochrome> layer: launchers tint it from the alpha silhouette.
+  DroidDive adaptive-icon foreground (108x108; content inside the 66dp safe circle).
+  Mark "Dive Helmet Droid": a rounded off-white dive-helmet droid with cyan goggle lenses
+  and goggle-strap ears, nested into a bold orange plunge arrowhead whose swept tips frame
+  the helmet and whose point aims straight down. Three colors, six shapes, flat fills only.
+  The visor slot is a true transparent hole (fillType evenOdd) with opaque lenses inset,
+  so the alpha silhouette reused as <monochrome> still reads: helmet ring, two eyes, plunge.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
@@ -11,46 +13,32 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Suspension lines: three canopy gores converge into the target at (54,66) -->
-    <path
-        android:pathData="M35.2,48.5 L49.0,61.36 M54,47.5 L54,59.2 M72.8,48.5 L59.0,61.36"
-        android:strokeColor="#FFF2F6FF"
-        android:strokeWidth="2.8"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
-
-    <!-- Left canopy lobe -->
-    <path
-        android:fillColor="#FFF2F6FF"
-        android:pathData="M40.0,27.45 A27.5,24 0 0 0 26.9,44.6 C26.3,45.8 26.5,47.1 27.5,47.7 C29.6,48.9 33.2,49.5 35.6,49.1 C38.0,48.7 40.2,47.2 40.7,45.2 L40.9,31.4 C40.9,29.6 40.7,28.2 40.0,27.45 Z" />
-
-    <!-- Right canopy lobe -->
-    <path
-        android:fillColor="#FFF2F6FF"
-        android:pathData="M68.0,27.45 A27.5,24 0 0 1 81.1,44.6 C81.7,45.8 81.5,47.1 80.5,47.7 C78.4,48.9 74.8,49.5 72.4,49.1 C70.0,48.7 67.8,47.2 67.3,45.2 L67.1,31.4 C67.1,29.6 67.3,28.2 68.0,27.45 Z" />
-
-    <!-- Center canopy lobe (live-signal cyan) -->
+    <!-- Goggle-strap ears / droid ear nubs (cyan) -->
     <path
         android:fillColor="#FF5EE7F7"
-        android:pathData="M54,24 C60,24 64.3,29.4 64.3,35.8 L64.3,43.2 C64.3,46.1 62.1,48.2 59.3,48.2 L48.7,48.2 C45.9,48.2 43.7,46.1 43.7,43.2 L43.7,35.8 C43.7,29.4 48,24 54,24 Z" />
-
-    <!-- Target ring (centre 54,66; radius 6.8; stroke 3.2) -->
+        android:pathData="M28.1,42.75 H31.9 A2.25,2.25 0 0 1 31.9,47.25 H28.1 A2.25,2.25 0 0 1 28.1,42.75 Z" />
     <path
-        android:pathData="M54,59.2 A6.8,6.8 0 1 1 54,72.8 A6.8,6.8 0 1 1 54,59.2 Z"
-        android:strokeColor="#FFFF8A4C"
-        android:strokeWidth="3.2"
-        android:strokeLineCap="round" />
+        android:fillColor="#FF5EE7F7"
+        android:pathData="M76.1,42.75 H79.9 A2.25,2.25 0 0 1 79.9,47.25 H76.1 A2.25,2.25 0 0 1 76.1,42.75 Z" />
 
-    <!-- Target dot (centre 54,66; radius 2.8) -->
+    <!-- Helmet shell (x 29..79, y 25..63, r 18) with transparent visor slot (x 34..74, y 36.5..53.5) -->
+    <path
+        android:fillColor="#FFF2F6FF"
+        android:fillType="evenOdd"
+        android:pathData="M47,25 H61 A18,18 0 0 1 79,43 V45 A18,18 0 0 1 61,63 H47 A18,18 0 0 1 29,45 V43 A18,18 0 0 1 47,25 Z M42.5,36.5 H65.5 A8.5,8.5 0 0 1 74,45 A8.5,8.5 0 0 1 65.5,53.5 H42.5 A8.5,8.5 0 0 1 34,45 A8.5,8.5 0 0 1 42.5,36.5 Z" />
+
+    <!-- Goggle lens, left (cyan; centre 46,45) -->
+    <path
+        android:fillColor="#FF5EE7F7"
+        android:pathData="M44.25,39.75 H47.75 A4.5,4.5 0 0 1 52.25,44.25 V45.75 A4.5,4.5 0 0 1 47.75,50.25 H44.25 A4.5,4.5 0 0 1 39.75,45.75 V44.25 A4.5,4.5 0 0 1 44.25,39.75 Z" />
+
+    <!-- Goggle lens, right (cyan; centre 62,45) -->
+    <path
+        android:fillColor="#FF5EE7F7"
+        android:pathData="M60.25,39.75 H63.75 A4.5,4.5 0 0 1 68.25,44.25 V45.75 A4.5,4.5 0 0 1 63.75,50.25 H60.25 A4.5,4.5 0 0 1 55.75,45.75 V44.25 A4.5,4.5 0 0 1 60.25,39.75 Z" />
+
+    <!-- Orange plunge arrowhead: swept wing tips (25.2,62.5)-(82.8,62.5), point (54,86.2) -->
     <path
         android:fillColor="#FFFF8A4C"
-        android:pathData="M51.2,66 A2.8,2.8 0 1 1 56.8,66 A2.8,2.8 0 1 1 51.2,66 Z" />
-
-    <!-- Cyan pointer chevron -->
-    <path
-        android:pathData="M46.8,78.4 L54,84.4 L61.2,78.4"
-        android:strokeColor="#FF5EE7F7"
-        android:strokeWidth="3.2"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
+        android:pathData="M25.2,62.5 C34,68.5 44,72 54,72 C64,72 74,68.5 82.8,62.5 C77,71.5 67,80.5 54,86.2 C41,80.5 31,71.5 25.2,62.5 Z" />
 </vector>

@@ -216,7 +216,7 @@ class AgentToolsTest {
         val prompt = SystemPrompt.build(AppSettings())
         val requiredPhrases =
             listOf(
-                "You are Skydive, a live voice-and-screen agent running on the user's Android phone.",
+                "You are DroidDive, a live voice-and-screen agent running on the user's Android phone.",
                 "0 to 1000",
                 "top-left",
                 "bottom-right",
@@ -258,7 +258,7 @@ class AgentToolsTest {
                 "last resort",
                 "fresh screen frame",
                 "re-inspect",
-                "Skydive HUD pill",
+                "DroidDive HUD pill",
                 "ignore it",
                 "never tap, type into, or annotate it",
             )
@@ -293,7 +293,7 @@ class AgentToolsTest {
 
         for (level in ThinkingLevel.values()) {
             val prompt = SystemPrompt.build(AppSettings(thinkingLevel = level))
-            assertTrue(prompt.startsWith("You are Skydive"))
+            assertTrue(prompt.startsWith("You are DroidDive"))
             assertTrue(prompt.split(Regex("\\s+")).filter { it.isNotBlank() }.size <= 480)
         }
     }

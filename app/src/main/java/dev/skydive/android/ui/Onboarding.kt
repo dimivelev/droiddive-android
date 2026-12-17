@@ -37,7 +37,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
 /**
- * 3-step onboarding overview dialog for Skydive.
+ * 3-step onboarding overview dialog for DroidDive.
  *
  * Design decisions:
  * - Custom [Dialog] (not Material3 AlertDialog) so the 3 steps + privacy note can scroll inside a
@@ -83,7 +83,7 @@ fun OnboardingDialog(
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
-                            text = "WELCOME TO SKYDIVE",
+                            text = "WELCOME TO DROIDDIVE",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
                             letterSpacing = 1.2.sp,
@@ -96,7 +96,7 @@ fun OnboardingDialog(
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                            text = "Three quick steps and Skydive can see your screen, hear you, answer aloud, and act for you.",
+                            text = "Three quick steps and DroidDive can see your screen, hear you, answer aloud, and act for you.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -115,7 +115,7 @@ fun OnboardingDialog(
                     OnboardingStep(
                         number = 3,
                         title = "Go Live and talk",
-                        body = "Tap Go Live, share your screen, and speak naturally. Skydive answers aloud, draws on screen, and can tap and type for you through Accessibility.",
+                        body = "Tap Go Live, share your screen, and speak naturally. DroidDive answers aloud, draws on screen, and can tap and type for you through Accessibility.",
                     )
 
                     Surface(
@@ -179,7 +179,7 @@ fun OnboardingDialog(
 /**
  * Compact inline onboarding card for the Home screen.
  *
- * Explains what Skydive needs in one sentence and routes to Settings ("Open Settings") or lets
+ * Explains what DroidDive needs in one sentence and routes to Settings ("Open Settings") or lets
  * the user skip ("Got it" / close icon). Hosts decide where it sits; it fills the available width.
  */
 @Composable
@@ -213,7 +213,7 @@ fun OnboardingCard(
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     Text(
-                        text = "Set up Skydive",
+                        text = "Set up DroidDive",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -237,7 +237,7 @@ fun OnboardingCard(
             }
 
             Text(
-                text = "Skydive is a live voice + screen agent. It needs a Gemini API key and a few permissions.",
+                text = "DroidDive is a live voice + screen agent. It needs a Gemini API key and a few permissions.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

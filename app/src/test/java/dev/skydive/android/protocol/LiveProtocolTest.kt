@@ -64,7 +64,7 @@ class LiveProtocolTest {
 
     @Test
     fun buildSetup_defaultSettingsUseMinimalAndOmitOptionalBlocks() {
-        val message = LiveProtocol.buildSetup(AppSettings(), noTools(), "You are Skydive.")
+        val message = LiveProtocol.buildSetup(AppSettings(), noTools(), "You are DroidDive.")
         assertEquals(setOf("setup"), message.keys)
 
         val setup = message.obj("setup")
@@ -89,7 +89,7 @@ class LiveProtocolTest {
 
         val systemInstruction = setup.obj("systemInstruction")
         assertEquals(
-            "You are Skydive.",
+            "You are DroidDive.",
             systemInstruction.arr("parts").single().jsonObject.str("text"),
         )
 

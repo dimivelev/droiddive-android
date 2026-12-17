@@ -405,12 +405,12 @@ class HudOverlayView(
     private fun statusTextFor(state: AgentUiState): String {
         val tool = toolLabelOrNull(state.activeTool)
         return when (state.phase) {
-            AgentPhase.IDLE -> "Skydive"
+            AgentPhase.IDLE -> "DroidDive"
             AgentPhase.CONNECTING -> "Connecting…"
             AgentPhase.LIVE -> when {
                 tool != null -> tool
                 state.micMuted -> "Muted"
-                else -> "Skydive · Live"
+                else -> "DroidDive · Live"
             }
             AgentPhase.THINKING -> tool ?: "Thinking…"
             AgentPhase.SPEAKING -> "Speaking"
@@ -807,7 +807,7 @@ class HudOverlayView(
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
             contentDescription = when (icon) {
                 HudIcon.MIC -> "Mute microphone"
-                HudIcon.APP -> "Open Skydive app"
+                HudIcon.APP -> "Open DroidDive app"
                 HudIcon.EXPAND -> "Show captions"
                 HudIcon.STOP -> "Stop session"
             }

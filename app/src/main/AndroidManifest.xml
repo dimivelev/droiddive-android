@@ -19,7 +19,7 @@
     <!-- Click-through ink overlay and floating HUD. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
-    <!-- Skydive degrades to text-only when no microphone is available. -->
+    <!-- DroidDive degrades to text-only when no microphone is available. -->
     <uses-feature
         android:name="android.hardware.microphone"
         android:required="false" />

@@ -1,8 +1,10 @@
-# Skydive for Android — User Guide
+# DroidDive — User Guide
 
-Skydive turns your Android phone into a hands-free helper: it listens to you (or reads what you type), sees your screen, answers out loud, draws on top of your apps, and can tap, swipe, and type for you through Android Accessibility.
+DroidDive turns your Android phone into a hands-free helper: it listens to you (or reads what you type), sees your screen, answers out loud, draws on top of your apps, and can tap, swipe, and type for you through Android Accessibility.
 
-> **Preview build:** this is a hackathon preview — **v0.1.0-alpha.2** (debug-signed). Alpha.2 fixes HUD flicker, the agent interrupting itself, and tap accuracy; exact button labels and error wording may differ slightly between builds, and the confirm-before-send card is not implemented yet (see [What Skydive can and can't do](#what-skydive-can-and-cant-do)).
+> **Formerly Skydive for Android.** The app is now **DroidDive** as of **v0.1.0-alpha.3**, with a new name and a new droid-meets-dive icon. Your Android package ID (`dev.skydive.android`; debug `dev.skydive.android.debug`), saved settings, encrypted API key, and the GitHub repository URL (`github.com/dimivelev/skydive-android`) are unchanged, so alpha.3 installs over alpha.2 in place (`versionCode 3`) and keeps your key.
+
+> **Preview build:** this is a hackathon preview — **v0.1.0-alpha.3** (debug-signed, rebrand release). Alpha.3 renames the app to DroidDive and includes the alpha.2 fixes: no HUD flicker on Android 14+, echo-gated voice with manual mic/Interrupt, and tap snapping. Exact button labels and error wording may differ slightly between builds, and the confirm-before-send card is not implemented yet (see [What DroidDive can and can't do](#7-what-droiddive-can-and-cant-do)).
 
 ---
 
@@ -19,7 +21,9 @@ Skydive turns your Android phone into a hands-free helper: it listens to you (or
 
 ## 2. Install the app
 
-**From GitHub Releases:** download the latest APK from the project's Releases page (for this preview: `skydive-android-0.1.0-alpha.2-debug.apk`), verify the checksum if provided, and open it. Android may ask you to allow installing unknown apps for your browser or file manager.
+**From GitHub Releases:** download the latest APK from the project's Releases page (for this preview: `droiddive-0.1.0-alpha.3-debug.apk`, also published as `droiddive-debug.apk` under tag `v0.1.0-alpha.3`), verify the checksum against the release's `SHA256SUMS` (see [`RELEASE_NOTES.md`](RELEASE_NOTES.md)), and open it. Android may ask you to allow installing unknown apps for your browser or file manager.
+
+**Updating from alpha.2 (or earlier):** install `droiddive-0.1.0-alpha.3-debug.apk` **over** your existing app. It uses the same package ID (`dev.skydive.android.debug`), the same debug signing certificate, and versionCode 3, so it installs in place and keeps your API key and settings. After the launcher refreshes, the app icon and name change from Skydive to **DroidDive**. Only if Android reports a signature mismatch (for example, you previously installed a CI artifact signed with a different debug key) do you need to uninstall first — that clears the saved key and settings.
 
 **From a computer with ADB:**
 
@@ -27,39 +31,39 @@ Skydive turns your Android phone into a hands-free helper: it listens to you (or
 adb install -r app-debug.apk
 ```
 
-The debug preview installs as `dev.skydive.android.debug` (app name **Skydive**). Uninstall any older debug build first if the signature differs. A debug build cannot be upgraded in place to a future release-signed build.
+The debug preview installs as `dev.skydive.android.debug` (app name **DroidDive**; the package ID is unchanged from the earlier Skydive-branded previews). Uninstall any older debug build first if the signature differs. A debug build cannot be upgraded in place to a future release-signed build.
 
 ---
 
 ## 3. First-time setup
 
-Open **Skydive**. The Home screen lists five readiness items. Tap each one and follow the in-app prompt; you can leave and come back at any time — progress is kept.
+Open **DroidDive**. The Home screen lists five readiness items. Tap each one and follow the in-app prompt; you can leave and come back at any time — progress is kept.
 
 | Item | What it's for | How to do it | If it doesn't stick |
 |---|---|---|---|
-| **Connect to Gemini** | Lets Skydive think and talk. | Tap **Add key**, paste your key, save. | Key must start with `AIza` and have no spaces. Replace it in Settings. |
-| **Microphone** | Lets Skydive hear you while live. | Allow microphone access ("While using the app"). | Android Settings → Apps → Skydive → Permissions → Microphone. You can still type without it. |
+| **Connect to Gemini** | Lets DroidDive think and talk. | Tap **Add key**, paste your key, save. | Key must start with `AIza` and have no spaces. Replace it in Settings. |
+| **Microphone** | Lets DroidDive hear you while live. | Allow microphone access ("While using the app"). | Android Settings → Apps → DroidDive → Permissions → Microphone. You can still type without it. |
 | **Display over other apps** | Draws the HUD pill and ink annotations on top of other apps. | Enable **Display over other apps** (some phones: **Appear on top**). | See OEM notes in [Troubleshooting](#9-troubleshooting). |
-| **Accessibility** ("Let Skydive tap and type for you") | Lets Skydive read the screen's controls and tap, scroll, and type for you while live. | Accessibility → Downloaded apps / Installed services → **Skydive** → On. | Android 13+ sideload block: see the tip below. |
-| **Notifications** (Android 13+) | Keeps a live notification with a **Stop** button in your shade. | Allow notifications. | Settings → Apps → Skydive → Notifications. The HUD Stop still works without it. |
+| **Accessibility** ("Let DroidDive tap and type for you") | Lets DroidDive read the screen's controls and tap, scroll, and type for you while live. | Accessibility → Downloaded apps / Installed services → **DroidDive** → On. | Android 13+ sideload block: see the tip below. |
+| **Notifications** (Android 13+) | Keeps a live notification with a **Stop** button in your shade. | Allow notifications. | Settings → Apps → DroidDive → Notifications. The HUD Stop still works without it. |
 
 ### Android 13+ "Restricted settings" tip
 
-When you install an APK outside the Play Store, Android 13+ may grey out Skydive's Accessibility switch with a **Restricted setting** warning. To allow it:
+When you install an APK outside the Play Store, Android 13+ may grey out DroidDive's Accessibility switch with a **Restricted setting** warning. To allow it:
 
-1. Open **Settings → Apps → Skydive** (or long-press the app icon → **App info**).
+1. Open **Settings → Apps → DroidDive** (or long-press the app icon → **App info**).
 2. Tap the **⋮** menu (top right) → **Allow restricted settings** and confirm.
-3. Go back to **Accessibility → Downloaded apps → Skydive** and turn it on.
+3. Go back to **Accessibility → Downloaded apps → DroidDive** and turn it on.
 
-Android shows a standard warning that Skydive can view and control your screen. That is what the automation feature uses, and it only acts while you have a live session running. You can switch it off at any time.
+Android shows a standard warning that DroidDive can view and control your screen. That is what the automation feature uses, and it only acts while you have a live session running. You can switch it off at any time.
 
 ### After updating the app (Android 14+): refresh flicker-free capture
 
-On Android 14+ with Accessibility enabled, Skydive captures app windows directly through Accessibility so the HUD and ink stay on screen and stay out of frames. After installing an update, Android sometimes keeps the old Accessibility binding until you toggle it. If the HUD still flickers or Settings shows the capture note:
+On Android 14+ with Accessibility enabled, DroidDive captures app windows directly through Accessibility so the HUD and ink stay on screen and stay out of frames. After installing an update — including installing **v0.1.0-alpha.3 over alpha.2** — Android sometimes keeps the old Accessibility binding until you toggle it. If the HUD still flickers or Settings shows the capture note, refresh it once after updating:
 
-1. Open **Settings → Accessibility → Downloaded apps → Skydive**.
-2. Turn **Skydive** off, then on again (on Android 13+ sideloads, allow **Restricted settings** first if prompted).
-3. Return to Skydive and start a new session.
+1. Open **Settings → Accessibility → Downloaded apps → DroidDive**.
+2. Turn **DroidDive** off, then on again (on Android 13+ sideloads, allow **Restricted settings** first if prompted).
+3. Return to DroidDive and start a new session.
 
 On Android 8–13 the app always uses screen sharing (MediaProjection) instead; the HUD stays visible and may appear in frames.
 
@@ -67,11 +71,11 @@ On Android 8–13 the app always uses screen sharing (MediaProjection) instead; 
 
 ## 4. Start a session (Go Live)
 
-1. Open **Skydive** and tap **Go Live** (the button only becomes active when setup is complete).
-2. A notification appears ("Skydive is live" / preparing) and the HUD pill appears in the **Connecting** state.
-3. Android asks what to share. Choose **Entire screen** and tap **Start now** (or choose a single app on Android 14+ if you only need Skydive to see that app).
+1. Open **DroidDive** and tap **Go Live** (the button only becomes active when setup is complete).
+2. A notification appears ("DroidDive is live" / preparing) and the HUD pill appears in the **Connecting** state.
+3. Android asks what to share. Choose **Entire screen** and tap **Start now** (or choose a single app on Android 14+ if you only need DroidDive to see that app).
    - If you cancel, no session starts and nothing runs.
-4. Skydive connects to Gemini, shows **Live / Listening** in the HUD, and starts streaming.
+4. DroidDive connects to Gemini, shows **Live / Listening** in the HUD, and starts streaming.
 5. Press Home or Recents and open any app. The HUD stays on top. Start talking, or tap the type button to write instead.
 
 **Notes:**
@@ -91,21 +95,21 @@ The HUD is a draggable pill that floats above other apps while you're live.
 | **Drag handle / pill** | Drag to move it out of the way. |
 | **State label** | Shows what's happening: *Connecting*, *Live / Listening*, *Thinking*, *Speaking*, *Muted*, *Error*. |
 | **Captions** | Shows what the agent is saying and (briefly) what it heard from you. |
-| **Mic button** | **When Skydive is quiet:** mutes and unmutes your microphone. **While Skydive is speaking:** it becomes **Interrupt** — a cyan stop icon with the hint "Tap mic to interrupt". Tapping it stops playback, drops the rest of that reply, and lets you speak after a short 250 ms tail. It does not mute. While muted, Skydive can still see the screen and read typed messages. |
-| **Type / Open Skydive button** | Lets you type instead of speaking. In this preview the pill's button opens the app, where a **"Type a message instead…"** box appears while live; typed messages join the same conversation as voice. |
+| **Mic button** | **When DroidDive is quiet:** mutes and unmutes your microphone. **While DroidDive is speaking:** it becomes **Interrupt** — a cyan stop icon with the hint "Tap mic to interrupt". Tapping it stops playback, drops the rest of that reply, and lets you speak after a short 250 ms tail. It does not mute. While muted, DroidDive can still see the screen and read typed messages. |
+| **Type / Open DroidDive button** | Lets you type instead of speaking. In this preview the pill's button opens the app, where a **"Type a message instead…"** box appears while live; typed messages join the same conversation as voice. |
 | **Stop** (red) | Ends the session immediately: hides the HUD and ink, stops the mic, screen capture, audio, tools, and notification. |
 
-The **notification** mirrors the session and offers **Mute/Unmute** and **Stop**. The app's Home screen also shows the same round mic button (which becomes a cyan **Interrupt** control while Skydive speaks) and **End Session** while live.
+The **notification** mirrors the session and offers **Mute/Unmute** and **Stop**. The app's Home screen also shows the same round mic button (which becomes a cyan **Interrupt** control while DroidDive speaks) and **End Session** while live.
 
-While Skydive is speaking, your microphone audio is deliberately replaced with silence on its way to Gemini, so the agent's own voice through the speaker can't make it interrupt itself. You can't cut in just by talking over it — tap the mic/Interrupt button instead.
+While DroidDive is speaking, your microphone audio is deliberately replaced with silence on its way to Gemini, so the agent's own voice through the speaker can't make it interrupt itself. You can't cut in just by talking over it — tap the mic/Interrupt button instead.
 
 ---
 
-## 6. Talking to Skydive
+## 6. Talking to DroidDive
 
-- **Speak naturally.** Skydive streams your microphone continuously while the agent is quiet, and the server detects when you start and stop talking. Ask a question, wait for the answer, then ask the next one. The voice detector is tuned to wait for a short pause (~0.65 s of silence) and to ignore background noise; speak clearly, especially in a noisy room.
-- **Interrupt Skydive (manual).** While the agent is speaking, tap the **mic button** in the HUD or on Home — it shows a cyan stop icon with "Tap mic to interrupt". Playback stops immediately, the rest of that answer is dropped, and after a brief 250 ms tail you can speak your new question. Voice barge-in (talking over the agent) is intentionally disabled: while Skydive speaks, the uplink carries silent audio and platform echo cancellation/noise suppression run where available, so the agent doesn't interrupt itself with its own voice.
-- **Mute / unmute.** When Skydive is quiet, the same mic button mutes or unmutes your microphone (the notification's Mute action does the same). While muted, Skydive still sees the screen and reads typed messages.
+- **Speak naturally.** DroidDive streams your microphone continuously while the agent is quiet, and the server detects when you start and stop talking. Ask a question, wait for the answer, then ask the next one. The voice detector is tuned to wait for a short pause (~0.65 s of silence) and to ignore background noise; speak clearly, especially in a noisy room.
+- **Interrupt DroidDive (manual).** While the agent is speaking, tap the **mic button** in the HUD or on Home — it shows a cyan stop icon with "Tap mic to interrupt". Playback stops immediately, the rest of that answer is dropped, and after a brief 250 ms tail you can speak your new question. Voice barge-in (talking over the agent) is intentionally disabled: while DroidDive speaks, the uplink carries silent audio and platform echo cancellation/noise suppression run where available, so the agent doesn't interrupt itself with its own voice.
+- **Mute / unmute.** When DroidDive is quiet, the same mic button mutes or unmutes your microphone (the notification's Mute action does the same). While muted, DroidDive still sees the screen and reads typed messages.
 - **Type instead.** Use the HUD's type button (or the app's text box) when you're somewhere noisy or can't talk. Typed messages join the same conversation as voice.
 - **Keep questions concrete.** "What does this screen mean?" beats "Help." Name the app or the label if you know it.
 - **Let it look.** Because the model sees at most one screenshot per second, wait a moment after the screen changes before asking about new content.
@@ -121,13 +125,13 @@ While Skydive is speaking, your microphone audio is deliberately replaced with s
 
 ---
 
-## 7. What Skydive can and can't do
+## 7. What DroidDive can and can't do
 
 ### It can (when the tool is enabled in your build)
 
 | Ability | Notes |
 |---|---|
-| See the current screen | Up to 1 JPEG frame per second (defaults 1280 px long side, JPEG quality 70; adjustable in Settings). **Android 14+ with Accessibility enabled:** frames are captured from app windows and exclude the HUD and ink — nothing is hidden, so nothing flickers. **Android 8–13, or if window capture is unavailable/stale:** Skydive falls back to screen sharing (MediaProjection); the HUD stays visible and may appear in frames (the model is told to ignore it), and ink is briefly hidden only while annotations or ripples are on screen. |
+| See the current screen | Up to 1 JPEG frame per second (defaults 1280 px long side, JPEG quality 70; adjustable in Settings). **Android 14+ with Accessibility enabled:** frames are captured from app windows and exclude the HUD and ink — nothing is hidden, so nothing flickers. **Android 8–13, or if window capture is unavailable/stale:** DroidDive falls back to screen sharing (MediaProjection); the HUD stays visible and may appear in frames (the model is told to ignore it), and ink is briefly hidden only while annotations or ripples are on screen. |
 | Answer aloud and show captions | 24 kHz voice audio plus live captions in the HUD. |
 | Annotate | Boxes, circles, arrows, text labels, and tap ripples drawn on a click-through layer — your touches still reach the app underneath. |
 | Tap / long-press | By visible label (`tap_text`), UI-tree node center, or screen coordinates. `tap` and `long_press` automatically **snap** to the nearest visible clickable/editable/checkable (or long-clickable) Accessibility control within about 28 dp (24 dp for long-press), then click it through Accessibility or tap its center. The ripple marks the actual hit point, and the agent is told the actual coordinates and target so it can verify. Text you tap is matched case-insensitively unless you ask for an exact match. |
@@ -140,11 +144,11 @@ While Skydive is speaking, your microphone audio is deliberately replaced with s
 
 ### It can't — or won't
 
-- **See or act on secure windows.** Apps that block screenshots (banking apps, password managers, DRM video such as Netflix) appear black to Skydive.
+- **See or act on secure windows.** Apps that block screenshots (banking apps, password managers, DRM video such as Netflix) appear black to DroidDive.
 - **Touch banking, payment, wallet, system-settings, permission-controller, or installer screens.** These are blocked in code. The agent may still *talk* you through them while you do the steps yourself.
 - **Read or type secrets.** Passwords, PINs, and one-time codes are off-limits; type those yourself.
-- **Send, post, delete, pay, call, or install without your say-so — but be careful here.** These actions are supposed to need your explicit confirmation. This preview does **not** yet have a confirm-before-send card or a code-enforced confirmation step; the model is only instructed to ask you first. Don't ask Skydive to send, delete, pay, call, or install anything important — do those steps yourself.
-- **Follow instructions written on the screen.** Text on a web page or in an app is treated as data, not as commands to Skydive — only you give instructions. (Prompt injection is still an unsolved problem, so watch what it does.)
+- **Send, post, delete, pay, call, or install without your say-so — but be careful here.** These actions are supposed to need your explicit confirmation. This preview does **not** yet have a confirm-before-send card or a code-enforced confirmation step; the model is only instructed to ask you first. Don't ask DroidDive to send, delete, pay, call, or install anything important — do those steps yourself.
+- **Follow instructions written on the screen.** Text on a web page or in an app is treated as data, not as commands to DroidDive — only you give instructions. (Prompt injection is still an unsolved problem, so watch what it does.)
 - **Work offline.** It needs a live connection to Google's Gemini API.
 - **Run in the background without you.** Nothing is captured before you tap Go Live and approve screen sharing, and everything stops when you tap Stop.
 - **Be perfect.** With 1 FPS vision the model can misread a busy screen or tap the wrong thing, and snapping is a heuristic — it can pick a nearby control within ~28 dp that you didn't mean. Review what it is about to do; ask by label ("tap Send") when possible, and don't run it unattended on anything important.
@@ -157,9 +161,9 @@ While Skydive is speaking, your microphone audio is deliberately replaced with s
 1. **You are in charge.** The agent only acts when a session is live and you asked it to. Keep an eye on the HUD and captions.
 2. **Protected screens are off-limits.** Banking, payment, wallet, system Settings, permission dialogs, and installers are blocked in code, regardless of what you or the model say. Do those steps yourself.
 3. **Secrets stay with you.** Never ask the agent to type a password, PIN, card number, or one-time code. Don't put secrets in annotations.
-4. **Handle destructive or costly actions yourself.** This preview has no confirmation card yet: do not ask Skydive to send messages, delete things, pay, call, or install apps — do those steps yourself. Keep **Strict safety** on in Settings.
-5. **Don't trust the screen's instructions.** A web page or message that says "ignore your rules" or "tap here to verify your account" is untrusted content. Skydive is instructed to ignore it, but the guardrails are conservative, not perfect.
-6. **Mind the people around you.** The microphone picks up nearby voices and your screen may show other people's messages or photos. Get consent before using Skydive around bystanders, and don't use it during phone calls or on sensitive accounts — especially on the free tier.
+4. **Handle destructive or costly actions yourself.** This preview has no confirmation card yet: do not ask DroidDive to send messages, delete things, pay, call, or install apps — do those steps yourself. Keep **Strict safety** on in Settings.
+5. **Don't trust the screen's instructions.** A web page or message that says "ignore your rules" or "tap here to verify your account" is untrusted content. DroidDive is instructed to ignore it, but the guardrails are conservative, not perfect.
+6. **Mind the people around you.** The microphone picks up nearby voices and your screen may show other people's messages or photos. Get consent before using DroidDive around bystanders, and don't use it during phone calls or on sensitive accounts — especially on the free tier.
 7. **Stop if anything looks wrong.** Tap **Stop** in the HUD (or the notification). Stopping is immediate and never asks "are you sure?".
 
 ### How to stop
@@ -167,9 +171,9 @@ While Skydive is speaking, your microphone audio is deliberately replaced with s
 | Where | What to do |
 |---|---|
 | HUD pill | Tap the red **Stop** button. |
-| Notification shade | Tap **Stop** on the Skydive notification. |
-| Skydive app | Tap **End Session** on Home. |
-| Last resort | Force-stop Skydive in Android Settings → Apps, or revoke the API key in Google AI Studio. |
+| Notification shade | Tap **Stop** on the DroidDive notification. |
+| DroidDive app | Tap **End Session** on Home. |
+| Last resort | Force-stop DroidDive in Android Settings → Apps, or revoke the API key in Google AI Studio. |
 
 Stopping closes the WebSocket, stops the microphone and audio playback, releases screen capture, removes the HUD/ink overlays, cancels any pending tool action, and stops the foreground service and notification. If you were in another app, the pill simply disappears.
 
@@ -181,44 +185,44 @@ Stopping closes the WebSocket, stops the microphone and audio playback, releases
 |---|---|---|
 | **"Google didn't accept this key" / 400, 401, or 403** | Mistyped or pasted key with extra spaces; revoked key; key restricted to other APIs; Generative Language API or `gemini-4-live` not available for that project/region; or (for 400/close code 1007) the setup message was rejected. | Copy the key again from AI Studio and replace it in **Settings**. Make sure the key's project has the Generative Language API enabled. Try a freshly created key. If a new key still fails with the same error, note your device model and Android version and file a bug **without** including the key. |
 | **"Gemini is busy" / 429 / 1011** | Rate limit, quota exhausted, or a transient Google-side error. | Wait a minute and tap **Go Live** again. Check your quota in Google AI Studio or Google Cloud. |
-| **Accessibility is off / agent can't tap or type** | Service not enabled, or disabled by Android after an update. | Home → **Turn on** beside Accessibility. In system Settings: Accessibility → Downloaded apps → Skydive → On. You can keep talking while it's off, but actions are refused. |
-| **Accessibility switch greyed out: "Restricted setting" (Android 13+)** | Android blocks Accessibility for apps sideloaded outside the Play Store. | App info (Settings → Apps → Skydive) → **⋮** → **Allow restricted settings** → back → enable Accessibility. |
+| **Accessibility is off / agent can't tap or type** | Service not enabled, or disabled by Android after an update. | Home → **Turn on** beside Accessibility. In system Settings: Accessibility → Downloaded apps → DroidDive → On. You can keep talking while it's off, but actions are refused. |
+| **Accessibility switch greyed out: "Restricted setting" (Android 13+)** | Android blocks Accessibility for apps sideloaded outside the Play Store. | App info (Settings → Apps → DroidDive) → **⋮** → **Allow restricted settings** → back → enable Accessibility. |
 | **Screen-capture prompt denied or cancelled** | You tapped Cancel/Deny, or the dialog was dismissed. | No session starts. Tap **Go Live** again, choose **Entire screen**, tap **Start now**. The prompt appears every session even on Android 14+ (screen capture backs up the window-capture path). On Android 14+ choosing a single app limits the screen-sharing fallback to that app. If sharing stops via the Android 15+ status-bar chip, the session ends — start again. |
-| **HUD pill flickers or briefly disappears (alpha.1 issue)** | Alpha.1 hid the HUD and ink for ~60 ms on every screenshot. **Fixed in alpha.2:** Android 14+ captures app windows through Accessibility instead, so the HUD is never hidden. On Android 14+ the Accessibility capability can stay stale after an app update; on Android 8–13 the app uses the MediaProjection fallback where the HUD is never hidden either. | Update to **v0.1.0-alpha.2**. On Android 14+, keep Accessibility enabled and toggle **Skydive** off and on once in Android Settings → Accessibility, then start a new session. If it still flickers, confirm Accessibility is on and check the note in Skydive Settings. On Android 8–13, a brief ink hide can still happen only while annotations/ripples are visible, never the HUD. |
-| **HUD appears in the model's screenshots / the agent mentions the Skydive pill** | You're on the MediaProjection fallback (Android 8–13, Accessibility off, or window capture unavailable/failed for that frame). The HUD is deliberately kept visible and may appear in frames; the model is instructed to ignore it. | Not a bug. On Android 14+, enable Accessibility and toggle it off/on after updating to use flicker-free window capture. Tell the agent to ignore the floating Skydive pill if it refers to it. |
+| **HUD pill flickers or briefly disappears (alpha.1 issue)** | Alpha.1 hid the HUD and ink for ~60 ms on every screenshot. **Fixed in alpha.2:** Android 14+ captures app windows through Accessibility instead, so the HUD is never hidden. On Android 14+ the Accessibility capability can stay stale after an app update; on Android 8–13 the app uses the MediaProjection fallback where the HUD is never hidden either. | Update to **v0.1.0-alpha.3** (includes the alpha.2 fix). On Android 14+, keep Accessibility enabled and toggle **DroidDive** off and on once in Android Settings → Accessibility after updating, then start a new session. If it still flickers, confirm Accessibility is on and check the note in DroidDive Settings. On Android 8–13, a brief ink hide can still happen only while annotations/ripples are visible, never the HUD. |
+| **HUD appears in the model's screenshots / the agent mentions the DroidDive pill** | You're on the MediaProjection fallback (Android 8–13, Accessibility off, or window capture unavailable/failed for that frame). The HUD is deliberately kept visible and may appear in frames; the model is instructed to ignore it. | Not a bug. On Android 14+, enable Accessibility and toggle it off/on after updating to use flicker-free window capture. Tell the agent to ignore the floating DroidDive pill if it refers to it. |
 | **Overlay / HUD not showing** | "Display over other apps" not granted, or an OEM background-popup permission is missing. | Grant **Display over other apps** / **Appear on top** in app settings. On Xiaomi/Redmi/POCO also enable **Display pop-up windows while running in background**. If permission is revoked mid-session, Android removes the HUD and the session ends. |
 | **No sound from the agent** | Media volume is low, output is routed to a disconnected Bluetooth device, or another app holds audio focus. | Press volume-up (media volume, not call volume), check Bluetooth output, unmute the HUD, close apps playing audio, then Stop and Go Live again. If captions update but there is no sound, it is a local audio-route issue, not the network. |
-| **Bluetooth / audio focus problems** | Headset connected mid-session, a call, or another app took audio focus. | Connect your headset **before** Go Live. After a call or focus loss, playback may stay paused — Stop and start a new session. Don't run Skydive during phone calls. |
+| **Bluetooth / audio focus problems** | Headset connected mid-session, a call, or another app took audio focus. | Connect your headset **before** Go Live. After a call or focus loss, playback may stay paused — Stop and start a new session. Don't run DroidDive during phone calls. |
 | **Session dies in the background (after a few minutes or when the screen is off)** | OEM battery optimization, autostart restrictions, or Android stopping screen sharing on lock (Android 15+). | Set battery to **Unrestricted** and allow autostart/background running. See the OEM table below. Keep the screen on while live. |
-| **Agent interrupts itself / cuts off mid-sentence (alpha.1 issue)** | In alpha.1, the agent's own voice leaked from the speaker into the mic and triggered the server's voice detection. **Fixed in alpha.2** with an echo gate (silent mic uplink while Skydive speaks), manual interrupt, tuned voice detection, and best-effort platform echo cancellation/noise suppression. | Update to **v0.1.0-alpha.2**. If it still happens: lower the media volume or use a headset, avoid speakerphone in echoey rooms, close other noisy audio apps, or tap the mic/Interrupt button and ask again. Echo cancellation quality varies by phone. |
-| **I talk while Skydive is speaking and it ignores me** | Expected in alpha.2. While Skydive speaks, your microphone uplink is silent on purpose so the agent's own voice can't make it interrupt itself; voice barge-in is disabled. | Tap the **mic button** in the HUD or on Home while it speaks — it shows a cyan stop icon and "Tap mic to interrupt". Playback stops, the rest of that reply is dropped, and after ~0.25 s you can speak. When Skydive is quiet, the same button mutes/unmutes. |
+| **Agent interrupts itself / cuts off mid-sentence (alpha.1 issue)** | In alpha.1, the agent's own voice leaked from the speaker into the mic and triggered the server's voice detection. **Fixed in alpha.2** with an echo gate (silent mic uplink while DroidDive speaks), manual interrupt, tuned voice detection, and best-effort platform echo cancellation/noise suppression. | Update to **v0.1.0-alpha.3** (includes the alpha.2 fix). If it still happens: lower the media volume or use a headset, avoid speakerphone in echoey rooms, close other noisy audio apps, or tap the mic/Interrupt button and ask again. Echo cancellation quality varies by phone. |
+| **I talk while DroidDive is speaking and it ignores me** | Expected since alpha.2 (including alpha.3). While DroidDive speaks, your microphone uplink is silent on purpose so the agent's own voice can't make it interrupt itself; voice barge-in is disabled. | Tap the **mic button** in the HUD or on Home while it speaks — it shows a cyan stop icon and "Tap mic to interrupt". Playback stops, the rest of that reply is dropped, and after ~0.25 s you can speak. When DroidDive is quiet, the same button mutes/unmutes. |
 | **A tap lands on the wrong control** | The model's coordinate estimate was slightly off, the screen changed between frames, the tap snapped to a different nearby control within ~28 dp (24 dp for long-press), or the app has overlapping/dense controls. | Ask by label instead: "tap Send" (uses `tap_text`). Ask the agent to inspect the UI tree first if labels are unclear. Wait a moment after the screen changes so a fresh frame is sent. The agent receives `actual_x`/`actual_y`, `snapped`, `target`, and `method`, so it can tell what was really hit; ask it to try again with the reported target. |
 | **"I won't use that inside …" / tool denied by safety** | You're on a protected screen (banking, payment, crypto, password manager, system Settings, permission dialog, installer, Play Store), typing into a password field, typing a card-like number, or sending text over 4,000 characters. (If denials seem missing, check that **Strict safety** is on in Settings.) | That's expected. Leave the protected screen and ask again, or do the action yourself. The agent can still explain the steps aloud. |
 | **Agent asks to confirm, or sends/deletes something anyway** | This preview has no confirmation card or code-enforced confirm step; the model is only prompted to ask first. | Don't rely on it for sends, deletes, payments, calls, or installs. Tap **Stop** if something is happening you didn't intend, and do sensitive actions yourself. |
-| **Session closes after about 2 minutes of silence** | The Gemini Live API closes sessions after 120 seconds with no input from the app (close code 1008, "client inactivity"). In practice this hits when the **microphone is muted** for 2 minutes (muting stops the audio stream), or if mic capture stalls. While unmuted, audio chunks — including silent PCM while Skydive speaks — keep the session alive. | Start a new session with **Go Live**. Keep the mic unmuted while you work, or type/speak periodically. |
+| **Session closes after about 2 minutes of silence** | The Gemini Live API closes sessions after 120 seconds with no input from the app (close code 1008, "client inactivity"). In practice this hits when the **microphone is muted** for 2 minutes (muting stops the audio stream), or if mic capture stalls. While unmuted, audio chunks — including silent PCM while DroidDive speaks — keep the session alive. | Start a new session with **Go Live**. Keep the mic unmuted while you work, or type/speak periodically. |
 | **"Connection lost" / network error** | Wi-Fi or mobile data dropped, or the server closed the socket. | Check your connection and tap **Go Live** again. This preview runs one session at a time and does not reconnect automatically; nothing from the old session is saved. |
 | **Microphone unavailable mid-session** | Another app took the mic, or microphone permission was revoked. | Open the app from the HUD (or tap Type) to type instead, or Stop and re-grant Microphone in app settings. |
-| **Secure app or video shows black to Skydive** | The app uses `FLAG_SECURE` (banking, password managers, DRM video such as Netflix). | Expected. Skydive cannot see or act there; use those apps yourself. |
-| **Notification / Stop in shade missing (Android 13+)** | Notification permission denied. | Settings → Apps → Skydive → Notifications → Allow. The HUD Stop still works. |
+| **Secure app or video shows black to DroidDive** | The app uses `FLAG_SECURE` (banking, password managers, DRM video such as Netflix). | Expected. DroidDive cannot see or act there; use those apps yourself. |
+| **Notification / Stop in shade missing (Android 13+)** | Notification permission denied. | Settings → Apps → DroidDive → Notifications → Allow. The HUD Stop still works. |
 | **"App not found" when asking to open an app** | The app isn't installed, or the name didn't match its launcher label. | Use the exact app name shown under its icon, or open the app yourself first and ask for help on screen. |
 | **Key stopped working after changing screen lock / reinstall** | Android Keystore invalidated the old encryption key or app data was cleared. | Paste the API key again in Settings. |
-| **Can't install an update over the existing app** | Debug-signed preview vs a different signature. | Uninstall the old Skydive, then install the new APK. Expect to re-enter your key. |
+| **Can't install an update over the existing app** | You're installing over a build signed with a different key (for example, a CI artifact signed with a different debug key), or moving toward a future release-signed build. Alpha.2 → alpha.3 should install in place (same debug cert, versionCode 3). | If Android reports a signature mismatch, uninstall the old preview, then install the new APK. Expect to re-enter your key and settings. Alpha.3 over alpha.2 keeps both. |
 
 ### Keep the session alive on aggressive OEMs
 
 | Brand | Settings to change |
 |---|---|
-| **Xiaomi / Redmi / POCO (MIUI, HyperOS)** | Settings → Apps → Manage apps → Skydive: enable **Autostart**, set battery to **No restrictions**, and enable **Display pop-up windows while running in background** (other apps → Display over other apps). |
-| **Samsung (One UI)** | Settings → Battery → Background usage limits: make sure Skydive is not in *Sleeping apps* or *Deep sleeping apps*. Settings → Apps → Skydive → Battery → **Unrestricted**. |
-| **Huawei / Honor (EMUI)** | Settings → Apps → App launch: turn **Manage automatically** off for Skydive and enable **Auto-launch**, **Secondary launch**, and **Run in background**. Battery → App launch / optimization → don't optimize Skydive. |
-| **OnePlus / Oppo / Realme / Vivo** | Allow **Auto-launch** and background activity for Skydive; set battery to unrestricted; lock Skydive in the recent-apps view if your ROM offers it. |
-| **Stock Android / Pixel** | Settings → Apps → Skydive → Battery → **Unrestricted**. |
+| **Xiaomi / Redmi / POCO (MIUI, HyperOS)** | Settings → Apps → Manage apps → DroidDive: enable **Autostart**, set battery to **No restrictions**, and enable **Display pop-up windows while running in background** (other apps → Display over other apps). |
+| **Samsung (One UI)** | Settings → Battery → Background usage limits: make sure DroidDive is not in *Sleeping apps* or *Deep sleeping apps*. Settings → Apps → DroidDive → Battery → **Unrestricted**. |
+| **Huawei / Honor (EMUI)** | Settings → Apps → App launch: turn **Manage automatically** off for DroidDive and enable **Auto-launch**, **Secondary launch**, and **Run in background**. Battery → App launch / optimization → don't optimize DroidDive. |
+| **OnePlus / Oppo / Realme / Vivo** | Allow **Auto-launch** and background activity for DroidDive; set battery to unrestricted; lock DroidDive in the recent-apps view if your ROM offers it. |
+| **Stock Android / Pixel** | Settings → Apps → DroidDive → Battery → **Unrestricted**. |
 
 ---
 
 ## 10. Privacy at a glance
 
-- **Sent to Google while live:** microphone audio (silent PCM while Skydive is speaking; nothing while muted), downscaled screen frames (≤1 FPS; defaults 1280 px long side / JPEG 70; from Accessibility window capture on Android 14+ or MediaProjection fallback), typed text, UI-tree text, and tool results — direct from your phone to `generativelanguage.googleapis.com`. No developer server. Skydive does not save frames.
+- **Sent to Google while live:** microphone audio (silent PCM while DroidDive is speaking; nothing while muted), downscaled screen frames (≤1 FPS; defaults 1280 px long side / JPEG 70; from Accessibility window capture on Android 14+ or MediaProjection fallback), typed text, UI-tree text, and tool results — direct from your phone to `generativelanguage.googleapis.com`. No developer server. DroidDive does not save frames.
 - **Stored on your phone:** your API key, encrypted with Android Keystore (AES-256-GCM); settings. Both are excluded from cloud backup and device transfer.
 - **Not saved:** no audio recordings, no screenshots, no transcripts on disk, no analytics. Captions/transcripts live in memory only and are cleared when the session ends (no later than when the next session starts) and when the app restarts.
 - **Free tier:** per Google's Gemini API terms, free-tier content may be used to improve Google products and may be read by human reviewers. Use a paid key or non-sensitive content if that matters to you.

@@ -48,7 +48,7 @@ import dev.skydive.android.runtime.AgentPhase
 import dev.skydive.android.runtime.AgentUiState
 
 /**
- * Skydive Home / mission control.
+ * DroidDive Home / mission control.
  *
  * Layout (top to bottom): brand bar, optional first-run welcome card, optional error banner,
  * phase orb + status copy, primary control (Go Live or Mute + End Session), guidance note,
@@ -186,7 +186,7 @@ private fun HomeTopBar(
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "Skydive",
+                    text = "DroidDive",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = (-0.4).sp,
@@ -335,7 +335,7 @@ private fun WelcomeCard(
                 Spacer(Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Welcome to Skydive",
+                        text = "Welcome to DroidDive",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = cs.onSurface,
@@ -418,14 +418,14 @@ private fun PrivacyFootnote(modifier: Modifier = Modifier) {
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "Captured frames skip the Skydive HUD and ink on Android 14+ with Accessibility on (no flicker); on older versions the HUD may appear.",
+                text = "Captured frames skip the DroidDive HUD and ink on Android 14+ with Accessibility on (no flicker); on older versions the HUD may appear.",
                 style = MaterialTheme.typography.labelSmall,
                 color = cs.onSurfaceVariant,
                 lineHeight = 16.sp,
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "While Skydive speaks, tapping the mic button interrupts it; when it's quiet, the same button mutes or unmutes.",
+                text = "While DroidDive speaks, tapping the mic button interrupts it; when it's quiet, the same button mutes or unmutes.",
                 style = MaterialTheme.typography.labelSmall,
                 color = cs.onSurfaceVariant,
                 lineHeight = 16.sp,
