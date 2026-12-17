@@ -156,60 +156,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: |
-            set -e
-            adb install -r app/build/outputs/apk/debug/app-debug.apk
-            adb shell am start -W -n dev.skydive.android.debug/dev.skydive.android.MainActivity
-            sleep 7
-            echo "PID: $(adb shell pidof dev.skydive.android.debug)"
-
-            # Slow software-emulated runners can raise a system launcher ANR dialog ("Quickstep
-            # isn't responding") above our app. If present, tap its "Wait" button before capturing.
-            dismiss_anr() {
-              adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-              adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1 || true
-              python3 - <<'PY' > /tmp/tap.txt || true
-            import re
-            try:
-                xml = open('/tmp/ui.xml').read()
-                m = re.search(r'text="Wait"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml)
-                if m:
-                    x1, y1, x2, y2 = map(int, m.groups())
-                    print((x1 + x2) // 2, (y1 + y2) // 2)
-            except Exception:
-                pass
-            PY
-              if [ -s /tmp/tap.txt ]; then
-                read -r TX TY < /tmp/tap.txt
-                echo "Dismissing system ANR dialog at $TX,$TY"
-                adb shell input tap "$TX" "$TY" || true
-                sleep 2
-              fi
-            }
-            dismiss_anr
-            adb shell uiautomator dump /sdcard/skydive-window.xml || true
-            adb pull /sdcard/skydive-window.xml emulator-window.xml || true
-            adb exec-out screencap -p > emulator-home.png || true
-
-            # Grant the permissions adb is allowed to grant, then relaunch to verify the onboarding
-            # checklist reacts (API key remains missing, so it should show 4 of 5 ready).
-            adb shell pm grant dev.skydive.android.debug android.permission.RECORD_AUDIO || true
-            adb shell pm grant dev.skydive.android.debug android.permission.POST_NOTIFICATIONS || true
-            adb shell appops set dev.skydive.android.debug SYSTEM_ALERT_WINDOW allow || true
-            adb shell settings put secure enabled_accessibility_services dev.skydive.android.debug/dev.skydive.android.control.AgentAccessibilityService || true
-            adb shell settings put secure accessibility_enabled 1 || true
-            sleep 2
-            adb shell am force-stop dev.skydive.android.debug
-            adb shell am start -W -n dev.skydive.android.debug/dev.skydive.android.MainActivity
-            sleep 6
-            dismiss_anr
-            adb shell uiautomator dump /sdcard/skydive-ready.xml || true
-            adb pull /sdcard/skydive-ready.xml emulator-ready-window.xml || true
-            adb exec-out screencap -p > emulator-ready.png || true
-
-            adb logcat -d -t 800 > emulator-logcat.txt || true
-            adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | head -3 || true
-            adb shell pidof dev.skydive.android.debug
+          script: bash tools/emulator_smoke.sh
 
       - name: Upload emulator evidence
         if: always()
