@@ -85,5 +85,21 @@ Chronological record of orchestration decisions, cross-team reconciliations, ver
   `docs/quality/POST_FIX_REVIEW.md`, `docs/RELEASE_NOTES.md`; residual gaps documented
   (no real-device/real-key test, API key in documented `?key=` URL query, no confirm gate,
   in-flight tool cancellation, synchronous audio-stop joins, some P2 residuals).
-- Emulator smoke test on GitHub Actions (manual `workflow_dispatch`) queued next; results will be
-  appended here and to `docs/QA_REPORT.md`.
+- **Emulator smoke test (GitHub Actions, manual `workflow_dispatch`):** **PASSED** on run
+  `49974988011` at commit `1ef30d2` — both build job and `instrumented-smoke` job succeeded.
+  API 35 x86_64 Pixel 6 AVD: APK installed; cold launch displayed in `+1s669ms`; clean home
+  screenshot (Skydive brand, Welcome card, "Ready when you are / gemini-4-live • voice Zephyr",
+  "Before you go live — 1 of 5 ready"); zero `FATAL EXCEPTION` lines; after `pm grant RECORD_AUDIO`
+  + `POST_NOTIFICATIONS`, `appops SYSTEM_ALERT_WINDOW allow` and enabling the accessibility service,
+  relaunch displayed in `+1s724ms` with checklist showing **3 of 5 ready** and Microphone
+  "Granted". Evidence committed under `docs/evidence/emulator-2026-12-17/`. Earlier run
+  `49973603358` also passed; script now runs via `tools/emulator_smoke.sh` and dismisses the
+  emulator launcher's "Quickstep isn't responding" ANR dialog before capture. Live Gemini/cloud,
+  MediaProjection, Accessibility actions, audio and Keystore still require a real phone + API key.
+- **Release:** GitHub Release
+  [`v0.1.0-alpha.1`](https://github.com/dimivelev/skydive-android/releases/tag/v0.1.0-alpha.1)
+  published with `skydive-android-0.1.0-alpha.1-debug.apk` (14,603,833 bytes, SHA-256
+  `056711e5…505e43`) and `SHA256SUMS`; downloaded asset hash matches `dist/`.
+- **Final docs sync:** README now embeds the emulator screenshots, direct release link, and links
+  to QA evidence; QA report/release notes/post-fix review updated with emulator evidence and final
+  CI run.

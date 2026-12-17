@@ -8,10 +8,12 @@ License: Apache-2.0 · Independent open-source project (not affiliated with Open
 > **Preview status:** this is an early alpha/hackathon preview for sideloading and hands-on testing.
 > It is **debug-signed**, has no in-place upgrade path to a future release-signed build, and has
 > known limitations listed below. Final local verification passed: 184/184 JVM tests, **0 lint
-> errors** (61 warnings / 4 hints), mock Live server 8/8, final APK built and checksummed, and the
-> GitHub Actions build job succeeded (run `49971419513`, commit `7111b21`). **Real-device testing,
-> the optional CI emulator job, and a live Gemini 4 Live cloud session are still pending** (see
-> `docs/QA_REPORT.md` for the device checklist).
+> errors** (61 warnings / 4 hints), mock Live server 8/8, final APK built and checksummed. GitHub
+> Actions run `49974988011` (commit `1ef30d2`) passed both the build job and an **Android 15 (API 35)
+> emulator smoke test**: the app launches cleanly (1.67 s), renders the onboarding home screen with
+> zero `FATAL EXCEPTION` lines, and updates its checklist from 1 of 5 to 3 of 5 after adb-grantable
+> permissions — screenshots in `docs/evidence/emulator-2026-12-17/`. **Physical-device testing and
+> a live Gemini 4 Live cloud session are still pending** (see `docs/QA_REPORT.md` §6).
 
 ## Highlights
 
@@ -137,10 +139,13 @@ it with `apksigner`, and writes `dist/SHA256SUMS`.
 - **Automated JVM tests:** 10 suites, **184/184 tests pass** (0 failures/errors/skipped), final
   `./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug` run green (also verified by
   W19's earlier fresh `--rerun-tasks` run with the same 184-test count).
-- **GitHub Actions CI:** run `49971419513` at commit `7111b21` **succeeded** — build job completed
-  SDK setup, 184 tests, lint, `assembleDebug`, and debug APK artifact upload. The optional
-  best-effort emulator job has **not** been run; CI's APK is debug-signed on the runner with an
-  ephemeral key and differs from the release asset hash above.
+- **GitHub Actions CI:** run `49971419513` at commit `7111b21` **succeeded** (build job); run
+  `49974988011` at commit `1ef30d2` (`workflow_dispatch`) **succeeded** for both the build job (184
+  tests, lint, `assembleDebug`, APK artifact) and the optional best-effort API 35 emulator smoke
+  job (`tools/emulator_smoke.sh`): install, cold launch 1.67 s, clean home screen, zero
+  `FATAL EXCEPTION` lines, adb-grantable permissions applied, relaunch 1.72 s, checklist 1→3 of 5
+  ready. CI's APK is debug-signed on the runner with an ephemeral key and differs from the release
+  asset hash above.
 - **Mock Live server:** 8/8 client scenarios pass (`tools/test_mock_client.py --all`).
 - **APK inspection:** package `dev.skydive.android.debug`, minSdk 26, targetSdk 37, v2 debug
   signature valid, `allowBackup=false`, `usesCleartextTraffic=false`, no real API keys/AIza-shaped
@@ -154,9 +159,10 @@ it with `apksigner`, and writes `dist/SHA256SUMS`.
 - **Reserved permissions:** `ACCESS_NETWORK_STATE`, `MODIFY_AUDIO_SETTINGS`, and `WAKE_LOCK` are
   declared and kept by lead decision for planned network-state UI, audio routing/focus, and
   wake-lock hardening — low-risk residual, not a blocker for this preview.
-- **Not yet verified:** physical-device runtime (mic/speaker, MediaProjection, Accessibility,
-  overlays, Keystore, FGS ordering), the CI emulator job, a real Gemini 4 Live cloud session with a
-  live API key, and a release-signed build. Use the checklist in `docs/QA_REPORT.md` §6.
+- **Not yet verified:** physical-device runtime (mic/speaker, MediaProjection, Accessibility
+  gestures, overlay touch pass-through, live Keystore round-trip, FGS ordering, barge-in), a real
+  Gemini 4 Live cloud session with a live API key, and a release-signed build. The Android 15
+  emulator smoke test covers launch/UI/onboarding only. Use the checklist in `docs/QA_REPORT.md` §6.
 
 ## Known limitations
 

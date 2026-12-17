@@ -17,7 +17,8 @@ artifacts after the lead's final fixes.
 | APK manifest/signature/permissions inspection | **PASS with low-risk residuals** | Debug-signed v2 (cert `8de081ba…`), SDK 26/37, no secrets in DEX; three reserved permissions kept by lead decision; debug-only PreviewActivity; see §2/§3 |
 | Android lint | **PASS — 0 errors, 61 warnings, 4 hints** | Current `lint-results-debug.xml`: 0 Error/Fatal, 61 Warning, 4 Hint (65 total); `MissingPermission` resolved with `@SuppressLint` on `AudioInput.createRecord` (`AudioInput.kt:224-227`); see §1.3 |
 | Static audit post-fix review | **Lead-listed fixes + frame-skip protection verified; several P1/P2 residuals remain open** | `docs/quality/POST_FIX_REVIEW.md` |
-| GitHub Actions CI | **PASS** — workflow run `49971419513` at commit `7111b21`; build job succeeded (SDK setup, 184 tests, lint, assembleDebug, artifact upload) | External CI evidence; emulator job not run yet (best-effort, unverified) |
+| GitHub Actions CI | **PASS** — builds green on runs `49971419513` (`7111b21`) and `49974988011` (`1ef30d2`, workflow_dispatch) | External CI evidence |
+| Android 15 emulator smoke test | **PASS** — run `49974988011`, API 35 x86_64 Pixel 6 AVD, `instrumented-smoke` job | Cold launch displayed in 1.67 s, zero FATAL EXCEPTION lines, clean screenshots, onboarding checklist updated from **1 of 5 ready** to **3 of 5 ready** after granting adb-grantable permissions; see §1.6 and `docs/evidence/emulator-2026-12-17/` |
 | Real-device manual QA | **NOT RUN** — no KVM, no physical device in sandbox | Requires the checklist in §6 on a real phone |
 | Real Gemini 4 Live cloud call | **NOT VERIFIED** — no real API key used | Mock server + unit tests only; no live network/session test |
 | Release build / release signing | **NOT VERIFIED in this pass** | Only debug APK built/inspected; no release signing configured |
@@ -37,7 +38,8 @@ claim device or live-API verification; complete §6 before a broader release.
 
 Environment: JDK 21 (`/usr/lib/jvm/java-21-openjdk-amd64`), Android SDK `/opt/android-sdk`,
 build-tools `37.0.0`, platform `android-37.1` (API 37.1), Gradle 9.9.4, AGP 9.5.3, Kotlin 2.5.0.
-No KVM/emulator/physical device.
+No local KVM/emulator/physical device. An Android 15 (API 35) emulator smoke test was executed
+on GitHub Actions (see §1.6).
 
 ### 1.1 Final build + unit-test command
 
@@ -147,11 +149,32 @@ wire-protocol framing/rejection against a local fake, **not** a real Gemini 4 Li
 - **Run:** `49971419513` at commit `7111b21` (GitHub Actions), **succeeded**.
 - **Build job** (`Unit tests, lint & debug APK`): SDK setup, 184 unit tests, lint, `assembleDebug`,
   debug APK artifact upload — all green.
-- **Emulator job** (`instrumented-smoke`, manual best-effort): **not run yet**; no emulator/device
-  runtime evidence exists. Do not claim device tests.
+- **Emulator job** (`instrumented-smoke`, manual best-effort): **PASSED** on follow-up
+  workflow_dispatch run `49974988011` at commit `1ef30d2` (build job + emulator job both green);
+  see §1.6.
 - **Artifact note:** CI's debug APK is built/signed on the runner with an ephemeral debug key, so
   its bytes/hash differ from the local release asset. The release asset is the local final APK
   with SHA-256 `056711e526883c2277dc6dda15597a3a4c371999b666de59d78c4e4bc4505e43` (see §2/§8).
+
+### 1.6 Android 15 emulator smoke test (GitHub Actions, run `49974988011`)
+
+Workflow `.github/workflows/ci.yml` (`instrumented-smoke`, `workflow_dispatch`) boots an API 35
+`x86_64` Pixel 6 AVD via `reactivecircus/android-emulator-runner@v2` and runs
+`tools/emulator_smoke.sh`. Result: **job completed success** (every step success).
+
+| Check | Result | Evidence |
+|---|---|---|
+| Install + cold launch `dev.skydive.android.debug/dev.skydive.android.MainActivity` | **PASS** — displayed in `+1s669ms` | `docs/evidence/emulator-2026-12-17/logcat-highlights.txt`; screenshot `emulator-home.png` |
+| Crash check | **0** `FATAL EXCEPTION` lines in 1,000-line logcat | `logcat-highlights.txt` |
+| Home UI renders | **PASS** — brand bar, Welcome card, status orb "Ready when you are / gemini-4-live • voice Zephyr", "Add API key to go live", "Before you go live — 1 of 5 ready" | `docs/evidence/emulator-2026-12-17/emulator-home.png` |
+| Permission-granted relaunch | **PASS** — after `pm grant RECORD_AUDIO` + `POST_NOTIFICATIONS`, `appops SYSTEM_ALERT_WINDOW allow`, enabling the AccessibilityService, relaunch displayed in `+1s724ms`; checklist shows **3 of 5 ready** with Microphone "Granted" | `docs/evidence/emulator-2026-12-17/emulator-ready.png` |
+| Live session (MediaProjection/Accessibility/audio/WebSocket/Keystore) | **Not exercised** — CI has no API key and does not drive system consent/gesture flows | Manual device checklist §6 remains required |
+
+Notes: the first manual run (`49973603358`) also succeeded and produced a screenshot where the
+software-emulated launcher's "Quickstep isn't responding" ANR dialog overlaid the app (the app was
+confirmed displayed in logcat; Quickstep is the system launcher, not Skydive). The smoke script now
+dismisses that dialog via "Wait" before capturing, giving the clean evidence above. Emulator
+evidence images are committed under `docs/evidence/emulator-2026-12-17/`.
 
 ---
 
@@ -250,7 +273,7 @@ broader release.
 | `AIza` in tests/fixtures/mock tools | `grep -RIna "AIza" app/src/test tools` | Only short documented non-secret fakes in `LiveProtocolTest.kt:42-43,572` (`AIzaTestKey_123-abc`, `AIzaTestKey_1234567890` — do not match the 35-char key shape) and `SettingsLogicTest.kt:14` (fake built at runtime). Mock server uses `test-api-key-not-real`. No real secret. |
 | `AIza` in APK DEX/resources | `unzip` classes/resources + `strings` (final APK) | 0 full-key matches; 4 benign validation/placeholder/regex literals; 0 in `resources.arsc`. |
 | Private key headers / keystores / env files | `grep -RIn "BEGIN .*PRIVATE KEY" app tools .github`; `find . ...` | None found (only build output APK). `.gitignore` covers `*.jks`, `*.keystore`, `keystore.properties`, `.env*`, `local.properties`. |
-| CI workflow / run review | `.github/workflows/ci.yml`; GitHub Actions run `49971419513` (commit `7111b21`) | Least privilege `permissions: contents: read`; build job (tests/lint/assembleDebug + test/APK artifacts) **succeeded**; manual emulator-smoke job is best-effort (`continue-on-error`) and **not run yet**. No dedicated `secrets-scan` job yet (advisory; source/APK scans are clean); no signing secrets. |
+| CI workflow / run review | `.github/workflows/ci.yml`; GitHub Actions runs `49971419513` (commit `7111b21`) and `49974988011` (commit `1ef30d2`) | Least privilege `permissions: contents: read`; build job (tests/lint/assembleDebug + test/APK artifacts) **succeeded**; manual emulator-smoke job **succeeded** on run `49974988011` (API 35 Pixel 6 AVD, `tools/emulator_smoke.sh`, `continue-on-error: true`). No dedicated `secrets-scan` job yet (advisory; source/APK scans are clean); no signing secrets. |
 | APK signature | `apksigner verify --verbose --print-certs` | Valid v2 debug signature (RSA 2048, CN=Android Debug). Debug key is not a secret/trust anchor for public releases. |
 
 ---
@@ -300,7 +323,7 @@ some aspect fixed, noted residual remains.
 | Lint `MissingPermission` resolved | Yes | `AudioInput.kt:224-227` adds `@SuppressLint("MissingPermission")` to `createRecord()` (matching `start()` at 58); current lint report **0 errors / 61 warnings / 4 hints** |
 | Blocked-screen frames skipped in frame loop (added protection) | Yes | `AgentSession.kt:494-544`; skip at `503-509`, helper at `538-544`; active only when `settings.strictSafety` is on and cached foreground package matches `SafetyPolicy.isBlockedPackage`; actions/UI tree already denied in `AndroidScreenController` |
 | Final debug APK + dist checksums | Yes | `app-debug.apk` = 14,603,833 bytes, SHA-256 `056711e5…505e43`; both `dist/` copies identical; `dist/SHA256SUMS` verifies; `apksigner verify` v2 cert `8de081ba…` |
-| CI build job | Yes (external) | GitHub Actions run `49971419513` at commit `7111b21` succeeded (SDK setup, 184 tests, lint, assembleDebug, artifact upload); emulator job not run |
+| CI build job + emulator smoke | Yes (external) | GitHub Actions run `49974988011` at commit `1ef30d2`: build job succeeded (184 tests, lint, assembleDebug) and API 35 emulator smoke job succeeded (cold launch 1.67 s, zero FATAL EXCEPTION, onboarding 1→3 of 5 ready; `docs/evidence/emulator-2026-12-17/`). Earlier build-only run `49971419513` (`7111b21`) also succeeded. |
 
 ### 4.2 New integration observations (not in W16)
 
@@ -317,11 +340,13 @@ some aspect fixed, noted residual remains.
 
 ## 5. What was NOT verified (explicitly unverified)
 
-1. **No real-device or emulator execution.** Sandbox has no KVM and no phone. None of the
-   following were exercised at runtime: MediaProjection consent/capture/virtual display,
-   foreground-service start ordering on Android 14+, AccessibilityService binding/gestures/node
-   reading, WindowManager HUD/ink overlay add/touch pass-through, AudioRecord/AudioTrack/barge-in,
-   Android Keystore encrypt/decrypt, notification actions, screen-off/lock cleanup.
+1. **No physical-device execution; emulator coverage is limited.** Sandbox has no KVM and no
+   phone. The Android 15 emulator smoke test (§1.6) verifies cold launch, Compose home rendering,
+   no crash, and onboarding checklist reactivity after permission grants. It does **not** exercise
+   MediaProjection consent/capture/virtual display, foreground-service start ordering on Android
+   14+, AccessibilityService binding/gestures/node reading, WindowManager HUD/ink overlay add/touch
+   pass-through, AudioRecord/AudioTrack/barge-in, Android Keystore encrypt/decrypt, notification
+   actions, or screen-off/lock cleanup. Those require the manual device checklist (§6).
 2. **No real Gemini 4 Live cloud call.** No real API key was used. WebSocket setup, audio/video
    framing, tool calls, interruptions, and error handling were exercised only by JVM tests and the
    local mock server. Actual Google endpoint acceptance, `gemini-4-live` availability on the
@@ -332,11 +357,12 @@ some aspect fixed, noted residual remains.
 4. **No encrypted-at-rest verification on Android.** JVM `SettingsLogicTest` covers normalized
    validation logic; `AndroidKeyStore` ciphertext-only prefs, backup exclusion, and Keystore
    invalidation require a device (`QA_PLAN.md` KEY-01…06).
-5. **No CI device/emulator execution.** GitHub Actions run `49971419513` at commit `7111b21`
-   succeeded for the **build job** (SDK setup, 184 tests, lint, assembleDebug, artifact upload);
-   the manual best-effort `instrumented-smoke` emulator job was **not run**, so it provides no
-   device/emulator runtime evidence. CI's APK artifact is debug-signed with an ephemeral runner
-   key and is not the release asset (release asset = local final APK hash in §2).
+5. **CI emulator execution is a smoke test only.** GitHub Actions run `49974988011` at commit
+   `1ef30d2` passed both the build job and the API 35 `instrumented-smoke` emulator job (cold
+   launch, clean home screenshot, permission-granted relaunch, 0 FATAL EXCEPTION; §1.6). It does
+   not drive a live Gemini session or system consent dialogs. CI's APK artifact is debug-signed
+   with an ephemeral runner key and is not the release asset (release asset = local final APK hash
+   in §2).
 6. **No device-side secret/logcat scan.** Source/APK scans are clean of real keys, but `logcat`
    behavior during a live session can only be checked on device (§6).
 
@@ -410,8 +436,9 @@ waiver). Until then, treat this build as a **preview**, not a signed-off public 
 - **Reserved permissions:** `ACCESS_NETWORK_STATE`, `MODIFY_AUDIO_SETTINGS`, `WAKE_LOCK` are kept
   by lead decision for planned network-state UI, audio routing/focus, and wake-lock hardening —
   low-risk residual, not a blocker for this preview.
-- **Unverified on device and against live Gemini** in the sandbox (see §5). CI build job passed
-  (run `49971419513`), but the emulator job has not run.
+- **Unverified on physical device and against live Gemini** (see §5). CI build job and Android 15
+  emulator launch smoke test passed (run `49974988011`); the live capture/audio/accessibility/
+  cloud loop still needs a real phone and a real API key.
 - **No open lint errors; P1/P2 audit residuals remain** listed in §4 (API key in WebSocket URL
   query, in-flight tool cancellation, confirmation gate, blocking teardown, FGS microphone type/
   text-only mismatch, plus P2 items). None is a runtime crash found in tests, but P1 items should be
@@ -430,7 +457,9 @@ waiver). Until then, treat this build as a **preview**, not a signed-off public 
 | `docs/QA_REPORT.md` | This report (final post-fix update) |
 | `docs/quality/POST_FIX_REVIEW.md` | W16 audit post-fix verification and residual register (final update) |
 | `docs/RELEASE_NOTES.md` | `v0.1.0-alpha.1` release notes and install/setup guide (final update) |
-| GitHub Actions run `49971419513` (commit `7111b21`) | External CI evidence: build job green; emulator job not run |
+| GitHub Actions run `49974988011` (commit `1ef30d2`) | External CI evidence: build job + Android 15 emulator smoke job green (`docs/evidence/emulator-2026-12-17/`) |
+| `docs/evidence/emulator-2026-12-17/` | Clean emulator screenshots (`emulator-home.png`, `emulator-ready.png`) and `logcat-highlights.txt` |
+| `tools/emulator_smoke.sh` | Script run by the CI emulator job (install, launch, dismiss launcher ANR, capture, grant permissions, relaunch) |
 | `/tmp/opencode/w19_gradle_test_build.log` | W19 initial-pass Gradle test+build log |
 | `/tmp/opencode/w19_gradle_test_forced.log` | W19 initial-pass fresh `--rerun-tasks` test log (184 tests) |
 | `/tmp/opencode/w19_gradle_lint.log` | W19 initial-pass lint log (pre-fix; current lint XML shows 0 errors) |

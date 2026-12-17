@@ -8,9 +8,10 @@ final local verification `./gradlew :app:testDebugUnitTest :app:lintDebug :app:a
 (green: 184/184 tests across 10 suites; lint **0 errors / 61 warnings / 4 hints**), mock Live client
 8/8 PASS, final APK inspection (`aapt2`, `apkanalyzer`, `apksigner`; 14,603,833 bytes, SHA-256
 `056711e526883c2277dc6dda15597a3a4c371999b666de59d78c4e4bc4505e43`), and external GitHub Actions
-CI run `49971419513` at commit `7111b21` (build job succeeded; emulator job not run).
-**No Android device/emulator runtime verification was performed; all "fixed" results below are
-source/build/test/CI-build verified, not device-runtime verified.**
+CI runs `49971419513` at commit `7111b21` (build job) and `49974988011` at commit `1ef30d2`
+(build job + API 35 emulator smoke job, both green). **Emulator coverage is launch/UI/onboarding
+only; all "fixed" results below are source/build/test/CI/emulator-smoke verified, not physical-
+device verified.**
 
 Status key: **Fixed** = defect no longer present in current source; **Partial** = main risk fixed
 but a related residual remains; **Open** = defect still present; **Accepted residual (alpha)** =
@@ -31,7 +32,7 @@ broader release if it violates QA exit criteria).
 | Lint error fixed (`AudioInput.createRecord`) | **Yes — Fixed** | `audio/AudioInput.kt:224-227` now has `@SuppressLint("MissingPermission")` on `createRecord()` (matching `start()` at line 58); current `lint-results-debug.xml` has **0 errors**, 61 warnings, 4 hints (65 total). |
 | Blocked-foreground screen frames skipped (added protection) | **Yes — Added** | `service/AgentSession.kt:494-544`: `runFrameLoop()` checks `settings.strictSafety && isBlockedForegroundApp()` at `503-509` and delays/continues before `captureFrame()` (`511-513`) and upload; `isBlockedForegroundApp()` (`538-544`) checks `AgentAccessibilityService.instance()?.foregroundPackage` against `safetyPolicy.isBlockedPackage(pkg)`. Blocked actions and UI-tree reads were already denied; blocked banking/payment/password/system-settings frames are now not uploaded while Strict safety is on and the foreground package matches the blocklist. |
 | Final APK + dist checksums | **Yes — Verified** | Final `app-debug.apk` = 14,603,833 bytes, SHA-256 `056711e526883c2277dc6dda15597a3a4c371999b666de59d78c4e4bc4505e43`; both `dist/` copies match; `dist/SHA256SUMS` verifies; `apksigner verify` v2 cert `8de081ba8b7fe8122be5ff8479e4943d1402045f91629ac89cd17b57222953a0`. |
-| CI build job | **Yes — external evidence** | GitHub Actions run `49971419513` at commit `7111b21` succeeded: SDK setup, 184 tests, lint, assembleDebug, debug APK artifact upload. Emulator `instrumented-smoke` job not run yet (best-effort/unverified); CI artifact is runner-debug-signed and not the release asset. |
+| CI build job + emulator smoke | **Yes — external evidence** | GitHub Actions run `49974988011` at commit `1ef30d2`: build job (184 tests, lint, assembleDebug, artifact) and API 35 emulator smoke job both succeeded — cold launch 1.67 s, clean home screenshot, 0 `FATAL EXCEPTION`, permissions granted via adb, relaunch 1.72 s, onboarding 1→3 of 5 ready (`docs/evidence/emulator-2026-12-17/`). Live capture/audio/cloud loop still unverified. CI artifact is runner-debug-signed and not the release asset. |
 
 Additional fix verified in current source (not in the lead's post-audit list): **ScreenCaptureManager
 start/stop race** — `capture/ScreenCaptureManager.kt:89-97` starts a generation token, `151-171`
@@ -138,9 +139,9 @@ package is not skipped by this loop, while controller actions/UI tree still fail
 - **Test fake key / CI gap** — `LiveClientIntegrationTest.kt:354` `TEST_KEY` was renamed to
   `test-api-key-not-real-1234567890` (non-secret fake); full-key regex scan is clean. Short
   `AIzaTestKey_…` fakes remain in `LiveProtocolTest.kt` as documented non-secret test strings and
-  do not match the 35-char real-key shape. CI build job passed (run `49971419513`, commit
-  `7111b21`); emulator job not run yet; CI still has no dedicated `secrets-scan` job (advisory, not
-  a blocker). CI's runner-signed APK differs from the local release asset hash.
+  do not match the 35-char real-key shape. CI build job and API 35 emulator smoke job passed (run
+  `49974988011`, commit `1ef30d2`); CI still has no dedicated `secrets-scan` job (advisory, not a
+  blocker). CI's runner-signed APK differs from the local release asset hash.
 
 ## 4. Action list for the lead (ordered)
 
@@ -159,8 +160,8 @@ package is not skipped by this loop, while controller actions/UI tree still fail
    `versionName` with `v0.1.0-alpha.1`; reconcile 20 vs 24 tool limit doc; consider CI
    `secrets-scan` job; revisit reserved permissions only if they remain unused at release.
 7. **Run `docs/QA_REPORT.md` §6 on a real device** (Android 14+ primary, Android 13/8 if possible)
-   with a real test Gemini key before calling the build device-verified. Run the manual
-   best-effort emulator job if desired (currently not run).
+   with a real test Gemini key before calling the build device-verified. The CI emulator smoke
+   test has passed (run `49974988011`, launch/onboarding only).
 8. **Build/inspect release APK** when release signing is wired: confirm `debuggable=false`, no
    `PreviewActivity`, no test classes, no `AIza` full-key pattern, v2/v3 signature, and publish
    SHA-256 in `dist/SHA256SUMS` and `docs/RELEASE_NOTES.md`.
@@ -172,6 +173,7 @@ All line numbers reference the final repository state inspected on 2026-12-17 af
 only `tools/make_release.sh`, `dist/*`, `docs/QA_REPORT.md`, `docs/quality/POST_FIX_REVIEW.md`, and
 `docs/RELEASE_NOTES.md`; it did not edit production Kotlin, resources, or Gradle build files. This
 follow-up updated only `docs/QA_REPORT.md`, `docs/quality/POST_FIX_REVIEW.md`, and
-`docs/RELEASE_NOTES.md`. Final local build/test/lint/APK findings plus external CI build-job
-evidence (run `49971419513`) are verified; device-runtime behavior (and emulator job) remains
+`docs/RELEASE_NOTES.md`, then the lead added emulator evidence and updated the final CI/emulator
+references. Final local build/test/lint/APK findings plus external CI build + API 35 emulator
+smoke evidence (run `49974988011`) are verified; physical-device runtime behavior remains
 explicitly **unverified** (no KVM/device in sandbox).

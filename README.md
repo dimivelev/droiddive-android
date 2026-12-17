@@ -21,6 +21,16 @@ A 45–55 second demo is scripted in [`docs/product/GO_TO_MARKET.md`](docs/produ
 | 38–48 s | Draft not sent; HUD | You stay in control: sensitive actions need your explicit approval (or are refused in this preview). Tap **Stop**. |
 | 48–55 s | End card | HUD and ink vanish; mic, screen capture, and notification stop. |
 
+**Verified on an Android 15 emulator (GitHub Actions, API 35 Pixel 6 AVD):** the app launches
+cleanly (1.67 s, zero `FATAL EXCEPTION` lines), renders the first-run home screen, and reacts to
+permission grants (checklist advances from 1 of 5 to 3 of 5 ready after adb-grantable permissions).
+The live cloud/capture/audio loop still needs a real phone + Gemini API key — see
+[`docs/QA_REPORT.md`](docs/QA_REPORT.md#16-android-15-emulator-smoke-test-github-actions-run-49974988011).
+
+| First launch (`1 of 5 ready`) | After adb-grantable permissions (`3 of 5 ready`) |
+|---|---|
+| ![Skydive first-run home screen on Android 15 emulator](docs/evidence/emulator-2026-12-17/emulator-home.png) | ![Skydive home screen after granting microphone and permissions](docs/evidence/emulator-2026-12-17/emulator-ready.png) |
+
 ## What it does
 
 - **Live voice conversation with Gemini 4 Live** (`models/gemini-4-live` over the Live API WebSocket `BidiGenerateContent`): stream microphone audio in, hear the model answer out loud, and read live captions.
