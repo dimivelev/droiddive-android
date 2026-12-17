@@ -1,6 +1,98 @@
 # Skydive Android — Post-Fix Review (W19)
 
-Date: 2026-12-17 (final post-fix update; supersedes W19's initial review)
+## v0.1.0-alpha.2 Addendum (latest — 2026-12-17)
+
+**Status:** alpha.2 bugfix release; current verification is recorded in
+[`docs/quality/ALPHA2_RELEASE_QA.md`](ALPHA2_RELEASE_QA.md) and the top addendum of
+[`docs/QA_REPORT.md`](../QA_REPORT.md). W16 review history below is preserved; the alpha.1
+versionName/asset mismatch item is resolved in alpha.2 (`versionCode 2`,
+`versionName 0.1.0-alpha.2-debug`). **The alpha.1 sections below are historical.**
+
+### Final alpha.2 evidence (frozen source)
+
+- **Tests:** 257/257 pass, 0 failures/errors/skipped across **13 suites** (fresh
+  `:app:testDebugUnitTest --rerun-tasks --no-daemon -Dorg.gradle.jvmargs=-Xmx2g --max-workers=2`,
+  W19 run `2026-12-17T05:45:18Z–05:45:20Z`; new `EchoGuardTest` 20, `CaptureGeometryTest` 31,
+  `TapSnapperTest` 21; `LiveProtocolTest` 29).
+- **Lint:** **0 errors / 70 warnings / 4 hints** (`lint-results-debug.xml`, 74 issues; `UseRequiresApi`
+  4, `InlinedApi` 2, `UnusedAttribute` 1 on `canTakeScreenshot`, etc.).
+- **APK/dist:** `app-debug.apk` = **14,594,306 bytes**, SHA-256
+  **`a4b55a1ba17b69aec1917ac115ced59cf4dc2445d5e45c9df4d49ba209e616a7`**; canonical lead clean build
+  + W19 assemble kept the same hash; `dist/` contains only alpha.2 versioned + generic APKs and
+  `SHA256SUMS` (verified); `apksigner` passes v2 with debug cert SHA-256
+  `8de081ba8b7fe8122be5ff8479e4943d1402045f91629ac89cd17b57222953a0` (same cert as alpha.1 release).
+- **Mock Live server:** 8/8 PASS.
+- **CI/emulator:** alpha.2 GitHub Actions CI/emulator run is **pending release lead after push**;
+  alpha.1 run `49974988011`/`1ef30d2` evidence remains archived in `docs/QA_REPORT.md`. Physical
+  device/live-key verification for alpha.2 remains pending; PM-4 gate
+  (`docs/quality/ALPHA2_SECURITY_GATE.md`) is GO-WITH-CAVEATS for sideload alpha.2 only.
+
+### W27 audit (HUD flicker / echo / tap accuracy) status
+
+| Finding | Status | Evidence (current source) |
+|---|---|---|
+| P1 `AudioOutput` overflow overstates playback deadline | **Fixed** | `AudioOutput.kt:167-181` subtracts dropped duration before extending deadline; resets on interrupt/stop/fail (`187-206`, `333-347`) |
+| P1 `ScreenCaptureManager` defaults 1024/60 + no rotation resize | **Fixed (static; device pending)** | `ScreenCaptureManager.kt:579-584` 1280/70; `ensureCurrentGeometry()` `291-343` recreates/resize VirtualDisplay+ImageReader; no direct JVM test |
+| P2 interrupt UI mismatch (SPEAKING while gate inactive) | **Fixed** | `AgentSession.kt:685-693` (drained `IN_PROGRESS` → `THINKING`); `510-537` phase handling |
+| P2 prompt omissions | **Mostly fixed** | `SystemPrompt.kt:20-29,44-46` full-display/system bars, HUD fallback warning, tap/long-press/method; still **468 words** vs ≤420 design target (test cap 480) |
+| P2 long-press 24 dp / clamp / ripples before success | **Partial** | tap `137-138` & long-press `184-185` move ripple after `outcome.ok`; **`tapText` still ripples before success** (`AndroidScreenController.kt:567-569`); long-press uses `LONG_PRESS_TOLERANCE_DP=24f` (`882`) while prompt/tool text says 28dp; `snapTolerancePx` clamps `24..96 px` (`705-717`) |
+| P2 screenshot error codes unclassified | **Open (residual)** | `WindowOutcome.Failure(errorCode)` (`AccessibilityWindowCapturer.kt:829`), `onFailure` (`520-524`); never classified; all failures get one 5 s cooldown (`AgentSession.kt:783`) |
+| P2 >6 windows selection may drop active/focused system UI | **Open (residual)** | `AccessibilityWindowCapturer.kt:422-436` still `ime + apps + system`, `take(6)` |
+| P2 day-1 display bounds snapshot not rechecked mid-batch | **Open (residual)** | `AccessibilityWindowCapturer.kt:126` read once before batch; no re-read before compositing (`172-211`) |
+| P2 test gaps (capturer, AgentSession wiring, overlay hide, fallback rotation, AudioOutput overflow) | **Open (residual)** | 257 tests are pure helpers/state; Android-dependent paths only static/device-verify |
+| W27 dead `frameRequested` | **Fixed (removed)** | 0 occurrences in `app/src/main`; loop scheduling via `lastFrameSentAt`/`retryAt` (`AgentSession.kt:709-758`); `docs/architecture/OVERVIEW.md:202,308,314` still stale |
+| W27 `NewApi` lint on capturer | **Fixed** | Lint 0 errors; 4 `UseRequiresApi` warnings remain on `@TargetApi` helpers |
+
+### Late security-gate hardening (after W27/PM-4 review)
+
+- **Blocked-package app windows excluded from composited frames:** `AccessibilityWindowCapturer`
+  constructor takes `isBlockedPackage: (String?) -> Boolean = { false }` (`61`); `snapshotWindows`
+  skips `TYPE_APPLICATION` windows whose root package matches (`337-343`, helper `410-420`);
+  `AgentSession` wires `strictSafety && pkg != null && safetyPolicy.isBlockedPackage(pkg)`
+  (`AgentSession.kt:160-166`). This closes the split-screen blocked-pane exposure noted in
+  `ALPHA2_SECURITY_GATE.md`; the separate `runFrameLoop` strict-safety skip (`AgentSession.kt:722`,
+  `810-816`) remains, with the null/unknown-package caveat below.
+- **Accessibility disclosure updated:** `strings.xml:8` now says Skydive “can capture the app
+  window (a screenshot, on Android 14+)”; verified in final APK resources via `aapt2 dump
+  resources`. `accessibility_service_config.xml:10` declares `canTakeScreenshot="true"`.
+
+### Remaining alpha.2 / carried-over residuals (not waived by W19)
+
+- **W27 P2s still open:** failure classification/cooldown; `>6` window selection; mid-batch
+  rotation bounds; prompt length 468 >420; long-press 24dp vs prompt/tool “28dp”; tolerance clamp
+  24–96px; `tapText` ripple on failure; missing JVM tests for Android-dependent capturer/session/
+  audio-tracker/rotation paths; all three fixes **device-verification pending**.
+- **Alpha.1 P1 carryovers unchanged:** API key still in `?key=` URL query (`LiveProtocol.kt:49`,
+  `LiveClient.kt:116`); no `ask_confirmation`/code confirmation gate (`AgentTools.kt:18-34`,
+  `SystemPrompt.kt:55-58`); in-flight `toolCallCancellation` not cancelling a running
+  `executor.execute` (`AgentSession.kt:543-552,578-612`, execute `600`); synchronous `terminate()`
+  audio/capture joins (`AgentSession.kt:835-886`, `874-876`); FGS unconditional microphone type
+  (`AgentForegroundService.kt:309-315`, lint `InlinedApi:312`, manifest text-only comment `22`).
+- **Alpha.1 P2 carryovers:** loopback cleartext whitelist in main `network_security_config.xml:10-16`;
+  frame-loop skip fails open for null cached `foregroundPackage` (`AgentSession.kt:810-816`) and a
+  window whose root package is unknown isn't caught by the new capturer filter; no audio focus;
+  reserved permissions (`ACCESS_NETWORK_STATE`, `MODIFY_AUDIO_SETTINGS`, `WAKE_LOCK`) lead-accepted
+  low-risk; debug-only `PreviewActivity`; release build/signing not inspected.
+- **Alpha.2 new behavior caveats:** voice barge-in is intentionally disabled (manual mic/Interrupt
+  button only, 250 ms tail; 450 ms echo tail, AEC/NS vendor-dependent, gated silence may bill input
+  audio tokens); fallback (<API 34/stale capability) includes HUD in MediaProjection frames and
+  hides ink 40 ms only when visible; window capture requires API 34+ and a fresh Accessibility
+  binding after update (user toggle off/on).
+- **Docs follow-up (W17/lead-owned, not edited here):** see `docs/QA_REPORT.md` §A2.7 — stale
+  `frameRequested` references and wrong method names (`accessibility_click`/`long_click_action` vs
+  `click_node`/`long_click_node`) in `docs/architecture/OVERVIEW.md:202,308,314,319`; README
+  alpha.1-report wording and alpha.2 emulator pending qualifier; security-gate/BUGFIX_SQUAD docs
+  cite superseded pre-freeze hash/size and pre-late-fix gate items.
+
+All alpha.1 line references below are historical for the alpha.1 tree and superseded by this
+addendum for release decisions; the alpha.2 canonical artifact is `a4b55a1b…e616a7` (14,594,306
+bytes).
+
+---
+
+# Archive — v0.1.0-alpha.1 Post-Fix Review (historical, preserved)
+
+Date: 2026-12-17 (post-fix update at time of alpha.1; superseded by the alpha.2 addendum above)
 Reviewer: W19 — Release & Integration QA Engineer
 Scope: re-check every finding in `docs/quality/STATIC_AUDIT.md` (W16) against current source after
 the lead's post-audit and final fixes. Method: static source inspection with `file:line` evidence,

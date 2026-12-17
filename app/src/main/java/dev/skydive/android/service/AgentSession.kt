@@ -157,7 +157,13 @@ class AgentSession(
                 publish()
 
                 captureManager = ScreenCaptureManager(context)
-                windowCapturer = AccessibilityWindowCapturer(context)
+                windowCapturer =
+                    AccessibilityWindowCapturer(
+                        context = context,
+                        isBlockedPackage = { pkg ->
+                            settings.strictSafety && pkg != null && safetyPolicy.isBlockedPackage(pkg)
+                        },
+                    )
                 audioOutput = AudioOutput()
                 toolExecutor = AgentToolExecutor(screenController)
                 audioInput =

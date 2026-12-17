@@ -1,6 +1,331 @@
 # Skydive Android — QA Report (W19)
 
-Date: 2026-12-17 (final post-fix update; supersedes W19's initial pass)
+## v0.1.0-alpha.2 Release QA Addendum (latest — 2026-12-17)
+
+Author: W19 Release & Integration QA · Target: **`v0.1.0-alpha.2` debug preview**
+(`dev.skydive.android.debug`, `versionCode 2`, `versionName 0.1.0-alpha.2-debug`).
+Scope: independent verification of the three real-device bug fixes (HUD flicker, self-interruption,
+tap accuracy), final build/APK/dist, safety hardening, and residual risks. **The alpha.1 report is
+preserved as historical archive below.**
+
+> **Status:** automated verification is green — **257/257 JVM tests across 13 suites**, **lint 0
+> errors / 70 warnings / 4 hints**, debug APK builds, mock Live server 8/8, APK/dist inspection and
+> signature pass. PM-4's companion release-gate review (`docs/quality/ALPHA2_SECURITY_GATE.md`)
+> verdict is **GO-WITH-CAVEATS for sideload-only alpha.2**. **Not verified on a physical phone, not
+> verified against a live Gemini API key, and the alpha.2 GitHub Actions CI/emulator run is still
+> pending release-lead after push** (do not claim device, cloud, or alpha.2 CI/emulator evidence).
+
+### A2.1 Final verification commands and outcomes
+
+Source was frozen after the lead's final clean build and late safety fixes. W19 independently ran
+the following against that frozen source (low-memory, no-daemon flags; log
+`/tmp/opencode/w19_alpha2_verify_final.log`):
+
+| Check | Command | Outcome |
+|---|---|---|
+| Clean debug build (lead) | `./gradlew clean :app:assembleDebug --no-daemon -Dorg.gradle.jvmargs=-Xmx2g --max-workers=2` | `BUILD SUCCESSFUL`; canonical APK built |
+| Unit tests (W19 fresh rerun) | `./gradlew :app:testDebugUnitTest --rerun-tasks --no-daemon -Dorg.gradle.jvmargs=-Xmx2g --max-workers=2 --console=plain` | `BUILD SUCCESSFUL in 58s`, exit 0; XML `2026-12-17T05:45:18Z–05:45:20Z`; **257/257 pass, 0 failures/errors/skipped** |
+| Debug assemble (W19) | `./gradlew :app:assembleDebug --no-daemon -Dorg.gradle.jvmargs=-Xmx2g --max-workers=2 --console=plain` | `BUILD SUCCESSFUL in 10s`, exit 0; APK SHA-256 unchanged (`a4b55a1b…`) |
+| Lint (W19) | `./gradlew :app:lintDebug --no-daemon -Dorg.gradle.jvmargs=-Xmx2g --max-workers=2 --console=plain` | `BUILD SUCCESSFUL in 8s`, exit 0; report `2026-12-17T05:44:12Z`: **0 errors, 70 warnings, 4 hints** (74 issues) |
+| Mock Live server | `/tmp/opencode/ws-venv/bin/python tools/test_mock_client.py --all` | `ALL PASS` — **8/8** scenarios, exit 0 (log `/tmp/opencode/w19_alpha2_mock.log`) |
+| Distribution packaging | `tools/make_release.sh` (run twice) | Verified signature, wrote alpha.2 versioned/generic APKs + `SHA256SUMS`, checksum OK, idempotent (`IDEMPOTENT_OK`) |
+
+> Note: source/APK were updated late in the pass by the lead's security-gate follow-up (blocked
+> window filtering + Accessibility screenshot disclosure at `05:40Z`); the canonical APK was
+> rebuilt at `05:42:34Z` and W19 re-ran tests/assemble/lint on that frozen tree. Any earlier
+> pre-freeze build is **superseded** by the final canonical artifact below.
+
+### A2.2 Test breakdown — 13 suites, 257 tests, 0 failures (verified)
+
+| Suite | Tests | Failures | Errors | Skipped |
+|---|---:|---:|---:|---:|
+| `agent.AgentToolExecutorTest` | 21 | 0 | 0 | 0 |
+| `agent.AgentToolsTest` | 7 | 0 | 0 | 0 |
+| `agent.EchoGuardTest` (new) | 20 | 0 | 0 | 0 |
+| `capture.CaptureGeometryTest` (new) | 31 | 0 | 0 | 0 |
+| `control.SafetyPolicyTest` | 19 | 0 | 0 | 0 |
+| `control.TapSnapperTest` (new) | 21 | 0 | 0 | 0 |
+| `control.UiTreeTest` | 24 | 0 | 0 | 0 |
+| `data.SettingsLogicTest` | 20 | 0 | 0 | 0 |
+| `overlay.InkShapeTest` | 23 | 0 | 0 | 0 |
+| `protocol.LiveClientIntegrationTest` | 5 | 0 | 0 | 0 |
+| `protocol.LiveProtocolTest` | 29 | 0 | 0 | 0 |
+| `protocol.ProtocolFixtureTest` | 13 | 0 | 0 | 0 |
+| `runtime.AgentRuntimeTest` | 24 | 0 | 0 | 0 |
+| **Total (13 suites)** | **257** | **0** | **0** | **0** |
+
+New coverage: `EchoGuardTest` (20) exercises the pure echo-gate state machine/manual interrupt/
+tails/watchdogs/drop semantics; `CaptureGeometryTest` (31) exercises scaled sizes, window dest
+rects, rotation/split-screen/cutout geometry and normalized round-trips; `TapSnapperTest` (21)
+covers containing/near snapping, tie-breaks, long-press preferences, password redaction and own/
+blocked exclusions. `LiveProtocolTest` grew from 28 to 29 (VAD config). **Coverage gaps:**
+`AccessibilityWindowCapturer`, `AgentSession` wiring/fallback/hide-ink flow, `AudioOutput` drain/
+overflow tracker math, and `ScreenCaptureManager` rotation resize have **no direct JVM tests**
+(Android-dependent); they are static/device-verify only.
+
+### A2.3 Lint — 0 errors, 70 warnings, 4 hints
+
+`app/build/reports/lint-results-debug.xml` (current): **0 Error/Fatal**, **70 Warnings**, **4
+Hints** (74 total). No `MissingPermission`/`NewApi` errors; `abortOnError = false` is not masking
+any error. Rule breakdown:
+
+| Rule | Count | Note |
+|---|---:|---|
+| `UnusedResources` | 41 | colors/strings advisory |
+| `UseKtx` | 16 | style advisories (new capturer code added 3) |
+| `UseRequiresApi` | 4 | `AccessibilityWindowCapturer` uses `@TargetApi` instead of `@RequiresApi` (warnings, not errors) |
+| `AutoboxingStateCreation` | 4 (hints) | Compose primitive-state hints |
+| `ObsoleteSdkInt` | 3 | `NotificationHelper:47`, capturer `:554`, `mipmap-anydpi-v26` |
+| `InlinedApi` | 2 | `AgentForegroundService.kt:312` (`FOREGROUND_SERVICE_TYPE_MICROPHONE`, API 30 vs guard 29); `SkydiveApp.kt:213` (`POST_NOTIFICATIONS`) |
+| `UnusedAttribute` | 1 | `accessibility_service_config.xml:10` — `canTakeScreenshot` used only API 30+ (minSdk 26; window capture is guarded API 34+) |
+| `SwitchIntDef` | 1 | `AgentAccessibilityService.kt:96` |
+| `DiscouragedApi` | 1 | `OverlayController.kt:803` (`getIdentifier`) |
+| `ViewConstructor` | 1 | `HudOverlayView.kt:79` |
+
+### A2.4 Final APK, distribution and signature facts
+
+| Property | Final value |
+|---|---|
+| Source APK | `app/build/outputs/apk/debug/app-debug.apk` |
+| Dist copies | `dist/skydive-android-0.1.0-alpha.2-debug.apk`, `dist/skydive-android-debug.apk` (identical; **alpha.1 copies removed from `dist/`**; alpha.1 remains separately on GitHub Release) |
+| Size / SHA-256 | **14,594,306 bytes** (~13.92 MiB) / **`a4b55a1ba17b69aec1917ac115ced59cf4dc2445d5e45c9df4d49ba209e616a7`** |
+| Checksums | `dist/SHA256SUMS` lists both filenames with that hash; `sha256sum -c` OK; `tools/make_release.sh` verifies `apksigner` |
+| Package / version | `dev.skydive.android.debug`; `versionCode=2`; `versionName=0.1.0-alpha.2-debug` |
+| minSdk / targetSdk / compileSdk | **26 / 37 / 37** (platform `android-37.1`; build-tools 37.0.0) |
+| Debuggable / testOnly | `debuggable=true` (debug preview, expected); `testOnly` absent |
+| Backup / cleartext | `allowBackup=false`; backup/data-extraction rules exclude `skydive_prefs.xml`; `usesCleartextTraffic=false`; base network config TLS/system CAs only, **but** main `res/xml/network_security_config.xml:10-16` still whitelists cleartext loopback/emulator hosts (residual P2) |
+| Signature | `apksigner verify` passes; **v2 true**, v1/v3/v3.1/v3.2/v4 false; 1 signer; CN=`Android Debug`, RSA 2048; cert SHA-256 **`8de081ba8b7fe8122be5ff8479e4943d1402045f91629ac89cd17b57222953a0`** (same debug certificate as alpha.1 release APK) |
+| Permissions | `INTERNET`, `ACCESS_NETWORK_STATE`, `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PROJECTION`, `FOREGROUND_SERVICE_MICROPHONE`, `POST_NOTIFICATIONS`, `WAKE_LOCK`, `SYSTEM_ALERT_WINDOW`, + AndroidX `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`. No `QUERY_ALL_PACKAGES`/storage/location/contacts/SMS/install/device-admin. `ACCESS_NETWORK_STATE`/`MODIFY_AUDIO_SETTINGS`/`WAKE_LOCK` remain lead-accepted reserved low-risk permissions (not blockers) |
+| Components | `MainActivity` exported launcher; `AgentAccessibilityService` exported + `BIND_ACCESSIBILITY_SERVICE`; `AgentForegroundService` unexported + `foregroundServiceType=0xa0`; debug-only exported `androidx.compose.ui.tooling.PreviewActivity`; AndroidX Startup provider; DUMP-protected `ProfileInstallReceiver` |
+| Accessibility XML/disclosure | `aapt2` xmltree confirms **`android:canTakeScreenshot="true"`** (`accessibility_service_config.xml:10`) alongside `canRetrieveWindowContent`/`canPerformGestures`; APK resource string `accessibility_service_description` now discloses that Skydive **“can capture the app window (a screenshot, on Android 14+)”** (`strings.xml:8`) |
+| DEX/secrets scan | 11 DEX, 138 ZIP entries; `AIza` literal count 4 (validation prefix/error/redaction regex), **0 full-key-pattern (`AIza[0-9A-Za-z_-]{35}`) matches**, 0 in resources; source full-key scan 0; no `okhttp3.mockwebserver` or unit-test classes defined in DEX; no `.jks`/keystore/`.env` files in repo. Test fake key is `test-api-key-not-real-1234567890`; short `AIzaTestKey_…` fakes in `LiveProtocolTest` are non-secrets and do not match key shape |
+| Update compatibility | Canonical alpha.2 uses the **same debug cert** (`8de081ba…`) as the alpha.1 release APK → in-place install over alpha.1 release should succeed preserving app data/key; if upgrading from a CI artifact signed with a different runner debug key, signature mismatch requires uninstall/reinstall (clears key/settings) |
+
+CI/emulator: **alpha.2 GitHub Actions run is pending release lead after push** (not claimed);
+the archived alpha.1 report below records earlier run `49974988011` / `1ef30d2` (launch/onboarding
+emulator smoke only). PM-4's `ALPHA2_SECURITY_GATE.md` notes **emoji/emulator smoke pending** as
+well and approves only a sideload alpha.2 with caveats.
+
+### A2.5 Bugfix implementation verification (static code + tests; device pending)
+
+**1) HUD flicker / no-flicker capture**
+- `AgentSession` **never calls `withOverlaysHidden`** (grep finds only its unused legacy
+  definition/comments in `OverlayController.kt:48,200,323,388`). `runFrameLoop` (`AgentSession.kt:709-758`)
+  calls `captureFrameForUpload` (`760-794`): API 34+ `AccessibilityWindowCapturer` is tried first
+  when available and outside the 5 s failure cooldown; otherwise fallback is
+  `overlay.withInkHiddenIfNeeded { capture.captureFrame() }` (`788`).
+- `AccessibilityWindowCapturer` (`72-106`, `113-228`, `262-291`, `299-378`, `422-436`, `443-476`,
+  `479-543`, `564-666`, `705-735`): requires API 34+, connected service, and
+  `CAPABILITY_CAN_TAKE_SCREENSHOT`; excludes own package/titles (`391-408`), accessibility/
+  magnification overlays, dividers/window-control/other displays; **excludes blocked-package app
+  windows via the new `isBlockedPackage` predicate** (`61`, `337-343`) wired from `AgentSession`
+  (`160-166`) with `strictSafety && pkg != null && safetyPolicy.isBlockedPackage(pkg)` — this closes
+  the split-screen blocked-window gap flagged by the security gate. It includes app/IME/system
+  windows, composites in ascending layer order on a black full-display canvas (`172-211`), enforces
+  per-window-id ≥350 ms throttle (`836`, `443-476`), 800 ms batch timeout (`835`), and closes/
+  recycles every hardware buffer/bitmap (`564-666`, `777-789`). Required-window rules: at least one
+  app window succeeds, every visible IME succeeds, active/focused system windows succeed
+  (`262-291`).
+- Fallback `OverlayController.withInkHiddenIfNeeded` (`391-423`): hides **only ink** (`View.INVISIBLE`),
+  **only when ink is visible and `hasVisibleContent()`** (`403`; `InkOverlayView.kt:153-168`), waits
+  40 ms settle (`408`; const `81`), runs capture block on `Dispatchers.IO` (`412`), restores only if
+  it hid on `NonCancellable + Main.immediate` (`415-420`). The **HUD view is never touched** in
+  either path. Prompt warns the fallback HUD may appear and must be ignored (`SystemPrompt.kt:44-46`).
+- Added hardening: blocked foreground app frames are also skipped in `runFrameLoop` when
+  Strict safety is on (`AgentSession.kt:722`, helper `810-816`), and blocked app windows are now
+  excluded individually during window compositing (`Capturer.kt:337-343`) — actions/UI-tree reads
+  were already denied in `AndroidScreenController`.
+- Residuals: on API <34 or stale/missing screenshot capability, MediaProjection fallback includes
+  the HUD (may send captions/state; prompt-only ignore) and briefly hides ink 40 ms only when ink/
+  ripples exist; `>6` windows selection still prioritizes IME/apps over active system UI
+  (`Capturer.kt:422-436`); display geometry is not re-read after the capture batch begins
+  (`Capturer.kt:126`); `WindowOutcome.Failure.errorCode` is not classified (all failures get the
+  same 5 s cooldown); a window whose root package is unknown (`windowPackageName == null`) is not
+  excluded by the new filter, and the frame-loop check still fails open on a null cached
+  foreground package. Device verification required.
+
+**2) Agent self-interruption / echo gate**
+- `agent/EchoGuard.kt` is a pure synchronized state machine (`LISTENING`, `AGENT_AUDIO`, `TAIL`,
+  `MANUAL_INTERRUPT`): gate constants `TAIL_MS=450`, `MANUAL_TAIL_MS=250`,
+  `MISSING_TURN_COMPLETE_WATCHDOG_MS=3000`, `IN_PROGRESS_WATCHDOG_MS=30000`,
+  `INTERRUPTED_DROP_SETTLE_MS=1000`, `MANUAL_DROP_TIMEOUT_MS=3000`, `SILENT_CHUNK_BYTES=3200`
+  (`EchoGuard.kt:421-442`); accepted audio enters `AGENT_AUDIO` before enqueue; `onTurnComplete`
+  with `IN_PROGRESS` keeps gate closed; drain + tail opens `LISTENING`; `interrupted` flushes and
+  drops late chunks; manual interrupt enters `MANUAL_INTERRUPT` with 250 ms silent tail and drops
+  stale audio until idle/interrupted+1 s/3 s.
+- `AgentSession.kt`: 100 ms ticker `649-667`; mic callback `169-195` replaces live chunk with
+  `SILENT_CHUNK` (3200 zero bytes) whenever `EchoGuard.sendSilence` is true, and passes `context`
+  to `AudioInput` (`194`); server audio is processed after interrupted handling (`425-475`),
+  `onModelAudio` before enqueue (`447-468`), `interrupted` flushes/drops (`432-438`, `499-507`),
+  `turnComplete`/`IN_PROGRESS` phases (`510-537`), manual interrupt via `toggleMute()` (`263-306`)
+  flushes playback, stays unmuted, sends no `audioStreamEnd`, and drops response audio; second tap
+  in tail is a no-op (`280-282`). `applyGateDecision` (`676-707`) downgrades a drained
+  `IN_PROGRESS` SPEAKING state to THINKING (`685-693`), fixing the W27 interrupt-UI mismatch.
+- `AudioOutput.kt`: drain accounting via `deadlineMs`/`queuedBytes` (`97-120`, `158-185`); queue
+  overflow now **subtracts dropped duration** (`167-177`) before extending the deadline (`180-181`)
+  (W27 P1 fixed); reset on `start` (`135-138`), `interrupt` (`187-206`), `stop` (`208+`), writer
+  `fail` (`333-347`). `AudioInput.kt:288-368` enables `AcousticEchoCanceler` + `NoiseSuppressor`
+  best-effort on the record session, releases on stop/failure, never changes `AudioManager` routing.
+- VAD in `LiveProtocol.buildSetup` (`LiveProtocol.kt:128-143`): `disabled:false`,
+  `startOfSpeechSensitivity`/`endOfSpeechSensitivity` = `START_SENSITIVITY_LOW`/`END_SENSITIVITY_LOW`,
+  `prefixPaddingMs:80`, `silenceDurationMs:650`, `activityHandling:START_OF_ACTIVITY_INTERRUPTS`,
+  `turnCoverage:TURN_INCLUDES_AUDIO_ACTIVITY_AND_ALL_VIDEO`; unit-tested (`LiveProtocolTest` 29).
+- Intentional trade-off: **voice barge-in is disabled** while the agent speaks; the user must tap
+  the HUD/Home mic button (cyan stop icon "Tap mic to interrupt"). Silent gated PCM keeps the
+  session alive/120 s timer reset but may still incur input-audio token billing; AEC/NS are
+  vendor-dependent; 450 ms/250 ms tails may need on-device tuning; manual interrupt does not cancel
+  tools; no `AudioManager` focus handling. No JVM test directly exercises `AgentSession` wiring or
+  `AudioOutput` overflow math (only pure `EchoGuard` states).
+
+**3) Tap accuracy**
+- `control/TapSnapper.kt` (`45-209`): enabled/visible/interactive candidates only; containing
+  point picks smallest area then preference (clickable > checkable > editable; long-press prefers
+  long-clickable) / center distance / order; near tolerance default 28 dp (`NEAR_TOLERANCE_DP=28f`,
+  line 46), max node area 0.35 of display; 21 JVM tests (`TapSnapperTest`).
+- `control/AgentAccessibilityService.kt:186-390` `smartTap`: clickable target tries `ACTION_CLICK`
+  (`click_node`, 262-274), falls back to center gesture (`gesture_center`); long-press uses center
+  gesture for the requested duration (`298-321`), with duration-less `long_click_node` only as
+  fallback (`322-340`); no candidate → raw gesture (`gesture_raw`, `355-374`). Outcomes include
+  actual pixels/normalized coords, requested coords, snapped flag, target label/class, method;
+  password labels masked `[password]` (`727-731`); own/blocked-package/accessibility-overlay nodes
+  excluded (`smartTap` candidate collection + `isBlockedPackage` check at `1139`).
+- `control/AndroidScreenController.kt`: `tap` (`120-163`) passes 28 dp tolerance and adds ripple
+  only on `outcome.ok` (`137-138`); `longPress` (`165-210`) uses 24 dp tolerance and ripple only on
+  success (`184-185`); payload adds `requested_x/y`, `actual_x/y`, `snapped`, `target`, `method`
+  and `durationMs` (`726-738`). `tapText` (`546-583`) uses `tapByTextOutcome` and reports
+  `index/actual_x/actual_y/snapped/target/method`; **residual:** it still calls `addRipple` before
+  checking `outcome.ok` (`567-569`).
+- Unified geometry: `CaptureGeometry` full-display helpers + tests (31); controller
+  `screenGeometry()`/service/UiTree use full-display `WindowManager.currentWindowMetrics` bounds
+  with real-display fallback; `UiTree.collect` accepts optional `screenWidth/screenHeight`
+  (`UiTree.kt:134-146`); MediaProjection fallback resizes `VirtualDisplay`/`ImageReader` on geometry
+  change via `ScreenCaptureManager.ensureCurrentGeometry()` (`291-343`); window capture reads
+  current full-display bounds per frame (`Capturer.kt:705-735`).
+- Defaults: `AppSettings.kt:48,52` `DEFAULT_JPEG_QUALITY=70`, `DEFAULT_FRAME_LONG_SIDE=1280` (ranges
+  40–85 / 512–1280); `AccessibilityWindowCapturer.captureFrame` default 1280/70 (`90`);
+  `ScreenCaptureManager` constants 1280/70 (`579-582`); Settings copy reflects 70/1280 and Android
+  14+ re-enable Accessibility note (`SettingsScreen.kt:536,559,573`); frame loop enforces ≤1 FPS via
+  `lastFrameSentAt` + 100 ms poll (`AgentSession.kt:709-758`; dead `frameRequested` removed — 0
+  occurrences in source).
+- Prompt/tools: `SystemPrompt.kt:20-29,44-46` states full display including system bars,
+  `tap_text` first, `get_ui_tree` node centers, automatic snapping with actual target/method, and
+  HUD ignore/never-tap rule; `AgentTools.kt:47-48,80-81` descriptions updated; 13 tool names/args
+  unchanged. Residuals: prompt is 468 words (design target ≤420; test cap 480); `tapText` ripple
+  timing; prompt says ~28 dp for both tap/long_press while long-press uses 24 dp
+  (`AndroidScreenController.kt:882`, `AgentTools.kt:80`); `snapTolerancePx` clamps 24..96 px
+  (`705-717`), distorting 28 dp on very high-density displays. No direct JVM tests for
+  `smartTap`/controller wiring or rotation resize; device-verify.
+
+### A2.6 W27 audit status and remaining residuals
+
+| W27 finding | Status | Evidence |
+|---|---|---|
+| P1 `AudioOutput` overflow deadline overstates playback | **Fixed** | `AudioOutput.kt:167-181` subtracts dropped duration and extends deadline |
+| P1 `ScreenCaptureManager` defaults 1024/60 and no rotation resize | **Fixed (static)** | `ScreenCaptureManager.kt:579-584` 1280/70; `291-343` resize/reader replacement; no JVM/device test yet |
+| P2 interrupt UI uses `SPEAKING` when `EchoGuard` inactive | **Fixed** | `AgentSession.kt:685-693` downgrades to `THINKING`; `510-537` handles IN_PROGRESS |
+| P2 prompt wording omissions | **Mostly fixed** | `SystemPrompt.kt:20-29,44-46`; word count still 468 vs ≤420 design target; long-press wording 28 vs 24 dp |
+| P2 long-press 24 dp, tolerance clamp, ripple before success | **Partially fixed** | tap/longPress ripple after success (`137-138`, `184-185`); `tapText` still ripple before success (`567-569`); 24 dp documented in README/USER_GUIDE/FAQ but tool/prompt say 28 dp; clamp `24..96` remains (`705-717`) |
+| P2 capturer error codes unused (all failures 5 s cooldown) | **Open (residual)** | `WindowOutcome.Failure(errorCode)` defined `Capturer.kt:829`, `onFailure` `520-524`; no classification; `AgentSession.kt:783` single 5 s cooldown |
+| P2 window selection `take(6)` can drop active/focused system UI | **Open (residual)** | `Capturer.kt:422-436` still IME→apps→system with `take(6)` |
+| P2 display bounds snapshot mid-batch not rechecked | **Open (residual)** | `Capturer.kt:126` reads once before batch; no re-read before compositing `172-211` |
+| P2 capturer/AgentSession/rotation/overlay-hide test gaps | **Open (residual)** | 257 tests cover pure helpers only; no JVM tests for those Android paths; device needed |
+| Late security-gate items: blocked app window in split-screen; disclosure missing screenshot | **Fixed late** | `Capturer.kt:61,337-343` + `AgentSession.kt:160-166` exclude blocked-package app windows; `strings.xml:8` + APK resource disclose app-window screenshot capture on Android 14+ |
+
+**Earlier alpha.1 carryovers still open (tracked, not introduced by alpha.2):**
+- **P1:** API key still sent in WebSocket URL query `?key=` (`LiveProtocol.kt:49`, `LiveClient.kt:116`) — key not in `x-goog-api-key` header.
+- **P1:** no code-enforced confirmation gate / `ask_confirmation` tool (`AgentTools.kt:18-34` 13 tools; `SystemPrompt.kt:55-58` prompt-only; docs disclose).
+- **P1:** `toolCallCancellation` still only records ids / suppresses responses; an in-flight `executor.execute` (`AgentSession.kt:600`) is not cancelled (`AgentSession.kt:543-552,578-612`).
+- **P1:** `terminate()` still stops audio/capture synchronously on caller thread (`AgentSession.kt:835-886`, joins at `874-876`; `AudioInput.stop()` 500 ms + 250 ms barrier).
+- **P1:** FGS still unconditionally includes `FOREGROUND_SERVICE_TYPE_MICROPHONE` on API 29+ (`AgentForegroundService.kt:309-315`; lint `InlinedApi:312`); manifest comment "degrades to text-only" (`AndroidManifest.xml:22`) still contradicts mic-gated UI/no text-only mode.
+- **P2:** loopback/emulator cleartext whitelist still in main `network_security_config.xml:10-16`; unknown/null foreground package still not skipped by frame loop (`AgentSession.kt:810-816` returns false for null) and unknown-root windows bypass the new window filter; no audio focus handling; reserved permissions (`ACCESS_NETWORK_STATE`, `MODIFY_AUDIO_SETTINGS`, `WAKE_LOCK`) kept by lead decision as low-risk; debug-only exported `PreviewActivity`; release build/signing not inspected.
+
+### A2.7 Documentation consistency scan (README/USER_GUIDE/FAQ/PRIVACY/OVERVIEW)
+
+W17's alpha.2 updates cover the new fixes correctly: no stale 1024 px/JPEG 60 defaults, no stale
+"voice barge-in" claims, HUD fallback/never-hide language, manual Interrupt instructions, AEC/NS
+notes and 1280/70 settings all match implementation. Remaining stale/overstated items (owned by
+W17/lead; not edited by W19):
+
+1. **`docs/architecture/OVERVIEW.md:202,308,314`** still documents `frameRequested` (set after
+   tools/sendText); the flag was removed from `AgentSession` (0 occurrences). Current scheduling is
+   `lastFrameSentAt` + budget + 100 ms poll.
+2. **`docs/architecture/OVERVIEW.md:319`** names methods `accessibility_click` and
+   `long_click_action`; code reports `click_node` and `long_click_node`
+   (`AgentAccessibilityService.kt:1407-1408`).
+3. **`README.md:30,140`** describes `docs/QA_REPORT.md` only as the "alpha.1 verification report"
+   (now it leads with the alpha.2 addendum + alpha.1 archive); **`README.md:140` and
+   `docs/architecture/OVERVIEW.md:7,455`** speak of the Android 15 emulator smoke test as if
+   alpha.2 evidence, but alpha.2 CI/emulator is pending; `docs/evidence/emulator-2026-12-17/` is
+   prior alpha.1-period run `49974988011` / `1ef30d2`. **`OVERVIEW.md:452`** says alpha.2 results
+   pending in QA report (now added).
+4. **`README.md:78`** still quotes alpha.1 "≈14 MB" for size; final alpha.2 APK is 14,594,306
+   bytes (~13.92 MiB / 14.59 MB) — range still accurate, optional refresh.
+5. **Lead/gate docs:** `docs/quality/ALPHA2_SECURITY_GATE.md:21,23` items "accessibility
+   description doesn't mention screenshots" and "blocked app pane may be captured" were fixed by
+   the late `strings.xml:8` and `Capturer.kt:337-343`/`AgentSession.kt:160-166` changes; gate
+   document could be refreshed. `docs/team/BUGFIX_SQUAD.md` outcome still cites a superseded
+   pre-freeze hash/size and references alpha.2 CI/emulator/release evidence before it exists —
+   update to `a4b55a1b…` / 14,594,306 once CI/emulator completes.
+
+### A2.8 What is NOT verified for alpha.2
+
+1. **Physical-device behavior of all three fixes** — no phone/emulator run by W19: no real
+   speaker/headset echo test, no HUD blink observation on API 34+, no real Accessibility window
+   capture/capability refresh, no real snapping accuracy on layouts, no Android Keystore/FGS
+   ordering/MediaProjection fallback rotation test. All three fixes are **code/unit-test verified
+   only, device-verify pending**.
+2. **Live Gemini 4 Live cloud session** — no real API key; protocol/mock only. VAD enforcement,
+   real speaker echo, and model behavior with silent gated uplink unverified.
+3. **alpha.2 GitHub Actions CI and emulator smoke** — pending release lead after push; do not
+   claim alpha.2 CI/emulator passed. Earlier alpha.1 evidence is archived below.
+4. **Release build/signing** — only debug APK; no `assembleRelease`/R8/release manifest check; debug
+   signature is standard Android debug cert.
+5. **Device logcat/secret scan** — source/APK scans clean, live-session logcat scan requires a phone.
+
+### A2.9 Manual on-device alpha.2 retest checklist (focused on the 3 reported bugs)
+
+Primary device: Android 14+ (API 34+) for the window-capture path; ideally also an Android 8–13
+device or temporarily disable Accessibility on API 34+ to force MediaProjection fallback. Use a
+test Gemini key; record device/Android/build (`0.1.0-alpha.2-debug`) and last 4 key chars only;
+capture `adb logcat -c && adb logcat > qa-alpha2.txt`; search it at the end for key/`AIza`/
+`x-goog-api-key`/`Authorization`. Allow unknown apps / restricted settings as needed.
+
+| Area | Steps | Expected |
+|---|---|---|
+| Install/update | Install alpha.2 over alpha.1 release APK (`adb install -r dist/skydive-android-0.1.0-alpha.2-debug.apk` or tap APK). Check Settings/About shows `0.1.0-alpha.2` / versionCode 2; existing key/settings retained if in-place. If signature mismatch, uninstall/reinstall and re-enter key. On Android 14+ after update, toggle Accessibility off/on once if Settings shows capture note. | Same debug cert allows in-place update from alpha.1 release; no crash; Accessibility service listed/enabled with screenshot disclosure text visible in system Accessibility description; Settings note is clear |
+| **HUD flicker — API 34+** | Start live (Accept Entire screen), open a bright/static app, watch HUD pill continuously for 2–3 min at 1 FPS; ask "what is on screen?"; include ink annotations/ripples and repeat; switch apps; rotate portrait/landscape; open keyboard/dialog; split-screen; check model never describes HUD pill/ink in frames; inspect frames if possible via test/diagnostic. | HUD pill and ink stay steady (no 1 Hz blink); captured frames exclude HUD/ink and include app/IME/system bars as expected; no crash; no stale frames after rotation |
+| **HUD fallback (<34 or stale capability)** | On API <34 (or with Accessibility disabled/stale on API 34+), start live with no ink: watch HUD — no blanking; then draw ink and capture: ink may disappear briefly (~40 ms) only when visible, HUD never blinks; ask about screen and see whether model mentions Skydive pill (it is told to ignore); verify Settings note explains fallback. | HUD never disappears on any API; only ink briefly hides when annotations/ripples exist; fallback HUD may appear in frames as documented; no crash; after re-enabling Accessibility on 34+ and restarting session, window capture resumes |
+| **HUD/safety blocked windows** | With strict safety on, open a blocked banking/payment/System Settings app (ideally in split-screen beside a benign app); watch frames/model; try tap/read/type. | Actions/UI tree refused; blocked app window excluded from composited frames (split-screen too); HUD caption may still be in MediaProjection fallback (`<34`) — avoid sensitive content there |
+| **Self-interruption — long/loud answer** | At normal/loud speaker volume, ask for a long >10 s spoken answer (or multi-sentence explanation); let it play fully without touching phone. Repeat with a cough/background noise/echoey room while agent speaks. | Agent finishes full answer with no self-interruption/cut-off and no dropped tail after `turnComplete`; cough/background speech does not trigger `interrupted`/stop (uplink is silent PCM while speaking); captions/audio continue; after agent goes quiet wait ~0.5 s then speak softly — next request is recognized |
+| **Manual interrupt (new barge-in)** | While agent is speaking, tap the **mic button in HUD or Home** (shows cyan stop icon / "Tap mic to interrupt"): verify playback stops immediately, rest of that reply is dropped, no stale audio plays, and after ~250 ms you can speak a new request and get a response. Tap again during 250 ms tail (no-op); tap when quiet (toggles mute/unmute; notification Mute toggles). Test both speaker and wired/Bluetooth headset if available. | First tap interrupts (does not mute), stops instantly, drops stale response audio, new request works; second tap in tail does nothing; quiet tap mutes/unmutes and sends audioStreamEnd; notification action consistent; no stuck "Speaking"/"Interrupt" UI (HUD/Home shows Thinking/Live appropriately when drained) |
+| **Tap accuracy — snapping** | On a benign app with small icons/labels/inputs (notes/settings/calculator): ask "tap <label>" using `tap_text`; ask raw tap near a small icon (slightly off target), near a button within ~28 dp; long-press a list item; tap far from any control; inspect tool result/ripple; ask "read the UI tree" and tap node center; test keyboard keys, list rows, dense controls, dialogs, split-screen, rotated screen; watch ripple lands at actual hit only on success. | Snapped taps hit actual control center (ACTION_CLICK or center gesture), ripple at actual hit point, result reports requested/actual x/y, snapped, target, method; far taps are raw; long-press honors duration; keyboard/split-screen/rotated tap coordinates align (fallback rotation resize if MediaProjection); failed taps don't ripple; password fields never read/typed; blocked/own HUD never targeted; 1280 px/quality 70 default frames visible in Settings |
+| **Stop/cleanup regression** | Stop via HUD, notification, End Session; swipe from Recents; force-stop; lock screen; check `dumpsys window`/notification/mic indicator; relaunch. | No lingering HUD/ink/FGS/mic/audio/WS; clean relaunch; no crash in logcat (excluding benign OEM dialogs) |
+| **Onboarding/key/security regression** | Fresh install: disclosure, key save inline validation, restart persistence; check Accessibility disclosure mentions screenshot on Android 14+; check no key in logcat/uiautomator dump. | Existing alpha.1 checks pass; key encrypted/masked; logcat scan zero key hits; no crash |
+
+### A2.10 Evidence artifacts (alpha.2)
+
+| Path | Contents |
+|---|---|
+| `dist/skydive-android-0.1.0-alpha.2-debug.apk` | Final canonical debug APK (14,594,306 bytes, SHA-256 `a4b55a1b…e616a7`) |
+| `dist/skydive-android-debug.apk` | Identical generic copy |
+| `dist/SHA256SUMS` | Checksums for both (verified `sha256sum -c`); only alpha.2 files remain in `dist/` |
+| `tools/make_release.sh` | Strict-bash packager, default `0.1.0-alpha.2`; verifies `apksigner`; idempotent |
+| `/tmp/opencode/w19_alpha2_verify_final.log` | W19 final test (`--rerun-tasks`), assemble, lint log |
+| `/tmp/opencode/w19_alpha2_mock.log` | Mock Live server 8/8 PASS log |
+| `/tmp/opencode/w19_alpha2_make_release_final.log` | Final dist packaging + `apksigner` output |
+| `docs/quality/ALPHA2_RELEASE_QA.md` | Concise independent release-QA checklist/evidence |
+| `docs/quality/ALPHA2_AUDIT.md`, `docs/quality/ALPHA2_SECURITY_GATE.md` | W27 static audit + PM-4 release gate input (read-only references) |
+| `docs/RELEASE_NOTES.md` | Rewritten alpha.2 release notes, install/update, checksums, limitations |
+
+No production Kotlin, resource, or Gradle build files were edited by W19; only owned `dist/*`,
+`docs/QA_REPORT.md`, `docs/quality/POST_FIX_REVIEW.md`, `docs/quality/ALPHA2_RELEASE_QA.md`,
+`docs/RELEASE_NOTES.md` (and existing `tools/make_release.sh` as needed) were touched.
+
+---
+
+# Archive — v0.1.0-alpha.1 QA Report (historical, preserved)
+
+Date: 2026-12-17 (post-fix update at time of alpha.1; superseded by the alpha.2 addendum above)
 Author: W19 — Release & Integration QA Engineer
 Target: `v0.1.0-alpha.1` debug preview (`dev.skydive.android.debug`, debug-signed)
 Sources of truth: `docs/quality/QA_PLAN.md`, `docs/security/THREAT_MODEL.md`,

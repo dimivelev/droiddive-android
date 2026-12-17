@@ -58,6 +58,7 @@ import kotlin.math.roundToInt
 class AccessibilityWindowCapturer(
     private val context: Context,
     private val serviceProvider: () -> AccessibilityService? = { AgentAccessibilityService.instance() },
+    private val isBlockedPackage: (String?) -> Boolean = { false },
 ) {
     private val captureMutex = Mutex()
     private val throttleLock = Any()
@@ -333,6 +334,13 @@ class AccessibilityWindowCapturer(
                     window.getBoundsInScreen(bounds)
                     if (bounds.width() <= 1 || bounds.height() <= 1) continue
                     if (isOwnWindow(window, ownPackage)) continue
+                    // Strict-safety: never composite banking/payment/password/system-settings app
+                    // windows into frames (also covers split-screen where a blocked app is visible
+                    // beside a non-blocked app).
+                    if (type == AccessibilityWindowInfo.TYPE_APPLICATION) {
+                        val pkg = windowPackageName(window)
+                        if (pkg != null && isBlockedPackage(pkg)) continue
+                    }
 
                     val layer = try {
                         window.layer
@@ -394,6 +402,18 @@ class AccessibilityWindowCapturer(
             root?.packageName?.toString() == ownPackage
         } catch (_: Throwable) {
             false
+        } finally {
+            recycleNodeQuietly(root)
+        }
+    }
+
+    private fun windowPackageName(window: AccessibilityWindowInfo): String? {
+        var root: AccessibilityNodeInfo? = null
+        return try {
+            root = window.root
+            root?.packageName?.toString()
+        } catch (_: Throwable) {
+            null
         } finally {
             recycleNodeQuietly(root)
         }

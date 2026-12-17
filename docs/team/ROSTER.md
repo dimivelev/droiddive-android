@@ -40,3 +40,10 @@ All work is in `/root/skydive-android`. Every teammate owned a non-overlapping s
 ## Review loop
 - W16 static audit → lead applied P0/P1 fixes → W19 independent post-fix review/QA packaging.
 - PM-4 + CEO review QA evidence and MVP gates after integration.
+
+## Alpha.2 bugfix squad (real-device feedback)
+After the user tested `v0.1.0-alpha.1` on a real phone (HUD flicker, agent voice
+self-interrupting, inaccurate taps), a second squad of **3 architects + 8 new workers**
+(W21–W27, BF-ARCH-1..3) plus re-engaged **W04, W09, W10, W17, W19, PM-4** and the lead fixed all
+three issues. See [`docs/team/BUGFIX_SQUAD.md`](BUGFIX_SQUAD.md) for the roster, root causes,
+contracts, and verification evidence.

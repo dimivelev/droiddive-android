@@ -217,9 +217,9 @@ capturer `NewApi` lint fix, dead `frameRequested` cleanup.
   on HUD/Home; VAD LOW/LOW 80/650.
 - Taps snap to accessible controls (28dp / 24dp long-press), report actual target/coords, ripple at
   actual point; unified full-display geometry; 1280/70 defaults; rotation-resized fallback.
-- Verified: 257 JVM tests / 13 suites pass; lint 0 errors (70 warnings, 4 hints); debug APK
-  14,650,006 bytes SHA-256 `c44d4c52c8b8693a2fb4c6c02f146fd87148fd7698d28412a9db4eeaa25d5b44`
-  (before release QA re-run); W27 audit P1s fixed; PM-4 gate review + alpha.2 CI/emulator/release
-  evidence in `docs/QA_REPORT.md`, `docs/quality/ALPHA2_RELEASE_QA.md`,
-  `docs/quality/ALPHA2_SECURITY_GATE.md`. Physical-device/live-key verification of alpha.2
-  remains for the user's real phone.
+- Verified: 257 JVM tests / 13 suites pass; lint 0 errors (70 warnings, 4 hints); clean-built
+  debug APK 14,594,306 bytes SHA-256
+  `a4b55a1ba17b69aec1917ac115ced59cf4dc2445d5e45c9df4d49ba209e616a7`; W27 audit P1s fixed; PM-4
+  gate verdict GO-WITH-CAVEATS; alpha.2 CI/emulator/release evidence in `docs/QA_REPORT.md`,
+  `docs/quality/ALPHA2_RELEASE_QA.md`, `docs/quality/ALPHA2_SECURITY_GATE.md`. Physical-device/
+  live-key verification of alpha.2 remains for the user's real phone.
