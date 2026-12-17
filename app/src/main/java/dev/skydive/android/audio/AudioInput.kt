@@ -221,6 +221,9 @@ class AudioInput(
         }
     }
 
+    // RECORD_AUDIO is granted by the onboarding flow before a session can start; callers catch
+    // SecurityException from start() if the permission was revoked meanwhile.
+    @SuppressLint("MissingPermission")
     private fun createRecord(source: Int, bufferSizeBytes: Int): AudioRecord {
         val format = AudioFormat.Builder()
             .setEncoding(ENCODING)

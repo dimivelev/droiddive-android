@@ -32,42 +32,47 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android SDK packages
+      - name: Locate Android SDK and install packages
         shell: bash
         run: |
           set -euo pipefail
 
+          # The hosted runner ships with the Android SDK. Do not use
+          # android-actions/setup-android@v3: it runs `sdkmanager tools`, a package removed
+          # from the 2026 SDK repository, and fails before our steps run.
+          if [ ! -d "$ANDROID_SDK_ROOT" ] && [ -n "${ANDROID_HOME:-}" ] && [ -d "$ANDROID_HOME" ]; then
+            ANDROID_SDK_ROOT="$ANDROID_HOME"
+          fi
+          SDK="${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}"
+
           if ! command -v sdkmanager >/dev/null 2>&1; then
-            for dir in \
-              "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin" \
-              "$ANDROID_SDK_ROOT/cmdline-tools/bin" \
-              "$ANDROID_HOME/cmdline-tools/latest/bin" \
-              "$ANDROID_HOME/cmdline-tools/bin"; do
-              if [ -x "$dir/sdkmanager" ]; then
-                export PATH="$dir:$PATH"
+            for candidate in \
+              "$SDK"/cmdline-tools/latest/bin/sdkmanager \
+              "$SDK"/cmdline-tools/*/bin/sdkmanager \
+              "$SDK"/tools/bin/sdkmanager; do
+              if [ -x "$candidate" ]; then
+                export PATH="$(dirname "$candidate"):$PATH"
                 break
               fi
             done
           fi
 
           if ! command -v sdkmanager >/dev/null 2>&1; then
-            echo "::error::sdkmanager not found under ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
-            find "$ANDROID_SDK_ROOT" -maxdepth 4 -name sdkmanager 2>/dev/null || true
+            echo "::error::sdkmanager not found under SDK=$SDK"
+            find "$SDK" -maxdepth 5 -name sdkmanager 2>/dev/null || true
             exit 1
           fi
           echo "Using sdkmanager: $(command -v sdkmanager)"
+          echo "SDK root: $SDK"
 
-          yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager --install \
+          yes | sdkmanager --sdk_root="$SDK" --licenses >/dev/null || true
+          sdkmanager --sdk_root="$SDK" --install \
             "platform-tools" \
             "platforms;android-37.1" \
             "build-tools;37.0.0"
 
-          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
           echo "$(dirname "$(command -v sdkmanager)")" >> "$GITHUB_PATH"
 
       - name: Set up Gradle
@@ -128,9 +133,6 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
 
       - name: Download debug APK
         uses: actions/download-artifact@v4
