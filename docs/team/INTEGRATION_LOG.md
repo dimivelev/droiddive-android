@@ -103,3 +103,52 @@ Chronological record of orchestration decisions, cross-team reconciliations, ver
 - **Final docs sync:** README now embeds the emulator screenshots, direct release link, and links
   to QA evidence; QA report/release notes/post-fix review updated with emulator evidence and final
   CI run.
+
+### 04:55–05:55 — Alpha.2 bugfix release (real-device feedback)
+
+The user tested alpha.1 on a real phone and reported: HUD bar flickering, agent voice
+self-interrupting, and inaccurate taps. Lead diagnosis + second squad:
+
+- **Flicker root cause:** frame loop called `withOverlaysHidden` (HUD/ink `INVISIBLE` for 60 ms)
+  every capture at 1 Hz.
+  **Fix:** new `AccessibilityWindowCapturer` (API 34+ `takeScreenshotOfWindow`, composited
+  full-display frame, own overlays excluded, HUD/ink never hidden) and MediaProjection fallback
+  using new `OverlayController.withInkHiddenIfNeeded` (HUD never hidden; ink hidden only when
+  present). `canTakeScreenshot="true"` added + disclosure text. Blocked app windows excluded from
+  composited frames (including split-screen).
+- **Self-interruption root cause:** continuous mic streaming while speaker played model audio →
+  server VAD treated echo as barge-in → `interrupted` → playback flushed.
+  **Fix:** `EchoGuard` state machine + 100 ms ticker; mic replaced by 3200-byte zero PCM from first
+  model audio through playback drain + 450 ms tail; `AudioOutput` deadline drain tracking (with
+  overflow subtraction); best-effort `AcousticEchoCanceler`/`NoiseSuppressor` in `AudioInput`;
+  VAD tuned LOW/LOW, 80 ms prefix, 650 ms silence, `START_OF_ACTIVITY_INTERRUPTS`; manual barge-in
+  via HUD/Home mic/interrupt control (250 ms silent tail, late response audio dropped until server
+  resolves/3 s cap).
+- **Tap accuracy root cause:** raw estimated visual coordinates with no control snapping; three
+  geometry sources; 1024/60 frames; no fallback rotation resize.
+  **Fix:** pure `TapSnapper` + `AgentAccessibilityService.smartTap` (containing control or within
+  28dp/24dp, smallest/preferred target, `ACTION_CLICK` or center gesture, actual coords/target/
+  method returned, ripple at actual hit only on success); unified full-display geometry incl.
+  `UiTree.collect` dims; defaults 1280 px / JPEG 70; MediaProjection fallback recreates reader and
+  resizes VirtualDisplay on geometry change; prompt/tool guidance (tap_text → get_ui_tree centers →
+  raw tap; ignore HUD); HUD/Home interrupt affordances.
+- **Squad:** BF-ARCH-1/2/3 + W21–W27 + re-engaged W04/W09/W10/W17/W19/PM-4 (26-agent roster
+  extended in `docs/team/BUGFIX_SQUAD.md`). W27 audit found 2 P1s (AudioOutput overflow deadline,
+  ScreenCaptureManager defaults/rotation), both fixed by lead; P2 interrupt-phase, ripple-on-fail,
+  prompt wording, dead `frameRequested`, capturer NewApi lint fixed.
+- **Verification:** 257 tests / 13 suites pass (adds EchoGuardTest 20, CaptureGeometryTest 31,
+  TapSnapperTest 21, VAD/AgentTools additions); lint 0 errors / 70 warnings / 4 hints; debug APK
+  clean-built 14,594,306 bytes SHA-256
+  `a4b55a1ba17b69aec1917ac115ced59cf4dc2445d5e45c9df4d49ba209e616a7` (versionCode 2,
+  versionName 0.1.0-alpha.2-debug, same debug cert as alpha.1); mock Live server 8/8; PM-4 gate:
+  GO-WITH-CAVEATS (`docs/quality/ALPHA2_SECURITY_GATE.md`); W19 independent QA
+  (`docs/quality/ALPHA2_RELEASE_QA.md`, `docs/QA_REPORT.md` alpha.2 addendum).
+- **Alpha.2 CI/emulator:** final GitHub Actions run
+  [49986972140](https://github.com/dimivelev/skydive-android/actions/runs/49986972140) at commit
+  `9480854` (`workflow_dispatch`) — **build job and API 35 emulator smoke both success**. Emulator:
+  cold launch `+2s526ms`, relaunch `+1s855ms`, zero `FATAL EXCEPTION` lines; clean screenshots and
+  logcat highlights committed under `docs/evidence/alpha2/`.
+- **Alpha.2 release:** GitHub Release `v0.1.0-alpha.2` with
+  `skydive-android-0.1.0-alpha.2-debug.apk` (14,594,306 bytes, SHA-256
+  `a4b55a1ba17b69aec1917ac115ced59cf4dc2445d5e45c9df4d49ba209e616a7`) and `SHA256SUMS`; same debug
+  cert as alpha.1 (`8de081ba…`) so in-place update over the alpha.1 release is possible.

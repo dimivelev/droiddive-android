@@ -1,0 +1,6 @@
+Emulator smoke test evidence — alpha.2 GitHub Actions run 49986972140 (commit 9480854), API 35 x86_64 Pixel 6 AVD
+
+12-17 05:55:06.889   538   560 I ActivityTaskManager: Displayed dev.skydive.android.debug/dev.skydive.android.MainActivity for user 0: +2s526ms
+12-17 05:55:24.150   538   560 I ActivityTaskManager: Displayed dev.skydive.android.debug/dev.skydive.android.MainActivity for user 0: +1s855ms
+
+FATAL EXCEPTION lines: 0

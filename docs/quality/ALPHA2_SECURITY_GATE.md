@@ -1,6 +1,15 @@
 # v0.1.0-alpha.2 Release-Gate Review (Security & Quality)
 
-Date: 2026-12-17 · PM-4 · Scope: HUD flicker, self-interruption, tap accuracy, safety/privacy regressions. Basis: static source review (no Gradle/git/gh; no device or live key). Lead evidence: 257 tests/13 suites pass, lint 0 errors, APK builds; emulator smoke pending.
+Date: 2026-12-17 · PM-4 · Scope: HUD flicker, self-interruption, tap accuracy, safety/privacy regressions. Basis: static source review (no Gradle/git/gh; no device or live key). Lead evidence: 257 tests/13 suites pass, lint 0 errors, APK builds.
+
+> **Post-review hardening applied by lead (after this review):** (1) `accessibility_service_description`
+> in `res/values/strings.xml` now explicitly discloses app-window screenshot capture on Android 14+;
+> (2) `AccessibilityWindowCapturer` now accepts an `isBlockedPackage` predicate and `AgentSession`
+> wires `SafetyPolicy` into it, so blocked-package app windows (including a blocked pane in
+> split-screen) are omitted from composited frames; (3) `frameRequested` was removed and
+> `EchoGuard`/tap-ripple residuals were tightened. The two related caveats above are therefore
+> addressed in source; physical-device/OEM verification and the unchanged alpha.1 residuals
+> (no confirm card, query-string API key, etc.) remain as stated.
 
 ## Verdict per bug
 
@@ -27,7 +36,7 @@ Residuals: 28 dp snap may hit a neighbouring control (smallest containing node w
 
 ## Release decision
 
-**GO-WITH-CAVEATS** for **sideload-only alpha.2**, conditional on emulator smoke and user device checks. Static review and lead tests/lint/build support the fixes, but no physical-device/live-API verification exists here: all three are “fixed pending device confirmation.” Do not promote to beta/Play until disclosure text, screenshot/blocklist edge cases, confirm card, and query-string key handling are fixed.
+**GO-WITH-CAVEATS** for **sideload-only alpha.2**, conditional on emulator smoke and user device checks. (Lead follow-up: alpha.2 CI run `49986972140` passed build + Android 15 emulator launch/UI smoke; physical-device checks remain.) Static review and lead tests/lint/build support the fixes, but no physical-device/live-API verification exists here: all three are “fixed pending device confirmation.” Do not promote to beta/Play until disclosure text, screenshot/blocklist edge cases, confirm card, and query-string key handling are fixed.
 
 ## Top 5 things to check on device
 

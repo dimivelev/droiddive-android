@@ -27,7 +27,7 @@ permission grants (checklist advances from 1 of 5 to 3 of 5 ready after adb-gran
 That smoke test covers **launch and first-run UI only**. The live cloud/capture/audio loop, and the
 alpha.2 fixes below, have **not** been verified on a physical device or against a live Gemini
 session by the maintainers — that still needs a real phone + Gemini API key. See
-[`docs/QA_REPORT.md`](docs/QA_REPORT.md) for the alpha.1 verification report.
+[`docs/QA_REPORT.md`](docs/QA_REPORT.md) for the alpha.2 QA addendum and archived alpha.1 report.
 
 | First launch (`1 of 5 ready`) | After adb-grantable permissions (`3 of 5 ready`) |
 |---|---|
@@ -75,7 +75,7 @@ A foreground service (`AgentForegroundService`) owns the session; the Compose UI
 | Phone | **Android 8.0+ (API 26+)**. **Android 14+ recommended** — flicker-free window capture and current foreground-service/capture behaviour. |
 | Gemini API key | Your own key from [Google AI Studio](https://aistudio.google.com/apikey) with access to `gemini-4-live`. Per Google's docs a free tier is available; quotas, regions, and data-use terms are set by Google. |
 | Network | Wi-Fi or mobile data. The app talks only to `generativelanguage.googleapis.com` over TLS. |
-| Size | Roughly 10–20 MB (the alpha.1 debug APK was ≈14 MB; a release build is smaller). |
+| Size | Roughly 10–20 MB (the alpha.2 debug APK is ≈14.6 MB; a release build is smaller). |
 | Not required | PC, Mac, root, ADB, Shizuku, or a developer account. |
 
 ## Get the APK
@@ -137,7 +137,7 @@ Read [`docs/PRIVACY.md`](docs/PRIVACY.md) for the full plain-language policy and
 
 ## Known limitations
 
-- **Not yet verified on a physical device or against a live Gemini session for alpha.2.** Automated checks cover JVM unit tests (protocol, echo gate, capture geometry, tap snapping, safety, settings), lint, and the debug build; the Android 15 emulator smoke test covers launch and first-run UI only. Live audio, screen capture, snapping, overlays, and Keystore still need a real-phone pass. See [`docs/QA_REPORT.md`](docs/QA_REPORT.md) for the alpha.1 report and the on-device checklist.
+- **Not yet verified on a physical device or against a live Gemini session for alpha.2.** Automated checks cover 257 JVM tests (protocol, echo gate, capture geometry, tap snapping, safety, settings), lint (0 errors), and the debug build; alpha.2 GitHub Actions run [`49986972140`](https://github.com/dimivelev/skydive-android/actions/runs/49986972140) passed both the build job and the Android 15 emulator smoke test (clean launch/relaunch, first-run UI, 0 fatal exceptions; screenshots in [`docs/evidence/alpha2/`](docs/evidence/alpha2/)). Emulator coverage is launch/first-run UI only; live audio, screen capture, snapping, overlays, and Keystore still need a real-phone pass. See [`docs/QA_REPORT.md`](docs/QA_REPORT.md) for the alpha.2 QA addendum, archived alpha.1 report, and on-device checklist.
 - **Capture fallback changes what the model sees.** On Android 14+ with Accessibility enabled (and the screenshot capability granted), frames are composited from app windows and exclude the HUD and ink — nothing is hidden, so nothing flickers. On Android 8–13, or if that capability is unavailable/stale, Skydive falls back to MediaProjection: the HUD stays visible and may appear in frames (the model is told to ignore it), and only ink is briefly hidden when annotations/ripples are on screen. If the HUD still flickers on Android 14+ after updating, toggle Accessibility off/on once to refresh the capability.
 - **Manual interrupt, not voice barge-in.** While Skydive speaks, the mic uplink carries silent PCM so speaker echo can't make the agent interrupt itself. You cannot cut in by talking over it — tap the mic/Interrupt button (HUD or Home). Device echo cancellation/noise suppression are best-effort and vary by phone; a brief 250 ms tail follows an interrupt.
 - **Tap snapping is heuristic.** `tap`/`long_press` snap to the nearest visible clickable/editable/checkable (or long-clickable) control within ~28 dp (~24 dp for long-press) and report the actual coordinates/target; taps far from any control are sent raw. Dense or overlapping layouts can still snap to the wrong control — ask by label (`tap_text`) when possible.

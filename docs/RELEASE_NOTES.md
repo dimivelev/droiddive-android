@@ -187,8 +187,12 @@ canonical `app/build/outputs/apk/debug/app-debug.apk` (lead clean build), packag
   local framing/mock evidence, not a live Gemini call.
 - **PM-4 release gate:** `docs/quality/ALPHA2_SECURITY_GATE.md` verdict is **GO-WITH-CAVEATS for
   sideload-only alpha.2**, conditional on emulator smoke and real-device checks.
-- **Alpha.2 GitHub Actions CI and emulator smoke:** **pending release lead after push** — not
-  claimed here. (Alpha.1 had earlier build/emulator evidence archived in `docs/QA_REPORT.md`.)
+- **Alpha.2 GitHub Actions CI and emulator smoke:** **PASSED** — run `49986972140` at commit
+  `9480854` (workflow_dispatch): build job green (257 tests, lint, `assembleDebug`, APK artifact)
+  and Android 15 API 35 emulator smoke green (install, cold launch 2.53 s, clean home screen,
+  adb-grantable permissions applied, relaunch 1.86 s, **0 `FATAL EXCEPTION`** lines; evidence in
+  `docs/evidence/alpha2/`). Emulator coverage is launch/first-run UI only — no live Gemini
+  session.
 - **Not yet verified for alpha.2:** physical-device behavior of all three fixes (API 34+ HUD/ink
   exclusion and capability refresh, loud-speaker >10 s answers with no self-interruption,
   manual Interrupt latency/tails, tap snapping on real layouts/rotation/keyboard/split-screen),

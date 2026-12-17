@@ -98,16 +98,17 @@ needs API 34+ and possibly Accessibility toggle off/on after update.
 
 **Docs consistency scan (W17/lead-owned; not edited by W19):** W17 docs correctly describe alpha.2
 behavior (no stale 1024/60 or voice-barge-in claims), but flag:
-- `docs/architecture/OVERVIEW.md:202,308,314` still references removed `frameRequested`;
-- `OVERVIEW.md:319` wrong method names (`accessibility_click`/`long_click_action` vs code
-  `click_node`/`long_click_node`, `AgentAccessibilityService.kt:1407-1408`);
-- `README.md:30,140` still labels QA_REPORT "alpha.1 report"; `README.md:140` + `OVERVIEW.md:7,455`
-  imply alpha.2 emulator coverage though alpha.2 CI/emulator is pending (evidence is alpha.1 run
-  `49974988011`/`1ef30d2`); `OVERVIEW.md:452` says alpha.2 results pending; `README.md:78` quotes
-  alpha.1 ≈14 MB (alpha.2 is 14,594,306 bytes ≈13.92 MiB);
-- `docs/quality/ALPHA2_SECURITY_GATE.md:21,23` pre-late-fix items (description/disclosure and
-  split-screen blocked pane) are resolved by `strings.xml:8` + `Capturer.kt:337-343`;
-- `docs/team/BUGFIX_SQUAD.md` outcome still cites a superseded pre-freeze hash/size and
+- **Resolved by lead after this pass:** `OVERVIEW.md` no longer references removed
+  `frameRequested`, uses actual method names (`click_node`/`long_click_node`), and reports the
+  passed alpha.2 CI/emulator run; `README.md` links the alpha.2 QA addendum, cites ≈14.6 MB, and
+  reports emulator scope accurately (alpha.2 run `49986972140`, screenshots in
+  `docs/evidence/alpha2/`); `docs/quality/ALPHA2_SECURITY_GATE.md` carries a post-review hardening
+  note for the disclosure and blocked-pane fixes (`strings.xml:8` + `Capturer.kt`);
+  `docs/team/BUGFIX_SQUAD.md` outcome cites the final `a4b55a1b…` / 14,594,306 APK;
+- **Historical note (pre-resolution):** `docs/quality/ALPHA2_SECURITY_GATE.md:21,23` pre-late-fix
+  items (description/disclosure and split-screen blocked pane) were resolved by `strings.xml:8` +
+  `Capturer.kt:337-343`;
+- **Historical note (pre-resolution):** `docs/team/BUGFIX_SQUAD.md` outcome still cites a superseded pre-freeze hash/size and
   references alpha.2 CI/emulator evidence not yet produced.
 
 ## 6. Independent release QA checklist

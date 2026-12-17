@@ -11,9 +11,11 @@ preserved as historical archive below.**
 > **Status:** automated verification is green — **257/257 JVM tests across 13 suites**, **lint 0
 > errors / 70 warnings / 4 hints**, debug APK builds, mock Live server 8/8, APK/dist inspection and
 > signature pass. PM-4's companion release-gate review (`docs/quality/ALPHA2_SECURITY_GATE.md`)
-> verdict is **GO-WITH-CAVEATS for sideload-only alpha.2**. **Not verified on a physical phone, not
-> verified against a live Gemini API key, and the alpha.2 GitHub Actions CI/emulator run is still
-> pending release-lead after push** (do not claim device, cloud, or alpha.2 CI/emulator evidence).
+> verdict is **GO-WITH-CAVEATS for sideload-only alpha.2**. **Alpha.2 GitHub Actions CI passed on
+> run `49986972140` at commit `9480854`** (build job + Android 15 API 35 emulator smoke job:
+> launch/first-run UI only, 0 `FATAL EXCEPTION` lines, cold launch 2.53 s / relaunch 1.86 s;
+> screenshots in `docs/evidence/alpha2/`). **Not verified on a physical phone and not verified
+> against a live Gemini API key** — those remain the user's on-device retest.
 
 ### A2.1 Final verification commands and outcomes
 
@@ -101,10 +103,15 @@ any error. Rule breakdown:
 | DEX/secrets scan | 11 DEX, 138 ZIP entries; `AIza` literal count 4 (validation prefix/error/redaction regex), **0 full-key-pattern (`AIza[0-9A-Za-z_-]{35}`) matches**, 0 in resources; source full-key scan 0; no `okhttp3.mockwebserver` or unit-test classes defined in DEX; no `.jks`/keystore/`.env` files in repo. Test fake key is `test-api-key-not-real-1234567890`; short `AIzaTestKey_…` fakes in `LiveProtocolTest` are non-secrets and do not match key shape |
 | Update compatibility | Canonical alpha.2 uses the **same debug cert** (`8de081ba…`) as the alpha.1 release APK → in-place install over alpha.1 release should succeed preserving app data/key; if upgrading from a CI artifact signed with a different runner debug key, signature mismatch requires uninstall/reinstall (clears key/settings) |
 
-CI/emulator: **alpha.2 GitHub Actions run is pending release lead after push** (not claimed);
-the archived alpha.1 report below records earlier run `49974988011` / `1ef30d2` (launch/onboarding
-emulator smoke only). PM-4's `ALPHA2_SECURITY_GATE.md` notes **emoji/emulator smoke pending** as
-well and approves only a sideload alpha.2 with caveats.
+CI/emulator: **alpha.2 GitHub Actions run `49986972140` at commit `9480854` passed both jobs**
+(`workflow_dispatch`): build job (257 tests, lint, `assembleDebug`, APK artifact) and Android 15
+API 35 Pixel 6 emulator smoke job (install, cold launch 2.53 s, clean home screen, adb-grantable
+permissions, relaunch 1.86 s, 0 `FATAL EXCEPTION`; evidence copied to `docs/evidence/alpha2/`).
+Emulator coverage is launch/first-run UI only — no live Gemini session or system consent dialogs.
+The archived alpha.1 report below records earlier run `49974988011` / `1ef30d2`. PM-4's
+`ALPHA2_SECURITY_GATE.md` approves a sideload alpha.2 with caveats; its disclosure and
+split-screen blocklist caveats were addressed by late lead changes (`strings.xml:8`,
+`AccessibilityWindowCapturer` `isBlockedPackage`).
 
 ### A2.5 Bugfix implementation verification (static code + tests; device pending)
 
@@ -252,20 +259,13 @@ W17/lead; not edited by W19):
 2. **`docs/architecture/OVERVIEW.md:319`** names methods `accessibility_click` and
    `long_click_action`; code reports `click_node` and `long_click_node`
    (`AgentAccessibilityService.kt:1407-1408`).
-3. **`README.md:30,140`** describes `docs/QA_REPORT.md` only as the "alpha.1 verification report"
-   (now it leads with the alpha.2 addendum + alpha.1 archive); **`README.md:140` and
-   `docs/architecture/OVERVIEW.md:7,455`** speak of the Android 15 emulator smoke test as if
-   alpha.2 evidence, but alpha.2 CI/emulator is pending; `docs/evidence/emulator-2026-12-17/` is
-   prior alpha.1-period run `49974988011` / `1ef30d2`. **`OVERVIEW.md:452`** says alpha.2 results
-   pending in QA report (now added).
-4. **`README.md:78`** still quotes alpha.1 "≈14 MB" for size; final alpha.2 APK is 14,594,306
-   bytes (~13.92 MiB / 14.59 MB) — range still accurate, optional refresh.
-5. **Lead/gate docs:** `docs/quality/ALPHA2_SECURITY_GATE.md:21,23` items "accessibility
-   description doesn't mention screenshots" and "blocked app pane may be captured" were fixed by
-   the late `strings.xml:8` and `Capturer.kt:337-343`/`AgentSession.kt:160-166` changes; gate
-   document could be refreshed. `docs/team/BUGFIX_SQUAD.md` outcome still cites a superseded
-   pre-freeze hash/size and references alpha.2 CI/emulator/release evidence before it exists —
-   update to `a4b55a1b…` / 14,594,306 once CI/emulator completes.
+3. **Docs consistency (resolved by lead after W19 pass):** `README.md` now links the alpha.2 QA
+   addendum + alpha.1 archive, cites the alpha.2 APK size (~14.6 MB), and references the passed
+   alpha.2 emulator run `49986972140` (screenshots under `docs/evidence/alpha2/`);
+   `OVERVIEW.md` no longer references removed `frameRequested`, uses actual tap method names,
+   and references alpha.2 CI/emulator results. `ALPHA2_SECURITY_GATE.md` carries a post-review
+   hardening note for the disclosure and blocked-window fixes. `BUGFIX_SQUAD.md` outcome cites the
+   final `a4b55a1b…` / 14,594,306 APK and release evidence.
 
 ### A2.8 What is NOT verified for alpha.2
 
@@ -276,8 +276,10 @@ W17/lead; not edited by W19):
    only, device-verify pending**.
 2. **Live Gemini 4 Live cloud session** — no real API key; protocol/mock only. VAD enforcement,
    real speaker echo, and model behavior with silent gated uplink unverified.
-3. **alpha.2 GitHub Actions CI and emulator smoke** — pending release lead after push; do not
-   claim alpha.2 CI/emulator passed. Earlier alpha.1 evidence is archived below.
+3. **alpha.2 GitHub Actions CI and emulator smoke** — **PASSED** on run `49986972140` at commit
+   `9480854`: build job + API 35 emulator launch/first-run UI smoke (0 `FATAL EXCEPTION`, evidence
+   `docs/evidence/alpha2/`). Emulator does not exercise a live Gemini session, MediaProjection
+   consent, Accessibility gestures, or audio; physical-device verification remains item 1.
 4. **Release build/signing** — only debug APK; no `assembleRelease`/R8/release manifest check; debug
    signature is standard Android debug cert.
 5. **Device logcat/secret scan** — source/APK scans clean, live-session logcat scan requires a phone.

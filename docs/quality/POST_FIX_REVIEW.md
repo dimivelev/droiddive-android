@@ -22,10 +22,12 @@ versionName/asset mismatch item is resolved in alpha.2 (`versionCode 2`,
   `SHA256SUMS` (verified); `apksigner` passes v2 with debug cert SHA-256
   `8de081ba8b7fe8122be5ff8479e4943d1402045f91629ac89cd17b57222953a0` (same cert as alpha.1 release).
 - **Mock Live server:** 8/8 PASS.
-- **CI/emulator:** alpha.2 GitHub Actions CI/emulator run is **pending release lead after push**;
-  alpha.1 run `49974988011`/`1ef30d2` evidence remains archived in `docs/QA_REPORT.md`. Physical
-  device/live-key verification for alpha.2 remains pending; PM-4 gate
-  (`docs/quality/ALPHA2_SECURITY_GATE.md`) is GO-WITH-CAVEATS for sideload alpha.2 only.
+- **CI/emulator:** alpha.2 GitHub Actions run `49986972140` at commit `9480854` **passed both
+  jobs** — build job (257 tests, lint, assembleDebug, APK artifact) and API 35 emulator smoke
+  (launch/first-run UI only: cold launch 2.53 s, 0 `FATAL EXCEPTION`, relaunch 1.86 s; evidence
+  `docs/evidence/alpha2/`). Alpha.1 run `49974988011`/`1ef30d2` evidence remains archived in
+  `docs/QA_REPORT.md`. Physical-device/live-key verification for alpha.2 remains pending; PM-4
+  gate (`docs/quality/ALPHA2_SECURITY_GATE.md`) is GO-WITH-CAVEATS for sideload alpha.2 only.
 
 ### W27 audit (HUD flicker / echo / tap accuracy) status
 
@@ -78,11 +80,11 @@ versionName/asset mismatch item is resolved in alpha.2 (`versionCode 2`,
   audio tokens); fallback (<API 34/stale capability) includes HUD in MediaProjection frames and
   hides ink 40 ms only when visible; window capture requires API 34+ and a fresh Accessibility
   binding after update (user toggle off/on).
-- **Docs follow-up (W17/lead-owned, not edited here):** see `docs/QA_REPORT.md` §A2.7 — stale
-  `frameRequested` references and wrong method names (`accessibility_click`/`long_click_action` vs
-  `click_node`/`long_click_node`) in `docs/architecture/OVERVIEW.md:202,308,314,319`; README
-  alpha.1-report wording and alpha.2 emulator pending qualifier; security-gate/BUGFIX_SQUAD docs
-  cite superseded pre-freeze hash/size and pre-late-fix gate items.
+- **Docs follow-up — resolved by lead after W19 pass:** `docs/architecture/OVERVIEW.md` no longer
+  references removed `frameRequested` and uses actual method names (`click_node`/`long_click_node`);
+  README links the alpha.2 QA addendum, cites ≈14.6 MB, and references passed alpha.2 emulator run
+  `49986972140` (`docs/evidence/alpha2/`); `ALPHA2_SECURITY_GATE.md` carries a post-review hardening
+  note for disclosure + blocked-pane fixes; `BUGFIX_SQUAD.md` cites the final `a4b55a1b…` APK.
 
 All alpha.1 line references below are historical for the alpha.1 tree and superseded by this
 addendum for release decisions; the alpha.2 canonical artifact is `a4b55a1b…e616a7` (14,594,306
