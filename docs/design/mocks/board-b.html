@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>DroidDive UI Redesign — Daybreak</title>
+<link rel="stylesheet" href="fonts.css"><link rel="stylesheet" href="board.css">
+<style>
+    body { background: #E8ECE7; }
+    .board { width: 1760px; height: 1200px; font-family: "Archivo", sans-serif; color: #111820;
+      background-color:#E9EEE9;
+      background-image: linear-gradient(rgba(17,24,32,0.045) 1px, transparent 1px), linear-gradient(90deg, rgba(17,24,32,0.045) 1px, transparent 1px);
+      background-size: 24px 24px;
+      --title:#111820; --tagline:#43524C; --eyebrow:#0E5C63; --rule:rgba(17,24,32,0.18);
+      --caption:#58645F; --note-label:#0E5C63; --note-body:#2D3A35; --note-strong:#111820;
+      --bullet:#FF6B35; --bullet-radius:1px; --palette-name:#28352F; --palette-hex:#5A6761;
+      --swatch-border:rgba(17,24,32,0.22); --swatch-radius:4px;
+      --phone-frame:#151B20;
+      --phone-border:rgba(255,255,255,0.12);
+      --phone-shadow:0 30px 58px rgba(17,24,32,0.24), inset 0 0 0 1px rgba(255,255,255,0.08);
+    }
+    .board h1 { font-family: "Archivo", sans-serif; font-weight: 800; letter-spacing: -0.055em; }
+    .swatch-box { width: 46px !important; height: 46px !important; }
+    .board::after { opacity: 0.04; mix-blend-mode: multiply; }
+  </style></head>
+<body>
+<div class="board">
+  <header class="board-head">
+    <div>
+      <div class="eyebrow">DROIDDIVE · UI REDESIGN / 02</div>
+      <h1>Daybreak</h1>
+      <p class="tagline">Field Manual — Swiss dive-log clarity in daylight.</p>
+    </div>
+    <div class="palette"><div class="swatch"><div class="swatch-box" style="background:#EEF2ED;"></div><div class="swatch-name">Paper</div><div class="swatch-hex">#EEF2ED</div></div>
+<div class="swatch"><div class="swatch-box" style="background:#111820;"></div><div class="swatch-name">Ink</div><div class="swatch-hex">#111820</div></div>
+<div class="swatch"><div class="swatch-box" style="background:#0E5C63;"></div><div class="swatch-name">Teal</div><div class="swatch-hex">#0E5C63</div></div>
+<div class="swatch"><div class="swatch-box" style="background:#FF6B35;"></div><div class="swatch-name">Orange</div><div class="swatch-hex">#FF6B35</div></div>
+<div class="swatch"><div class="swatch-box" style="background:#FAFBF8;"></div><div class="swatch-name">Surface</div><div class="swatch-hex">#FAFBF8</div></div></div>
+  </header>
+  <div class="board-body">
+    <div class="phones">
+      <div class="phone-col">
+        <div class="phone"><img class="screen" src="../screens/b-home.png" alt="Daybreak home"></div>
+        <div class="phone-caption">Home — ready</div>
+      </div>
+      <div class="phone-col">
+        <div class="phone"><img class="screen" src="../screens/b-live.png" alt="Daybreak live overlay"></div>
+        <div class="phone-caption">Live — overlay + HUD</div>
+      </div>
+    </div>
+    <div class="notes">
+      <div>
+        <div class="note-label">The read</div>
+        <p class="note-read">Flips the product into a bright editorial instrument: an oversized Archivo headline, a printed 05/05 systems band, a numbered ledger checklist and one hot-orange Go Live block. The mark sits on an ink tile so its light-on-dark contrast never weakens.</p>
+      </div>
+      <div class="note-block">
+        <div class="note-label">Signature moves</div>
+        <ul class="note-list"><li>Editorial scale contrast: giant 05/05 readiness index inside ruled print bands.</li><li>Numbered 01–05 ledger checklist with teal check discs and hairline rules.</li><li>Ink-header field-note HUD with an orange annotation ring and crisp offset shadow.</li></ul>
+      </div>
+      <div class="note-block">
+        <div class="note-label">Type &amp; surface</div>
+        <div class="spec-row">
+          <div class="spec-col"><p class="spec-text"><b>Archivo</b> display/body + <b>IBM Plex Mono</b> labels and numerals.</p></div>
+          <div class="spec-col"><p class="spec-text">Cool porcelain grid, subtle paper grain, 1.5px ink rules, 10px component radii.</p></div>
+        </div>
+      </div>
+      <div class="note-block">
+        <div class="note-label">Trade-off</div>
+        <p class="spec-text">A larger leap from today’s dark theme; the palette needs discipline across Settings, onboarding and error states so orange stays meaningful.</p>
+      </div>
+      <div class="best-for"><span class="tag">Best for</span><span class="text">A friendly, confident daylight identity that stands apart from dark AI tools.</span></div>
+    </div>
+  </div>
+  <footer class="footer-strip">
+    <span><strong>DroidDive</strong> · UI redesign / B · Daybreak</span>
+    <span>Home · Ready + Live · Overlay · 412 × 915 dp · full screens in docs/design/screens/</span>
+  </footer>
+</div>
+</body></html>

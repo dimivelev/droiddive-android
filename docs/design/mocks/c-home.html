@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DroidDive — Dive Computer — Home</title>
+<link rel="stylesheet" href="base.css">
+<style>
+  :root {
+    --base: #0C0F10;
+    --panel: #141919;
+    --panel-2: #171D1C;
+    --offwhite: #ECEFE9;
+    --muted: #89958E;
+    --line: rgba(236, 239, 233, 0.13);
+    --line-strong: rgba(236, 239, 233, 0.26);
+    --orange: #FF6A2B;
+    --mint: #9DE8C8;
+    --red: #E5484D;
+  }
+  body {
+    background: var(--base);
+    color: var(--offwhite);
+    font-family: "Barlow", sans-serif;
+    display: flex; flex-direction: column;
+  }
+  .texture {
+    position: absolute; inset: 0; pointer-events: none;
+    background-image:
+      repeating-linear-gradient(90deg, rgba(236, 239, 233, 0.022) 0 1px, transparent 1px 16px),
+      radial-gradient(circle at 50% 30%, rgba(157, 232, 200, 0.055), transparent 46%);
+    mask-image: linear-gradient(180deg, rgba(0,0,0,0.9), rgba(0,0,0,0.28) 68%, rgba(0,0,0,0.75));
+  }
+  .statusbar { height: 34px; padding: 11px 20px 0; color: rgba(236, 239, 233, 0.9); font-family: "Barlow", sans-serif; }
+  .appbar {
+    position: relative; z-index: 2;
+    height: 54px; padding: 0 20px;
+    display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid var(--line);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand-mark { width: 30px; height: 30px; }
+  .brand-copy { display: flex; flex-direction: column; gap: 1px; }
+  .wordmark {
+    font-family: "Barlow Condensed", sans-serif; font-size: 21px; font-weight: 700;
+    letter-spacing: 0.045em; line-height: 1; color: var(--offwhite);
+  }
+  .brand-sub {
+    font-family: "IBM Plex Mono", monospace; font-size: 8.5px; font-weight: 500;
+    letter-spacing: 0.12em; color: #7C8B85; line-height: 1.2;
+  }
+  .icon-btn {
+    width: 34px; height: 34px; border: 1px solid var(--line-strong); border-radius: 3px;
+    display: grid; place-items: center; color: var(--offwhite); background: rgba(20, 25, 25, 0.55);
+  }
+  main {
+    position: relative; z-index: 2; flex: 1;
+    padding: 12px 20px 0;
+    display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .hero { display: flex; flex-direction: column; align-items: center; }
+  .gauge { position: relative; width: 284px; height: 284px; display: grid; place-items: center; }
+  .gauge svg.rings { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .gauge-core {
+    position: relative; z-index: 2;
+    width: 154px; height: 154px; border-radius: 50%;
+    display: grid; place-items: center;
+    background: radial-gradient(circle at 50% 35%, #141B1A 0%, #0E1212 72%);
+    border: 1px solid rgba(236, 239, 233, 0.16);
+  }
+  .gauge-core img { width: 112px; height: 112px; }
+  .gauge-index {
+    position: absolute; z-index: 3; top: 1px; left: 50%; transform: translateX(-50%);
+    width: 0; height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent;
+    border-top: 10px solid var(--orange);
+  }
+  h1 {
+    margin-top: 6px;
+    font-family: "Barlow Condensed", sans-serif; font-size: 41px; font-weight: 600;
+    line-height: 1.02; letter-spacing: 0.022em; text-transform: uppercase;
+    color: var(--offwhite); text-align: center;
+  }
+  .sub { margin-top: 5px; font-size: 14.5px; font-weight: 400; color: #A7B2AC; letter-spacing: 0.01em; }
+  .tech {
+    margin-top: 9px; display: inline-flex; align-items: center; gap: 7px;
+    font-family: "IBM Plex Mono", monospace; font-size: 9.5px; font-weight: 500;
+    letter-spacing: 0.1em; text-transform: uppercase; color: #74837C;
+  }
+  .tech i { width: 5px; height: 5px; border-radius: 50%; background: var(--mint); display: inline-block; }
+  .checklist { margin-top: 4px; }
+  .list-head {
+    display: flex; align-items: baseline; justify-content: space-between;
+    padding-bottom: 8px; border-bottom: 1px solid var(--line);
+  }
+  .list-head .label {
+    font-family: "IBM Plex Mono", monospace; font-size: 9.5px; font-weight: 500;
+    letter-spacing: 0.12em; text-transform: uppercase; color: #9AA6A0;
+  }
+  .list-head .count { font-family: "IBM Plex Mono", monospace; font-size: 9.5px; font-weight: 600; letter-spacing: 0.09em; color: var(--mint); text-transform: uppercase; }
+  .row {
+    height: 49px; display: flex; align-items: center; gap: 11px;
+    border-bottom: 1px solid rgba(236, 239, 233, 0.095);
+  }
+  .row .led { width: 8px; height: 8px; background: var(--mint); border-radius: 1px; flex: none; }
+  .row .label { flex: 1; font-size: 14.5px; font-weight: 500; color: #DCE2DC; letter-spacing: 0.005em; }
+  .row .ok { font-family: "IBM Plex Mono", monospace; font-size: 9px; font-weight: 500; letter-spacing: 0.1em; color: #76847E; }
+  footer { position: relative; z-index: 2; padding: 12px 20px 30px; }
+  .cta {
+    width: 100%; height: 58px; border-radius: 4px;
+    background: var(--orange); color: #100C09;
+    display: flex; align-items: center; justify-content: center; gap: 12px;
+    font-family: "Barlow Condensed", sans-serif; font-size: 20px; font-weight: 700;
+    letter-spacing: 0.09em; text-transform: uppercase;
+  }
+  .cta svg { margin-top: 1px; }
+  .gesture { color: var(--offwhite); opacity: 0.55; }
+</style>
+</head>
+<body>
+  <div class="texture"></div>
+
+  <header class="statusbar">
+    <span>9:41</span>
+    <div class="sys">
+      <svg width="15" height="11" viewBox="0 0 15 11" fill="none"><path d="M1 4.2a9.3 9.3 0 0 1 13 0M3.4 6.6a6 6 0 0 1 8.2 0M5.8 8.6a2.7 2.7 0 0 1 3.4 0" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+      <svg width="12" height="11" viewBox="0 0 12 11" fill="none"><path d="M1 10V7.5M4.3 10V5.3M7.6 10V3.1M11 10V1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      <svg width="20" height="11" viewBox="0 0 20 11" fill="none"><rect x="1" y="1.3" width="15.5" height="8.4" rx="2.2" stroke="currentColor" stroke-width="1.3"/><rect x="3.2" y="3.5" width="9.3" height="4" rx="1" fill="currentColor"/><path d="M18 4.2v2.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+    </div>
+  </header>
+
+  <div class="appbar">
+    <div class="brand">
+      <img class="brand-mark" src="../assets/mark.svg" alt="">
+      <div class="brand-copy">
+        <span class="wordmark">DROIDDIVE</span>
+        <span class="brand-sub">ANDROID // LIVE AGENT</span>
+      </div>
+    </div>
+    <button class="icon-btn" aria-label="Settings">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 6h3M11 6h9M4 12h9M17 12h3M4 18h1M9 18h11"/><circle cx="9" cy="6" r="2.1"/><circle cx="15" cy="12" r="2.1"/><circle cx="7" cy="18" r="2.1"/></svg>
+    </button>
+  </div>
+
+  <main>
+    <section class="hero">
+      <div class="gauge">
+        <div class="gauge-index"></div>
+        <svg class="rings" viewBox="0 0 284 284" fill="none">
+          <circle cx="142" cy="142" r="135" stroke="rgba(236,239,233,0.08)" stroke-width="1"/>
+          <circle cx="142" cy="142" r="131" pathLength="120" stroke="rgba(236,239,233,0.24)" stroke-width="5" stroke-dasharray="0.7 2.3"/>
+          <circle cx="142" cy="142" r="118" pathLength="100" stroke="#9DE8C8" stroke-width="7" stroke-dasharray="18.5 1.5" transform="rotate(-90 142 142)"/>
+          <circle cx="142" cy="142" r="106" stroke="rgba(236,239,233,0.14)" stroke-width="1"/>
+          <circle cx="142" cy="142" r="95" stroke="rgba(236,239,233,0.08)" stroke-width="1"/>
+          <path d="M142 16v8M142 260v8" stroke="rgba(236,239,233,0.30)" stroke-width="1.5" stroke-linecap="round"/>
+          <path d="M16 142h8M260 142h8" stroke="rgba(236,239,233,0.30)" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+        <div class="gauge-core">
+          <img src="../assets/mark.svg" alt="DroidDive mark">
+        </div>
+      </div>
+      <h1>Ready when you are</h1>
+      <p class="sub">Tap Go Live to start</p>
+      <p class="tech"><i></i>GEMINI 4 LIVE / VOICE ZEPHYR</p>
+    </section>
+
+    <section class="checklist">
+      <div class="list-head">
+        <span class="label">Pre-flight check</span>
+        <span class="count">5 of 5 ready</span>
+      </div>
+      <ul class="rows">
+        <li class="row"><span class="led"></span><span class="label">Gemini API key</span><span class="ok">OK</span></li>
+        <li class="row"><span class="led"></span><span class="label">Microphone</span><span class="ok">OK</span></li>
+        <li class="row"><span class="led"></span><span class="label">Display over other apps</span><span class="ok">OK</span></li>
+        <li class="row"><span class="led"></span><span class="label">Accessibility</span><span class="ok">OK</span></li>
+        <li class="row"><span class="led"></span><span class="label">Notifications</span><span class="ok">OK</span></li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <button class="cta">Go Live
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M12.5 6l6 6-6 6"/></svg>
+    </button>
+  </footer>
+  <div class="gesture"></div>
+</body>
+</html>

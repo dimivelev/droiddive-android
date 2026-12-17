@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DroidDive — Daybreak — Live Overlay</title>
+<link rel="stylesheet" href="base.css">
+<style>
+  :root {
+    --paper: #EEF2ED;
+    --surface: #FAFBF8;
+    --ink: #111820;
+    --muted: #58645F;
+    --line: rgba(17, 24, 32, 0.15);
+    --line-strong: rgba(17, 24, 32, 0.28);
+    --teal: #0E5C63;
+    --teal-tint: #DCEBE6;
+    --orange: #FF6B35;
+    --red: #B83A32;
+  }
+  body { background: var(--paper); color: var(--ink); font-family: "Archivo", sans-serif; }
+  .bg-app {
+    position: absolute; inset: 0;
+    background: var(--paper);
+    background-image:
+      linear-gradient(rgba(17, 24, 32, 0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(17, 24, 32, 0.04) 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
+  .bg-app .statusbar { color: var(--ink); }
+  .chat-bar {
+    height: 58px; padding: 0 16px 0 12px;
+    display: flex; align-items: center; gap: 11px;
+    border-bottom: 1px solid var(--line);
+  }
+  .chat-back { width: 34px; height: 34px; display: grid; place-items: center; color: var(--ink); }
+  .avatar {
+    width: 36px; height: 36px; border-radius: 50%;
+    display: grid; place-items: center;
+    background: var(--teal-tint); color: var(--teal);
+    font-size: 14px; font-weight: 700;
+    border: 1px solid rgba(14, 92, 99, 0.22);
+  }
+  .chat-meta { flex: 1; line-height: 1.2; }
+  .chat-name { font-size: 16px; font-weight: 700; letter-spacing: -0.02em; }
+  .chat-status { margin-top: 2px; font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 5px; }
+  .chat-status i { width: 5px; height: 5px; border-radius: 50%; background: var(--teal); display: inline-block; }
+  .chat-more { color: #46524D; width: 34px; height: 34px; display: grid; place-items: center; }
+  .messages { padding: 16px 18px 0; display: flex; flex-direction: column; gap: 10px; }
+  .bubble {
+    max-width: 245px; padding: 10px 14px; border-radius: 15px;
+    font-size: 13.5px; line-height: 1.35; font-weight: 500; letter-spacing: 0.001em;
+  }
+  .in { align-self: flex-start; background: #FCFDFB; border: 1px solid var(--line); color: #1B2521; border-bottom-left-radius: 5px; }
+  .out { align-self: flex-end; background: var(--teal-tint); border: 1px solid rgba(14, 92, 99, 0.24); color: #103E43; border-bottom-right-radius: 5px; }
+  .sheet {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 520px;
+    background: var(--surface);
+    border-top: 1.5px solid var(--ink);
+    border-radius: 22px 22px 0 0;
+    padding: 10px 18px 0;
+  }
+  .handle { width: 38px; height: 4px; border-radius: 4px; background: #C5CFC9; margin: 0 auto 12px; }
+  .sheet h2 { font-size: 16px; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); margin: 0 4px 10px; }
+  .sheet-rows { position: relative; }
+  .sheet-row {
+    height: 52px; display: flex; align-items: center; gap: 13px;
+    padding: 0 13px; border-radius: 10px;
+    color: #1B2521; font-size: 14.5px; font-weight: 500;
+  }
+  .sheet-row svg { color: #5E6B65; flex: none; }
+  .sheet-row.danger { color: var(--red); }
+  .sheet-row.danger svg { color: var(--red); }
+  .target-ring {
+    position: absolute; left: -5px; right: -5px;
+    top: calc(2 * 52px + 2px); height: 48px;
+    border: 2.5px solid var(--orange);
+    border-radius: 12px;
+    background: rgba(255, 107, 53, 0.07);
+    pointer-events: none;
+  }
+  .tap-tag {
+    position: absolute; z-index: 3;
+    top: calc(2 * 52px - 25px); right: 8px;
+    padding: 4px 9px 4px; border-radius: 4px;
+    background: var(--ink); color: var(--surface);
+    font-family: "IBM Plex Mono", monospace; font-size: 9.5px; font-weight: 600; letter-spacing: 0.08em;
+  }
+  .tap-tag::after {
+    content: ""; position: absolute; right: 18px; bottom: -5px;
+    width: 9px; height: 9px; background: var(--ink); transform: rotate(45deg);
+  }
+  .hud {
+    position: absolute; z-index: 10; left: 16px; right: 16px; bottom: 26px;
+    background: #FBFCF9;
+    border: 1.5px solid var(--ink);
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 5px 5px 0 rgba(17, 24, 32, 0.14);
+  }
+  .hud-head {
+    display: flex; align-items: center; gap: 8px;
+    padding: 10px 14px;
+    background: var(--ink); color: #F5F8F4;
+  }
+  .hud-mark { width: 22px; height: 22px; }
+  .hud-title { font-size: 12.5px; font-weight: 700; letter-spacing: -0.015em; }
+  .hud-live {
+    margin-left: auto; display: flex; align-items: center; gap: 6px;
+    font-family: "IBM Plex Mono", monospace; font-size: 9.5px; font-weight: 500;
+    letter-spacing: 0.1em; color: #AFECD5;
+  }
+  .hud-live i { width: 6px; height: 6px; border-radius: 50%; background: #7EE2B8; display: inline-block; }
+  .hud-body { padding: 12px 14px 14px; }
+  .hud-caption { font-size: 14px; line-height: 1.4; font-weight: 500; color: var(--ink); letter-spacing: -0.003em; }
+  .hud-controls { margin-top: 12px; display: flex; align-items: center; gap: 10px; }
+  .mic-btn {
+    width: 46px; height: 46px; border-radius: 50%;
+    display: grid; place-items: center;
+    background: var(--teal); color: #F6FBF9;
+  }
+  .type-btn {
+    margin-left: auto; height: 42px; padding: 0 14px;
+    border: 1.5px solid var(--ink); border-radius: 10px;
+    display: flex; align-items: center; gap: 7px;
+    color: var(--ink); font-size: 12.5px; font-weight: 600;
+  }
+  .stop-btn {
+    height: 42px; padding: 0 14px 0 12px;
+    border: 1.5px solid var(--ink); border-radius: 10px;
+    display: flex; align-items: center; gap: 7px;
+    background: var(--orange); color: #1B100A;
+    font-size: 12.5px; font-weight: 700;
+  }
+  .stop-btn i { width: 9px; height: 9px; border-radius: 1px; background: currentColor; display: inline-block; }
+  .gesture { color: var(--ink); opacity: 0.55; }
+</style>
+</head>
+<body>
+  <div class="bg-app">
+    <header class="statusbar">
+      <span>9:41</span>
+      <div class="sys">
+        <svg width="15" height="11" viewBox="0 0 15 11" fill="none"><path d="M1 4.2a9.3 9.3 0 0 1 13 0M3.4 6.6a6 6 0 0 1 8.2 0M5.8 8.4a2.7 2.7 0 0 1 3.4 0" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+        <svg width="12" height="11" viewBox="0 0 12 11" fill="none"><path d="M1 10V7.5M4.3 10V5.3M7.6 10V3.1M11 10V1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        <svg width="20" height="11" viewBox="0 0 20 11" fill="none"><rect x="1" y="1.3" width="15.5" height="8.4" rx="2.2" stroke="currentColor" stroke-width="1.3"/><rect x="3.2" y="3.5" width="9.3" height="4" rx="1" fill="currentColor"/><path d="M18 4.2v2.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      </div>
+    </header>
+
+    <div class="chat-bar">
+      <span class="chat-back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></span>
+      <span class="avatar">A</span>
+      <div class="chat-meta">
+        <div class="chat-name">Alex</div>
+        <div class="chat-status"><i></i>online</div>
+      </div>
+      <span class="chat-more"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></span>
+    </div>
+
+    <div class="messages">
+      <div class="bubble in">Are we still on for 7?</div>
+      <div class="bubble out">Yes — leaving now.</div>
+      <div class="bubble in">Perfect. See you there.</div>
+    </div>
+
+    <section class="sheet">
+      <div class="handle"></div>
+      <h2>Chat options</h2>
+      <div class="sheet-rows">
+        <div class="sheet-row">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M5 19.5c.8-3.3 3.5-5.2 7-5.2s6.2 1.9 7 5.2"/></svg>
+          View contact
+        </div>
+        <div class="sheet-row">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="11" cy="11" r="6.4"/><path d="M16 16l4.2 4.2"/></svg>
+          Search
+        </div>
+        <div class="sheet-row">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9.5h3l4-3.4v11.8l-4-3.4H6z"/><path d="M16.5 9.2a4 4 0 0 1 0 5.6M19 6.8a7.3 7.3 0 0 1 0 10.4"/></svg>
+          Mute notifications
+        </div>
+        <div class="sheet-row danger">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9 7V5.2h6V7M7 7l.8 12h8.4L17 7M10 10.5v5.5M14 10.5v5.5"/></svg>
+          Delete chat
+        </div>
+
+        <div class="target-ring"></div>
+        <div class="tap-tag">TAP HERE</div>
+      </div>
+    </section>
+  </div>
+
+  <section class="hud">
+    <div class="hud-head">
+      <img class="hud-mark" src="../assets/mark.svg" alt="">
+      <span class="hud-title">DroidDive · Live</span>
+      <span class="hud-live"><i></i>LISTENING</span>
+    </div>
+    <div class="hud-body">
+      <p class="hud-caption">Tap “Mute notifications” to silence this chat.</p>
+      <div class="hud-controls">
+        <button class="mic-btn" aria-label="Mute microphone">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6"/></svg>
+        </button>
+        <button class="type-btn">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="2.4"/><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10"/></svg>
+          Type
+        </button>
+        <button class="stop-btn"><i></i>Stop</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="gesture"></div>
+</body>
+</html>

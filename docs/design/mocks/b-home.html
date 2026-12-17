@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DroidDive — Daybreak — Home</title>
+<link rel="stylesheet" href="base.css">
+<style>
+  :root {
+    --paper: #EEF2ED;
+    --surface: #FAFBF8;
+    --ink: #111820;
+    --muted: #58645F;
+    --line: rgba(17, 24, 32, 0.16);
+    --line-strong: rgba(17, 24, 32, 0.28);
+    --teal: #0E5C63;
+    --teal-tint: #DCEBE6;
+    --orange: #FF6B35;
+  }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: "Archivo", sans-serif;
+    display: flex; flex-direction: column;
+  }
+  .grid-bg {
+    position: absolute; inset: 0; pointer-events: none;
+    background-image:
+      linear-gradient(rgba(17, 24, 32, 0.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(17, 24, 32, 0.045) 1px, transparent 1px);
+    background-size: 24px 24px;
+    mask-image: linear-gradient(180deg, rgba(0,0,0,0.85), rgba(0,0,0,0.35) 62%, rgba(0,0,0,0.65));
+  }
+  .grain {
+    position: absolute; inset: 0; pointer-events: none; opacity: 0.045; mix-blend-mode: multiply;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  .statusbar { color: var(--ink); }
+  .appbar {
+    position: relative; z-index: 2;
+    height: 46px; padding: 0 22px 0 24px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand-tile {
+    width: 38px; height: 38px; border-radius: 10px;
+    background: var(--ink); display: grid; place-items: center;
+  }
+  .brand-tile img { width: 30px; height: 30px; }
+  .wordmark { font-size: 21px; font-weight: 800; letter-spacing: -0.045em; color: var(--ink); }
+  .beta {
+    margin-left: 2px; padding: 3px 6px 2px;
+    border: 1px solid var(--line-strong); border-radius: 3px;
+    font-family: "IBM Plex Mono", monospace; font-size: 9px; font-weight: 500;
+    letter-spacing: 0.08em; line-height: 1.25; color: var(--ink);
+  }
+  .icon-btn {
+    width: 38px; height: 38px; border: 1.5px solid var(--ink); border-radius: 10px;
+    display: grid; place-items: center; color: var(--ink); background: transparent;
+  }
+  main {
+    position: relative; z-index: 2; flex: 1;
+    padding: 14px 24px 0;
+    display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .hero { position: relative; }
+  h1 {
+    font-size: 45px; font-weight: 800; line-height: 0.96; letter-spacing: -0.045em;
+    color: var(--ink);
+  }
+  h1 .period { color: var(--orange); }
+  .seal {
+    position: absolute; right: 0; top: 2px;
+    width: 94px; height: 94px; border-radius: 50%;
+    background: var(--ink); display: grid; place-items: center;
+    box-shadow: 0 0 0 1px var(--ink), 0 0 0 8px rgba(17, 24, 32, 0.055);
+  }
+  .seal img { width: 66px; height: 66px; }
+  .sub { margin-top: 14px; font-size: 15.5px; font-weight: 500; color: #3E4D47; letter-spacing: -0.005em; }
+  .stat-band {
+    margin-top: 22px; padding: 13px 0 14px;
+    border-top: 1.5px solid var(--ink); border-bottom: 1.5px solid var(--ink);
+    display: flex; align-items: flex-end; justify-content: space-between;
+  }
+  .stat-main { display: flex; align-items: flex-end; gap: 12px; }
+  .big-count { font-size: 47px; font-weight: 800; line-height: 0.82; letter-spacing: -0.055em; color: var(--ink); }
+  .stat-caption { padding-bottom: 3px; font-family: "IBM Plex Mono", monospace; font-size: 9.5px; font-weight: 500; letter-spacing: 0.11em; color: var(--muted); line-height: 1.45; }
+  .stat-meta { text-align: right; font-family: "IBM Plex Mono", monospace; font-size: 9.5px; font-weight: 500; letter-spacing: 0.09em; color: var(--muted); line-height: 1.55; }
+  .checklist { margin-top: 18px; }
+  .list-head { display: flex; align-items: baseline; justify-content: space-between; padding-bottom: 9px; }
+  .list-head .label { font-size: 14.5px; font-weight: 700; letter-spacing: -0.015em; color: var(--ink); }
+  .list-head .count { font-family: "IBM Plex Mono", monospace; font-size: 9.5px; font-weight: 600; letter-spacing: 0.08em; color: var(--teal); text-transform: uppercase; }
+  .rows { border-top: 1px solid var(--line-strong); }
+  .row {
+    height: 54px; display: flex; align-items: center; gap: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  .row .num { width: 20px; font-family: "IBM Plex Mono", monospace; font-size: 9.5px; font-weight: 500; color: #7A8882; letter-spacing: 0.02em; }
+  .row .label { flex: 1; font-size: 14.5px; font-weight: 500; color: #1B2521; letter-spacing: -0.005em; }
+  .row .check {
+    width: 21px; height: 21px; border-radius: 50%;
+    display: grid; place-items: center;
+    background: var(--teal-tint); color: var(--teal);
+  }
+  .trust {
+    margin-top: 14px; padding-left: 11px;
+    border-left: 3px solid var(--orange);
+    font-size: 11.5px; line-height: 1.42; color: #56645E; max-width: 330px;
+    letter-spacing: 0.002em;
+  }
+  footer { position: relative; z-index: 2; padding: 14px 24px 30px; }
+  .cta {
+    width: 100%; height: 60px; border-radius: 10px;
+    background: var(--orange); color: #19110C;
+    display: flex; align-items: center; justify-content: center; gap: 11px;
+    font-size: 18px; font-weight: 800; letter-spacing: -0.02em;
+    border: 1.5px solid var(--ink);
+    box-shadow: 4px 4px 0 var(--ink);
+  }
+  .gesture { color: var(--ink); opacity: 0.55; }
+</style>
+</head>
+<body>
+  <div class="grid-bg"></div>
+  <div class="grain"></div>
+
+  <header class="statusbar">
+    <span>9:41</span>
+    <div class="sys">
+      <svg width="15" height="11" viewBox="0 0 15 11" fill="none"><path d="M1 4.2a9.3 9.3 0 0 1 13 0M3.4 6.6a6 6 0 0 1 8.2 0M5.8 8.4a2.7 2.7 0 0 1 3.4 0" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+      <svg width="12" height="11" viewBox="0 0 12 11" fill="none"><path d="M1 10V7.5M4.3 10V5.3M7.6 10V3.1M11 10V1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      <svg width="20" height="11" viewBox="0 0 20 11" fill="none"><rect x="1" y="1.3" width="15.5" height="8.4" rx="2.2" stroke="currentColor" stroke-width="1.3"/><rect x="3.2" y="3.5" width="9.3" height="4" rx="1" fill="currentColor"/><path d="M18 4.2v2.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+    </div>
+  </header>
+
+  <div class="appbar">
+    <div class="brand">
+      <span class="brand-tile"><img src="../assets/mark.svg" alt=""></span>
+      <span class="wordmark">DroidDive</span>
+      <span class="beta">BETA</span>
+    </div>
+    <button class="icon-btn" aria-label="Settings">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h3M11 6h9M4 12h9M17 12h3M4 18h1M9 18h11"/><circle cx="9" cy="6" r="2.1"/><circle cx="15" cy="12" r="2.1"/><circle cx="7" cy="18" r="2.1"/></svg>
+    </button>
+  </div>
+
+  <main>
+    <section class="hero">
+      <div class="seal"><img src="../assets/mark.svg" alt="DroidDive mark"></div>
+      <h1>Ready when<br>you are<span class="period">.</span></h1>
+      <p class="sub">Tap Go Live to start.</p>
+      <div class="stat-band">
+        <div class="stat-main">
+          <div class="big-count">05/05</div>
+          <div class="stat-caption">SYSTEMS<br>READY</div>
+        </div>
+        <div class="stat-meta">GEMINI 4 LIVE<br>VOICE ZEPHYR</div>
+      </div>
+
+      <section class="checklist">
+        <div class="list-head">
+          <span class="label">Before you go live</span>
+          <span class="count">5 of 5 ready</span>
+        </div>
+        <ul class="rows">
+          <li class="row"><span class="num">01</span><span class="label">Gemini API key</span><span class="check"><svg width="11" height="11" viewBox="0 0 12 12" fill="none"><path d="M2.3 6.3 4.7 8.7 9.7 3.4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></span></li>
+          <li class="row"><span class="num">02</span><span class="label">Microphone</span><span class="check"><svg width="11" height="11" viewBox="0 0 12 12" fill="none"><path d="M2.3 6.3 4.7 8.7 9.7 3.4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></span></li>
+          <li class="row"><span class="num">03</span><span class="label">Display over other apps</span><span class="check"><svg width="11" height="11" viewBox="0 0 12 12" fill="none"><path d="M2.3 6.3 4.7 8.7 9.7 3.4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></span></li>
+          <li class="row"><span class="num">04</span><span class="label">Accessibility</span><span class="check"><svg width="11" height="11" viewBox="0 0 12 12" fill="none"><path d="M2.3 6.3 4.7 8.7 9.7 3.4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></span></li>
+          <li class="row"><span class="num">05</span><span class="label">Notifications</span><span class="check"><svg width="11" height="11" viewBox="0 0 12 12" fill="none"><path d="M2.3 6.3 4.7 8.7 9.7 3.4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></span></li>
+        </ul>
+      </section>
+    </section>
+
+    <p class="trust">While live, your microphone and screen are streamed to Google’s Gemini API. Stop any time.</p>
+  </main>
+
+  <footer>
+    <button class="cta">Go Live
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M12.5 6l6 6-6 6"/></svg>
+    </button>
+  </footer>
+  <div class="gesture"></div>
+</body>
+</html>

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>DroidDive UI Redesign — Dive Computer</title>
+<link rel="stylesheet" href="fonts.css"><link rel="stylesheet" href="board.css">
+<style>
+    body { background: #0B0E0E; }
+    .board { width: 1760px; height: 1200px; font-family: "Barlow", sans-serif; color: #ECEFE9;
+      background: radial-gradient(circle at 22% 28%, rgba(157,232,200,0.075), transparent 40%), linear-gradient(180deg,#0D1111 0%,#0B0E0E 100%);
+      --title:#ECEFE9; --tagline:#A2AEA8; --eyebrow:#FF6A2B; --rule:rgba(236,239,233,0.14);
+      --caption:#7E8B85; --note-label:#9DE8C8; --note-body:#C4CECA; --note-strong:#ECEFE9;
+      --bullet:#FF6A2B; --bullet-radius:0; --palette-name:#C4CECA; --palette-hex:#76847E;
+      --swatch-border:rgba(236,239,233,0.20); --swatch-radius:3px;
+      --phone-frame:#1B211F;
+      --phone-border:#3A443F;
+      --phone-shadow:0 30px 64px rgba(0,0,0,0.5), inset 0 0 0 1px rgba(255,255,255,0.04);
+    }
+    .board h1 { font-family: "Barlow Condensed", sans-serif; font-weight: 700; font-size: 76px; letter-spacing: 0.015em; text-transform: uppercase; line-height: 0.9; }
+    .swatch-box { width: 46px !important; height: 46px !important; }
+    .board::before { content:""; position:absolute; left:0; top:0; bottom:0; width:100%;
+      background-image: repeating-linear-gradient(90deg, rgba(236,239,233,0.025) 0 1px, transparent 1px 20px);
+      mask-image: linear-gradient(180deg, rgba(0,0,0,0.8), transparent 60%); pointer-events:none; }
+    .note-read { font-size: 21px; }
+  </style></head>
+<body>
+<div class="board">
+  <header class="board-head">
+    <div>
+      <div class="eyebrow">DROIDDIVE · UI REDESIGN / 03</div>
+      <h1>Dive Computer</h1>
+      <p class="tagline">Instrument — a dive-watch built for one-job focus.</p>
+    </div>
+    <div class="palette"><div class="swatch"><div class="swatch-box" style="background:#0C0F10;"></div><div class="swatch-name">Base</div><div class="swatch-hex">#0C0F10</div></div>
+<div class="swatch"><div class="swatch-box" style="background:#141919;"></div><div class="swatch-name">Panel</div><div class="swatch-hex">#141919</div></div>
+<div class="swatch"><div class="swatch-box" style="background:#FF6A2B;"></div><div class="swatch-name">Orange</div><div class="swatch-hex">#FF6A2B</div></div>
+<div class="swatch"><div class="swatch-box" style="background:#9DE8C8;"></div><div class="swatch-name">Mint</div><div class="swatch-hex">#9DE8C8</div></div>
+<div class="swatch"><div class="swatch-box" style="background:#ECEFE9;"></div><div class="swatch-name">Off-white</div><div class="swatch-hex">#ECEFE9</div></div></div>
+  </header>
+  <div class="board-body">
+    <div class="phones">
+      <div class="phone-col">
+        <div class="phone"><img class="screen" src="../screens/c-home.png" alt="Dive Computer home"></div>
+        <div class="phone-caption">Home — ready</div>
+      </div>
+      <div class="phone-col">
+        <div class="phone"><img class="screen" src="../screens/c-live.png" alt="Dive Computer live overlay"></div>
+        <div class="phone-caption">Live — overlay + HUD</div>
+      </div>
+    </div>
+    <div class="notes">
+      <div>
+        <div class="note-label">The read</div>
+        <p class="note-read">Turns the phone into a precise dive computer: a segmented 5/5 gauge around the mark, a condensed uppercase headline, square LED checklist rows and a safety-orange Go Live block. The HUD reads as a compact instrument bar rather than a chat card.</p>
+      </div>
+      <div class="note-block">
+        <div class="note-label">Signature moves</div>
+        <ul class="note-list"><li>Segmented mint readiness arcs with tick ring and orange index triangle.</li><li>Condensed Barlow display + monospaced telemetry; square LEDs and 4px radii.</li><li>Precision orange double-frame target with monospaced TAP HERE tag in the overlay.</li></ul>
+      </div>
+      <div class="note-block">
+        <div class="note-label">Type &amp; surface</div>
+        <div class="spec-row">
+          <div class="spec-col"><p class="spec-text"><b>Barlow Condensed</b> display + <b>Barlow</b> body + <b>IBM Plex Mono</b> telemetry.</p></div>
+          <div class="spec-col"><p class="spec-text">Matte charcoal, faint vertical tick texture, 1px rules, angular 4px corners, 20dp margins.</p></div>
+        </div>
+      </div>
+      <div class="note-block">
+        <div class="note-label">Trade-off</div>
+        <p class="spec-text">More technical and assertive; mint + orange moves away from cyan, which may feel less soft for first-time or non-technical users.</p>
+      </div>
+      <div class="best-for"><span class="tag">Best for</span><span class="text">A distinctive utility-brand look that directly echoes dive instruments and gauges.</span></div>
+    </div>
+  </div>
+  <footer class="footer-strip">
+    <span><strong>DroidDive</strong> · UI redesign / C · Dive Computer</span>
+    <span>Home · Ready + Live · Overlay · 412 × 915 dp · full screens in docs/design/screens/</span>
+  </footer>
+</div>
+</body></html>
