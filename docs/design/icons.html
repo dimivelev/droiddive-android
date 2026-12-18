@@ -19,8 +19,20 @@
   .sub { color: #A7B5CA; max-width: 780px; font-size: 16px; line-height: 1.55; margin: 0; }
   .skillline { display: inline-flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 18px; font: 500 10.5px/1.5 ui-monospace, Menlo, monospace; letter-spacing: .08em; text-transform: uppercase; color: #7F90A9; }
   .skillline b { color: #C8D5E6; font-weight: 500; }
-  .sheet { margin: 30px 0 46px; border-radius: 18px; overflow: hidden; border: 1px solid rgba(242,246,255,.12); display: block; }
+  .sheet { margin: 26px 0 40px; border-radius: 18px; overflow: hidden; border: 1px solid rgba(242,246,255,.12); display: block; }
   .sheet img { display: block; width: 100%; height: auto; }
+  .featured { display: grid; grid-template-columns: 1fr; gap: 26px; align-items: center; padding: 26px; border: 1px solid rgba(242,246,255,.12); border-radius: 18px; background: #0B111B; margin: 30px 0 24px; }
+  @media (min-width: 820px) { .featured { grid-template-columns: 250px 1fr; gap: 34px; padding: 28px 32px; } }
+  .feat-left { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+  .feat-icon { width: 212px; height: 212px; border-radius: 46px; box-shadow: 0 24px 48px rgba(0,0,0,.45), 0 0 0 1px rgba(255,255,255,.07); }
+  .feat-sizes { display: flex; align-items: flex-end; justify-content: center; gap: 12px; }
+  .feat-copy .concept-id { font: 500 10px/1.4 ui-monospace, Menlo, monospace; letter-spacing: .16em; color: #5EE7F7; }
+  .feat-copy h2 { margin: 7px 0 8px; font-size: 32px; letter-spacing: -0.035em; line-height: 1; }
+  .feat-copy p { margin: 0; color: #B6C3D6; font-size: 14px; line-height: 1.55; max-width: 720px; }
+  .feat-copy ul { list-style: none; padding: 0; margin: 14px 0 0; display: flex; flex-direction: column; gap: 6px; }
+  .feat-copy li { position: relative; padding-left: 15px; font-size: 12.5px; line-height: 1.45; color: #C3CFDE; }
+  .feat-copy li::before { content: ""; position: absolute; left: 0; top: 6px; width: 5px; height: 5px; border-radius: 50%; background: #FF8A4C; }
+  .alt-title { margin: 40px 0 10px; font-size: 19px; letter-spacing: -0.02em; color: #DCE6F5; }
   .grid { display: grid; grid-template-columns: 1fr; gap: 24px; }
   @media (min-width: 940px) { .grid { grid-template-columns: repeat(3, 1fr); } }
   .concept { border: 1px solid rgba(242,246,255,.12); background: #0B111B; border-radius: 18px; padding: 22px; display: flex; flex-direction: column; }
@@ -71,10 +83,42 @@
     <a href="icons.html">Icon redesign</a>
   </div>
   <div class="eyebrow">DroidDive · Icon redesign · Brandkit</div>
-  <h1>Three new marks</h1>
-  <p class="sub">A redesigned icon system for DroidDive: droid meets dive in three symbolic routes — an evolution of the helmet, a bold monogram and a dive-gauge instrument. Each is flat vector, adaptive-safe and has a monochrome cut.</p>
+  <h1>Ribbon D + three alternatives</h1>
+  <p class="sub">Your reference, cleaned into a production-ready vector: a folded ribbon D with a negative-space plunge arrow. <strong>Ribbon D</strong> is now applied as the brand mark across all six UI mockups and animated demos; the three earlier concepts remain below as alternatives.</p>
   <div class="skillline"><span>Skill used: <b>brandkit</b> (icon/logo systems)</span><span>Rules: ownable · simple · scalable · 48 dp legible · monochrome-safe</span></div>
 
+  <section class="featured">
+    <div class="feat-left">
+      <img class="feat-icon" src="icons/k4-ribbon-d-icon.svg" alt="Ribbon D icon">
+      <div class="feat-sizes">
+        <div class="sz"><img class="s96" src="icons/k4-ribbon-d-icon.svg" alt=""><span>96</span></div>
+        <div class="sz"><img class="s64" src="icons/k4-ribbon-d-icon.svg" alt=""><span>Circle</span></div>
+        <div class="sz"><img class="s48" src="icons/k4-ribbon-d-icon.svg" alt=""><span>48</span></div>
+        <div class="sz"><img class="s32" src="icons/k4-ribbon-d-icon.svg" alt=""><span>32</span></div>
+        <div class="sz"><img class="smono" src="icons/k4-ribbon-d-mono.svg" alt=""><span>Mono</span></div>
+      </div>
+    </div>
+    <div class="feat-copy">
+      <div class="concept-id">K4 / RIBBON D · YOUR REFERENCE → CLEAN VECTOR</div>
+      <h2>Ribbon D</h2>
+      <p>A folded ribbon builds the D while the negative space becomes a downward plunge arrow: cyan-to-white ribbon sweeping around a deep navy tile, with folded blue facets below and a crisp white diagonal slash.</p>
+      <ul>
+        <li>Cleaned AI sheen into six clean ribbon paths + a true transparent arrow cut-out mask (no baked-in background in the mark).</li>
+        <li>Brand palette: navy <b>#081A2B</b>, cyan <b>#5EE7F7</b>, icy white <b>#F2F6FF</b>, folded blues down to <b>#1E7FA6</b>.</li>
+        <li>Full-color icon, monochrome tile, and transparent in-app mark — already swapped into all UI mocks and motion demos.</li>
+      </ul>
+      <div class="links">
+        <a href="ribbon-d-icon-board.png">Board PNG</a>
+        <a href="icons/k4-ribbon-d-icon.svg">Icon SVG</a>
+        <a href="icons/k4-ribbon-d-mono.svg">Monochrome SVG</a>
+        <a href="icons/k4-ribbon-d-mark.svg">Transparent mark SVG</a>
+      </div>
+    </div>
+  </section>
+
+  <a class="sheet" href="ribbon-d-icon-board.png"><img src="ribbon-d-icon-board.png" alt="Ribbon D icon board"></a>
+
+  <h2 class="alt-title">Alternative marks from the first exploration</h2>
   <a class="sheet" href="icon-redesign-concepts.png"><img src="icon-redesign-concepts.png" alt="Icon redesign concepts board"></a>
 
   <div class="grid">
@@ -144,7 +188,7 @@
 
   <div class="pairing">
     <h3>How the marks pair with the three UI directions</h3>
-    <p><b>01 Abyssal → K1 Drop Visor</b> keeps the calm dark-droid warmth. <b>02 Daybreak → K2 D-Pulse</b> gives the light editorial system a strong monogram stamp. <b>03 Dive Computer → K3 Depth Lens</b> shares the gauge/instrument DNA. Any mark can ship with any direction — the palette is the same across all three.</p>
+    <p><b>Ribbon D is now the lead mark</b> and is shown across all three UI directions in the gallery and animated demos. If you prefer one of the earlier routes: <b>01 Abyssal → K1 Drop Visor</b>, <b>02 Daybreak → K2 D-Pulse</b>, <b>03 Dive Computer → K3 Depth Lens</b>. The palette is shared across every mark and direction.</p>
   </div>
 
   <footer>DroidDive · icon redesign concepts · built with brandkit + anti-slop vector rules · live page: dimivelev.github.io/droiddive-android/design/icons.html</footer>

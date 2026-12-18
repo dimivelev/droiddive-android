@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="136 136 752 752" width="512" height="512">
+  <defs>
+    <linearGradient id="plate" x1="180" y1="160" x2="860" y2="880" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0B2337"/>
+      <stop offset="0.5" stop-color="#081A2B"/>
+      <stop offset="1" stop-color="#06121F"/>
+    </linearGradient>
+    <linearGradient id="ribbonOuter" x1="300" y1="283" x2="742" y2="520" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#35E8F5"/>
+      <stop offset="0.24" stop-color="#7FF7FB"/>
+      <stop offset="0.46" stop-color="#F2FEFF"/>
+      <stop offset="0.78" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#A8F6FC"/>
+    </linearGradient>
+    <linearGradient id="ribbonLower" x1="742" y1="472" x2="302" y2="742" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#39ECF6"/>
+      <stop offset="0.34" stop-color="#24BBDB"/>
+      <stop offset="0.72" stop-color="#1B8CAF"/>
+      <stop offset="1" stop-color="#1E7FA6"/>
+    </linearGradient>
+    <linearGradient id="ribbonInner" x1="520" y1="354" x2="500" y2="648" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#5CF3F7"/>
+      <stop offset="0.42" stop-color="#2AC5DE"/>
+      <stop offset="0.8" stop-color="#1C8FB3"/>
+      <stop offset="1" stop-color="#176F91"/>
+    </linearGradient>
+    <linearGradient id="tail" x1="296" y1="574" x2="360" y2="742" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#C4FCFE"/>
+      <stop offset="0.48" stop-color="#5EE7F7"/>
+      <stop offset="1" stop-color="#1F8FB8"/>
+    </linearGradient>
+    <linearGradient id="slash" x1="300" y1="396" x2="438" y2="558" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F6FFFF"/>
+      <stop offset="0.58" stop-color="#D7FBFD"/>
+      <stop offset="1" stop-color="#8FF5FA"/>
+    </linearGradient>
+    <linearGradient id="fold" x1="390" y1="354" x2="390" y2="552" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#21AFCB"/>
+      <stop offset="1" stop-color="#13657F"/>
+    </linearGradient>
+    <mask id="arrowCut" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <rect width="1024" height="1024" fill="#FFFFFF"/>
+      <path d="M 375 430 H 429 V 588 H 466 L 402 690 L 338 588 H 375 Z" fill="#000000"/>
+    </mask>
+  </defs>
+
+  <!-- app icon plate -->
+  <rect x="136" y="136" width="752" height="752" rx="158" fill="url(#plate)"/>
+  <rect x="137.5" y="137.5" width="749" height="749" rx="156.5" fill="none" stroke="#9FEFFF" stroke-opacity="0.07" stroke-width="3"/>
+
+  <g mask="url(#arrowCut)">
+    <!-- outer top/right white-cyan ribbon with left hook -->
+    <path fill="url(#ribbonOuter)" d="M 300 283 H 510 C 640 283 740 372 740 492 L 740 520 L 676 535 C 672 430 612 343 512 333 H 352 V 372 C 352 388 342 398 326 398 C 310 398 300 388 300 372 Z"/>
+
+    <!-- outer lower cyan/teal bowl ribbon -->
+    <path fill="url(#ribbonLower)" d="M 740 470 C 748 604 654 740 504 740 H 300 V 690 H 504 C 592 690 654 632 674 550 C 681 520 682 492 674 472 Z"/>
+
+    <!-- lower-left icy ribbon tail -->
+    <path fill="url(#tail)" d="M 300 740 C 298 668 314 610 360 568 L 392 608 C 356 640 342 688 350 740 Z"/>
+
+    <!-- inner D ribbon (top, right bowl, bottom) -->
+    <path fill="url(#ribbonInner)" d="M 384 354 H 500 C 592 354 660 414 660 496 C 660 574 602 636 512 646 H 368 V 592 H 508 C 562 592 604 556 604 496 C 604 438 566 404 506 404 H 384 Z"/>
+
+    <!-- inner fold facet, left vertical face -->
+    <path fill="url(#fold)" d="M 384 354 L 424 394 V 522 L 384 556 Z" opacity="0.92"/>
+    <path fill="#5CEFF5" opacity="0.55" d="M 384 354 L 424 394 L 424 410 L 384 372 Z"/>
+
+    <!-- glossy diagonal left slash -->
+    <path fill="url(#slash)" d="M 300 394 C 320 420 344 448 366 474 L 438 542 L 410 558 L 388 548 C 356 512 324 468 300 426 Z"/>
+
+    <!-- subtle fold highlight where outer white meets cyan bowl -->
+    <path fill="#DFFDFF" opacity="0.5" d="M 676 535 C 688 522 706 508 726 494 L 740 520 C 716 522 696 532 678 548 Z"/>
+  </g>
+</svg>

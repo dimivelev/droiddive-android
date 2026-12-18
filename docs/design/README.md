@@ -57,13 +57,18 @@ Each direction now has its own motion language, implemented as real CSS/SVG/JS m
 
 Controls: **Replay motion**, **Pause / Resume**, and tap the **Mic** button inside any live mock to toggle `LISTENING / MUTED`. All motion is transform/opacity/stroke only, loops stay calm, and `prefers-reduced-motion` disables animations. Static PNGs remain unchanged; screen HTML only animates when loaded with `?motion=1`.
 
-## Icon redesign — three new marks
+## Icon redesign — Ribbon D (lead) + three alternatives
 
-![DroidDive icon redesign concepts](icon-redesign-concepts.png)
+![Ribbon D icon board](ribbon-d-icon-board.png)
 
 **Live page:** [icons.html](icons.html) · https://dimivelev.github.io/droiddive-android/design/icons.html
 
 Redesigned with the **`brandkit`** skill (premium logo/icon-system logic: simple, symbolic, scalable, ownable, monochrome-safe).
+
+### K4 · Ribbon D — from your reference (now applied in the mocks)
+A folded ribbon builds the **D** while the negative space becomes a downward plunge arrow. Your reference image was cleaned into six vector ribbon paths + a true transparent arrow cut-out mask (`icons/k4-ribbon-d-icon.svg`), with matching monochrome (`k4-ribbon-d-mono.svg`) and transparent in-app mark (`k4-ribbon-d-mark.svg`). Palette: navy `#081A2B`, cyan `#5EE7F7`, icy white `#F2F6FF`, folded blues down to `#1E7FA6`. **Every UI mockup, board, overview and animated demo now uses Ribbon D as its brand mark.** Original reference kept at `assets/reference-ribbon-d.png`; board: `ribbon-d-icon-board.png`.
+
+### Earlier alternatives
 
 | # | Concept | Idea | Best for |
 |---|---|---|---|
@@ -71,7 +76,7 @@ Redesigned with the **`brandkit`** skill (premium logo/icon-system logic: simple
 | K2 | **D-Pulse** | Bold geometric **D** whose counter holds two cyan lenses and an orange plunge arrow | A mature monogram identity that owns the DroidDive name |
 | K3 | **Depth Lens** | Dive-gauge ring with two cyan lenses and an orange plunge needle | Sharp utility identity; pairs directly with Dive Computer |
 
-Each concept ships as flat-vector `icons/k*-icon.svg` + `icons/k*-mono.svg`, with 96/64/48/32 dp, circle, and monochrome previews. Suggested pairing: **01 Abyssal → K1 Drop Visor**, **02 Daybreak → K2 D-Pulse**, **03 Dive Computer → K3 Depth Lens** (any mark works with any direction).
+Each alternative ships as flat-vector `icons/k*-icon.svg` + `icons/k*-mono.svg`, with 96/64/48/32 dp, circle, and monochrome previews on the live page.
 
 ## Files
 
@@ -79,8 +84,8 @@ Each concept ships as flat-vector `icons/k*-icon.svg` + `icons/k*-mono.svg`, wit
 - `boards/variant-a.png`, `boards/variant-b.png`, `boards/variant-c.png` — per-direction rationale boards with both phone mockups.
 - `screens/*.png` — standalone full-screen mocks.
 - `motion.html`, `icons.html`, `index.html` — live browser pages (served on GitHub Pages from `docs/`).
-- `icon-redesign-concepts.png` — icon concept board; `icons/*.svg` — icon + monochrome vectors.
-- `assets/mark.svg` — the real DroidDive standalone mark (from `ic_droiddive_mark.xml`), reused in every mock.
+- `ribbon-d-icon-board.png`, `icon-redesign-concepts.png` — icon boards; `icons/k4-ribbon-d-*.svg` (selected Ribbon D) and `icons/k1-…`/`k2-…`/`k3-…` alternatives; `assets/reference-ribbon-d.png` — user reference.
+- `assets/mark.svg` — Ribbon D transparent in-app mark, now reused in every UI mock and animated demo.
 - `assets/fonts/` — OFL webfonts used in the mocks (Space Grotesk, Archivo, Barlow / Barlow Condensed, IBM Plex Mono).
 - `mocks/*.html` + `mocks/base.css`, `mocks/fonts.css`, `mocks/board.css`, `mocks/motion.css`, `mocks/motion.js` — editable sources for every screen, board and animation.
 

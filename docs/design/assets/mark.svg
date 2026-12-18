@@ -1,8 +1,69 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="108" height="108">
-  <path fill="#5EE7F7" d="M15.15,34.72 H20.85 A3.38,3.38 0 0 1 20.85,41.47 H15.15 A3.38,3.38 0 0 1 15.15,34.72 Z"/>
-  <path fill="#5EE7F7" d="M87.15,34.72 H92.85 A3.38,3.38 0 0 1 92.85,41.47 H87.15 A3.38,3.38 0 0 1 87.15,34.72 Z"/>
-  <path fill="#F2F6FF" fill-rule="evenodd" d="M43.5,8.1 H64.5 A27,27 0 0 1 91.5,35.1 V38.1 A27,27 0 0 1 64.5,65.1 H43.5 A27,27 0 0 1 16.5,38.1 V35.1 A27,27 0 0 1 43.5,8.1 Z M36.75,25.35 H71.25 A12.75,12.75 0 0 1 84,38.1 A12.75,12.75 0 0 1 71.25,50.85 H36.75 A12.75,12.75 0 0 1 24,38.1 A12.75,12.75 0 0 1 36.75,25.35 Z"/>
-  <path fill="#5EE7F7" d="M39.38,30.22 H44.62 A6.75,6.75 0 0 1 51.38,36.97 V39.22 A6.75,6.75 0 0 1 44.62,45.97 H39.38 A6.75,6.75 0 0 1 32.62,39.22 V36.97 A6.75,6.75 0 0 1 39.38,30.22 Z"/>
-  <path fill="#5EE7F7" d="M63.38,30.22 H68.62 A6.75,6.75 0 0 1 75.38,36.97 V39.22 A6.75,6.75 0 0 1 68.62,45.97 H63.38 A6.75,6.75 0 0 1 56.62,39.22 V36.97 A6.75,6.75 0 0 1 63.38,30.22 Z"/>
-  <path fill="#FF8A4C" d="M10.8,64.35 C24,73.35 39,78.6 54,78.6 C69,78.6 84,73.35 97.2,64.35 C88.5,77.85 73.5,91.35 54,99.9 C34.5,91.35 19.5,77.85 10.8,64.35 Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="270 253 500 520" width="500" height="520">
+  <defs>
+    <linearGradient id="plate" x1="180" y1="160" x2="860" y2="880" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0B2337"/>
+      <stop offset="0.5" stop-color="#081A2B"/>
+      <stop offset="1" stop-color="#06121F"/>
+    </linearGradient>
+    <linearGradient id="ribbonOuter" x1="300" y1="283" x2="742" y2="520" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#35E8F5"/>
+      <stop offset="0.24" stop-color="#7FF7FB"/>
+      <stop offset="0.46" stop-color="#F2FEFF"/>
+      <stop offset="0.78" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#A8F6FC"/>
+    </linearGradient>
+    <linearGradient id="ribbonLower" x1="742" y1="472" x2="302" y2="742" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#39ECF6"/>
+      <stop offset="0.34" stop-color="#24BBDB"/>
+      <stop offset="0.72" stop-color="#1B8CAF"/>
+      <stop offset="1" stop-color="#1E7FA6"/>
+    </linearGradient>
+    <linearGradient id="ribbonInner" x1="520" y1="354" x2="500" y2="648" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#5CF3F7"/>
+      <stop offset="0.42" stop-color="#2AC5DE"/>
+      <stop offset="0.8" stop-color="#1C8FB3"/>
+      <stop offset="1" stop-color="#176F91"/>
+    </linearGradient>
+    <linearGradient id="tail" x1="296" y1="574" x2="360" y2="742" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#C4FCFE"/>
+      <stop offset="0.48" stop-color="#5EE7F7"/>
+      <stop offset="1" stop-color="#1F8FB8"/>
+    </linearGradient>
+    <linearGradient id="slash" x1="300" y1="396" x2="438" y2="558" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F6FFFF"/>
+      <stop offset="0.58" stop-color="#D7FBFD"/>
+      <stop offset="1" stop-color="#8FF5FA"/>
+    </linearGradient>
+    <linearGradient id="fold" x1="390" y1="354" x2="390" y2="552" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#21AFCB"/>
+      <stop offset="1" stop-color="#13657F"/>
+    </linearGradient>
+    <mask id="arrowCut" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <rect width="1024" height="1024" fill="#FFFFFF"/>
+      <path d="M 375 430 H 429 V 588 H 466 L 402 690 L 338 588 H 375 Z" fill="#000000"/>
+    </mask>
+  </defs>
+  <g mask="url(#arrowCut)">
+    <!-- outer top/right white-cyan ribbon with left hook -->
+    <path fill="url(#ribbonOuter)" d="M 300 283 H 510 C 640 283 740 372 740 492 L 740 520 L 676 535 C 672 430 612 343 512 333 H 352 V 372 C 352 388 342 398 326 398 C 310 398 300 388 300 372 Z"/>
+
+    <!-- outer lower cyan/teal bowl ribbon -->
+    <path fill="url(#ribbonLower)" d="M 740 470 C 748 604 654 740 504 740 H 300 V 690 H 504 C 592 690 654 632 674 550 C 681 520 682 492 674 472 Z"/>
+
+    <!-- lower-left icy ribbon tail -->
+    <path fill="url(#tail)" d="M 300 740 C 298 668 314 610 360 568 L 392 608 C 356 640 342 688 350 740 Z"/>
+
+    <!-- inner D ribbon (top, right bowl, bottom) -->
+    <path fill="url(#ribbonInner)" d="M 384 354 H 500 C 592 354 660 414 660 496 C 660 574 602 636 512 646 H 368 V 592 H 508 C 562 592 604 556 604 496 C 604 438 566 404 506 404 H 384 Z"/>
+
+    <!-- inner fold facet, left vertical face -->
+    <path fill="url(#fold)" d="M 384 354 L 424 394 V 522 L 384 556 Z" opacity="0.92"/>
+    <path fill="#5CEFF5" opacity="0.55" d="M 384 354 L 424 394 L 424 410 L 384 372 Z"/>
+
+    <!-- glossy diagonal left slash -->
+    <path fill="url(#slash)" d="M 300 394 C 320 420 344 448 366 474 L 438 542 L 410 558 L 388 548 C 356 512 324 468 300 426 Z"/>
+
+    <!-- subtle fold highlight where outer white meets cyan bowl -->
+    <path fill="#DFFDFF" opacity="0.5" d="M 676 535 C 688 522 706 508 726 494 L 740 520 C 716 522 696 532 678 548 Z"/>
+  </g>
 </svg>

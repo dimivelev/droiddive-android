@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>DroidDive — Ribbon D Icon</title>
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="board.css">
+<style>
+  body { background: #06090F; }
+  .rboard {
+    width: 1760px; height: 1120px; position: relative; overflow: hidden;
+    padding: 46px 58px 38px; display: flex; flex-direction: column;
+    font-family: "Space Grotesk", sans-serif; color: #F2F6FF;
+    background: radial-gradient(circle at 20% 14%, rgba(30, 117, 140, 0.24), transparent 38%), linear-gradient(180deg, #08111C 0%, #070B14 100%);
+  }
+  .rboard::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .05;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  .rboard > * { position: relative; z-index: 1; }
+  .rhead { display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; padding-bottom: 22px; border-bottom: 1px solid rgba(242,246,255,.12); }
+  .reyebrow { font-family: "IBM Plex Mono", monospace; font-size: 11px; font-weight: 500; letter-spacing: .16em; color: #5EE7F7; margin-bottom: 11px; }
+  .rhead h1 { font-size: 58px; line-height: 0.95; letter-spacing: -0.045em; font-weight: 600; }
+  .rhead p { margin-top: 10px; font-size: 17px; color: #A7B5CA; }
+  .rmeta { text-align: right; font-family: "IBM Plex Mono", monospace; font-size: 10px; line-height: 1.75; letter-spacing: .1em; color: #7E90A9; text-transform: uppercase; }
+  .rbody { flex: 1; display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 52px; padding-top: 26px; align-items: stretch; }
+  .left { display: flex; flex-direction: column; align-items: center; }
+  .bigicon { width: 344px; height: 344px; border-radius: 78px; box-shadow: 0 34px 68px rgba(0,0,0,.48), 0 0 0 1px rgba(255,255,255,.07); }
+  .size-row { display: flex; align-items: flex-end; justify-content: center; gap: 20px; margin-top: 24px; padding: 16px 26px 13px; border: 1px solid rgba(242,246,255,.10); background: rgba(11,17,27,.66); border-radius: 16px; }
+  .sz { display: flex; flex-direction: column; align-items: center; gap: 7px; }
+  .sz img { display: block; }
+  .sz span { font-family: "IBM Plex Mono", monospace; font-size: 8.5px; letter-spacing: .09em; color: #6F809B; text-transform: uppercase; }
+  .s96 { width: 84px; height: 84px; border-radius: 20px; }
+  .s64 { width: 58px; height: 58px; border-radius: 28px; }
+  .s48 { width: 44px; height: 44px; border-radius: 11px; }
+  .s32 { width: 30px; height: 30px; border-radius: 8px; }
+  .smono { width: 52px; height: 52px; border-radius: 13px; }
+  .palette-row { display: flex; gap: 12px; margin-top: 20px; }
+  .chip { display: flex; align-items: center; gap: 9px; font-family: "IBM Plex Mono", monospace; font-size: 9.5px; letter-spacing: .07em; color: #9AA9BE; text-transform: uppercase; }
+  .chip i { width: 18px; height: 18px; border-radius: 5px; border: 1px solid rgba(255,255,255,.15); display: inline-block; }
+  .right { display: flex; flex-direction: column; justify-content: space-between; padding-top: 4px; }
+  .compare { display: flex; align-items: center; gap: 22px; padding-bottom: 20px; border-bottom: 1px solid rgba(242,246,255,.10); }
+  .refbox, .cleanbox { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .refbox img { width: 196px; height: 196px; border-radius: 20px; object-fit: cover; }
+  .cleanbox .box { width: 156px; height: 156px; border-radius: 36px; display: grid; place-items: center; background: #0E1625; border: 1px solid rgba(242,246,255,.10); }
+  .cleanbox .box img { width: 122px; height: 122px; }
+  .caplabel { font-family: "IBM Plex Mono", monospace; font-size: 9px; letter-spacing: .12em; color: #7E90A9; text-transform: uppercase; }
+  .arrow { font-size: 26px; color: #5EE7F7; }
+  .rsec { padding-top: 18px; }
+  .rlabel { font-family: "IBM Plex Mono", monospace; font-size: 10px; font-weight: 500; letter-spacing: .15em; color: #5EE7F7; text-transform: uppercase; margin-bottom: 9px; }
+  .rread { font-size: 19px; line-height: 1.5; color: #C7D3E4; letter-spacing: -0.005em; }
+  .rlist { list-style: none; display: flex; flex-direction: column; gap: 9px; }
+  .rlist li { position: relative; padding-left: 18px; font-size: 16px; line-height: 1.45; color: #C7D3E4; }
+  .rlist li::before { content: ""; position: absolute; left: 0; top: 8px; width: 7px; height: 7px; border-radius: 50%; background: #FF8A4C; }
+  .rlist b { color: #F2F6FF; font-weight: 600; }
+  .next { padding-top: 16px; display: flex; gap: 14px; align-items: baseline; border-top: 1px solid rgba(242,246,255,.10); }
+  .next .tag { flex: none; font-family: "IBM Plex Mono", monospace; font-size: 10px; letter-spacing: .14em; color: #5EE7F7; text-transform: uppercase; }
+  .next .txt { font-size: 18px; line-height: 1.4; font-weight: 500; color: #F2F6FF; }
+  .rfoot { margin-top: 20px; padding-top: 14px; border-top: 1px solid rgba(242,246,255,.12); display: flex; justify-content: space-between; font-family: "IBM Plex Mono", monospace; font-size: 9.5px; letter-spacing: .11em; color: #7E90A9; text-transform: uppercase; }
+</style></head>
+<body>
+<div class="rboard">
+  <header class="rhead">
+    <div>
+      <div class="reyebrow">DROIDDIVE · ICON REDESIGN / K4 · RIBBON D</div>
+      <h1>Ribbon D</h1>
+      <p>Your reference, cleaned into a production-ready vector — folded ribbon D with a negative-space plunge arrow.</p>
+    </div>
+    <div class="rmeta">Selected lead icon direction<br>Flat + gradient vector · monochrome · adaptive-ready</div>
+  </header>
+
+  <div class="rbody">
+    <div class="left">
+      <img class="bigicon" src="../icons/k4-ribbon-d-icon.svg" alt="Ribbon D icon">
+      <div class="size-row">
+        <div class="sz"><img class="s96" src="../icons/k4-ribbon-d-icon.svg" alt=""><span>96 dp</span></div>
+        <div class="sz"><img class="s64" src="../icons/k4-ribbon-d-icon.svg" alt=""><span>Circle</span></div>
+        <div class="sz"><img class="s48" src="../icons/k4-ribbon-d-icon.svg" alt=""><span>48 dp</span></div>
+        <div class="sz"><img class="s32" src="../icons/k4-ribbon-d-icon.svg" alt=""><span>32 dp</span></div>
+        <div class="sz"><img class="smono" src="../icons/k4-ribbon-d-mono.svg" alt=""><span>Mono</span></div>
+      </div>
+      <div class="palette-row">
+        <span class="chip"><i style="background:#081A2B"></i>Navy #081A2B</span>
+        <span class="chip"><i style="background:#5EE7F7"></i>Cyan #5EE7F7</span>
+        <span class="chip"><i style="background:#F2F6FF"></i>White #F2F6FF</span>
+        <span class="chip"><i style="background:#1E7FA6"></i>Blue #1E7FA6</span>
+      </div>
+    </div>
+
+    <div class="right">
+      <div class="compare">
+        <div class="refbox"><img src="../assets/reference-ribbon-d.png" alt="Your reference"><span class="caplabel">Your reference</span></div>
+        <span class="arrow">→</span>
+        <div class="cleanbox"><div class="box"><img src="../icons/k4-ribbon-d-mark.svg" alt="Clean vector mark"></div><span class="caplabel">Clean vector mark</span></div>
+      </div>
+
+      <div class="rsec">
+        <div class="rlabel">The read</div>
+        <p class="rread">A folded ribbon builds the D while the negative space becomes a downward plunge arrow. Deep navy gives the cyan/white ribbon a confident, premium glow without turning into a generic AI gradient.</p>
+      </div>
+
+      <div class="rsec">
+        <div class="rlabel">What was cleaned up</div>
+        <ul class="rlist">
+          <li><b>True vector geometry:</b> glossy AI bevels replaced with a consistent ribbon structure of six paths + a true transparent arrow cut-out mask.</li>
+          <li><b>Brand palette:</b> navy <b>#081A2B</b>, cyan <b>#5EE7F7</b>, icy white <b>#F2F6FF</b>, folded blues down to <b>#1E7FA6</b> — no orange needed.</li>
+          <li><b>Small-size clarity:</b> bold 50–80 unit ribbon weights, crisp dark gaps and a large arrow cut-out keep it readable at 48 dp and 32 dp.</li>
+          <li><b>Separate outputs:</b> full-color icon, monochrome tile, and transparent in-app mark — same geometry, ready for adaptive foreground/background layers.</li>
+        </ul>
+      </div>
+
+      <div class="next"><span class="tag">Now in the mocks</span><span class="txt">Ribbon D is applied as the brand mark across all six UI mockups and the animated demos.</span></div>
+    </div>
+  </div>
+
+  <footer class="rfoot">
+    <span>DroidDive · icon redesign / K4 Ribbon D · vectorized from user reference</span>
+    <span>Sources: icons/k4-ribbon-d-&lt;icon|mono|mark&gt;.svg · Live: docs/design/icons.html</span>
+  </footer>
+</div>
+</body></html>
