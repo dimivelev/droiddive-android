@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <title>DroidDive — Dive Computer — Home</title>
 <link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="motion.css">
 <style>
   :root {
     --base: #0C0F10;
@@ -115,7 +116,7 @@
   .gesture { color: var(--offwhite); opacity: 0.55; }
 </style>
 </head>
-<body>
+<body class="c-home">
   <div class="texture"></div>
 
   <header class="statusbar">
@@ -144,10 +145,11 @@
     <section class="hero">
       <div class="gauge">
         <div class="gauge-index"></div>
+        <div class="gauge-sweep"></div>
         <svg class="rings" viewBox="0 0 284 284" fill="none">
           <circle cx="142" cy="142" r="135" stroke="rgba(236,239,233,0.08)" stroke-width="1"/>
           <circle cx="142" cy="142" r="131" pathLength="120" stroke="rgba(236,239,233,0.24)" stroke-width="5" stroke-dasharray="0.7 2.3"/>
-          <circle cx="142" cy="142" r="118" pathLength="100" stroke="#9DE8C8" stroke-width="7" stroke-dasharray="18.5 1.5" transform="rotate(-90 142 142)"/>
+          <circle class="arcs" cx="142" cy="142" r="118" pathLength="100" stroke="#9DE8C8" stroke-width="7" stroke-dasharray="18.5 1.5" transform="rotate(-90 142 142)"/>
           <circle cx="142" cy="142" r="106" stroke="rgba(236,239,233,0.14)" stroke-width="1"/>
           <circle cx="142" cy="142" r="95" stroke="rgba(236,239,233,0.08)" stroke-width="1"/>
           <path d="M142 16v8M142 260v8" stroke="rgba(236,239,233,0.30)" stroke-width="1.5" stroke-linecap="round"/>
@@ -183,5 +185,6 @@
     </button>
   </footer>
   <div class="gesture"></div>
+  <script src="motion.js"></script>
 </body>
 </html>

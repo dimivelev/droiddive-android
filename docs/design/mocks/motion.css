@@ -1,0 +1,177 @@
+/* Motion layer for DroidDive UI mocks — active only when <body class="... motion">.
+   Meaningful, calm motion: arrival hierarchy, live-status feedback, annotation reveal.
+   Transform/opacity/stroke only; respects prefers-reduced-motion. */
+
+button { transition: transform 160ms cubic-bezier(.16, 1, .3, 1), background-color 160ms ease, border-color 160ms ease; }
+button:active { transform: scale(.96); }
+
+.sonar-ping, .gauge-sweep, .scanline { display: none; }
+
+@keyframes ddFadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes ddFadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ddPop { 0% { opacity: 0; transform: scale(.82); } 65% { opacity: 1; transform: scale(1.03); } 100% { opacity: 1; transform: none; } }
+@keyframes ddStamp { 0% { opacity: 0; transform: scale(1.14) rotate(-5deg); } 70% { opacity: 1; transform: scale(.975) rotate(.8deg); } 100% { opacity: 1; transform: none; } }
+@keyframes ddSlideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: none; } }
+@keyframes ddTagDrop { 0%, 18% { opacity: 0; transform: translateY(-8px) scale(.92); } 60% { opacity: 1; transform: translateY(1px) scale(1.02); } 100% { opacity: 1; transform: none; } }
+@keyframes ddRipple { 0% { transform: scale(1); opacity: .55; } 100% { transform: scale(1.82); opacity: 0; } }
+@keyframes ddPing { 0% { transform: scale(.84); opacity: .5; } 70% { opacity: 0; } 100% { transform: scale(1.26); opacity: 0; } }
+@keyframes ddBlink { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.78); } }
+@keyframes ddRingDraw { 0% { clip-path: inset(0 100% 0 0 round var(--ring-radius, 16px)); opacity: 0; } 100% { clip-path: inset(0 0 0 0 round var(--ring-radius, 16px)); opacity: 1; } }
+@keyframes ddArcs { 0% { opacity: 0; stroke-dashoffset: 34; } 100% { opacity: 1; stroke-dashoffset: 0; } }
+@keyframes ddSweep { 0% { opacity: 0; transform: rotate(0deg); } 18% { opacity: 1; } 100% { opacity: 0; transform: rotate(360deg); } }
+@keyframes ddScan { 0% { opacity: 0; transform: translateY(0); } 12% { opacity: 1; } 88% { opacity: 1; } 100% { opacity: 0; transform: translateY(340px); } }
+@keyframes ddRule { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* ============================== 01 ABYSSAL — QUIET SONAR ============================== */
+  body.motion.a-home .sonar-ping {
+    display: block; position: absolute; z-index: 1; top: 50%; left: 50%;
+    width: 166px; height: 166px; margin: -83px 0 0 -83px; border-radius: 50%;
+    border: 1px solid rgba(94, 231, 247, 0.42); pointer-events: none;
+    animation: ddPing 3.8s cubic-bezier(.16, .7, .3, 1) infinite;
+  }
+  body.motion.a-home .sonar-ping.p2 { animation-delay: 1.9s; }
+  body.motion.a-home .dial { animation: ddPop .85s cubic-bezier(.16, 1, .3, 1) both; }
+  body.motion.a-home .dial-tag { animation: ddFadeUp .55s .35s cubic-bezier(.16, 1, .3, 1) both; }
+  body.motion.a-home .hero h1 { animation: ddFadeUp .6s .22s cubic-bezier(.16, 1, .3, 1) both; }
+  body.motion.a-home .hero .sub { animation: ddFadeUp .55s .32s cubic-bezier(.16, 1, .3, 1) both; }
+  body.motion.a-home .hero .tech { animation: ddFadeUp .55s .4s cubic-bezier(.16, 1, .3, 1) both; }
+  body.motion.a-home .list-head { animation: ddFadeUp .5s .55s cubic-bezier(.16, 1, .3, 1) both; }
+  body.motion.a-home .row { animation: ddFadeUp .55s cubic-bezier(.16, 1, .3, 1) both; }
+  body.motion.a-home .row:nth-child(1) { animation-delay: .6s; }
+  body.motion.a-home .row:nth-child(2) { animation-delay: .67s; }
+  body.motion.a-home .row:nth-child(3) { animation-delay: .74s; }
+  body.motion.a-home .row:nth-child(4) { animation-delay: .81s; }
+  body.motion.a-home .row:nth-child(5) { animation-delay: .88s; }
+  body.motion.a-home .cta { animation: ddSlideUp .65s .95s cubic-bezier(.16, 1, .3, 1) both; }
+
+  body.motion.a-live .bubble { animation: ddFadeUp .55s cubic-bezier(.16, 1, .3, 1) both; }
+  body.motion.a-live .bubble:nth-child(1) { animation-delay: .06s; }
+  body.motion.a-live .bubble:nth-child(2) { animation-delay: .16s; }
+  body.motion.a-live .bubble:nth-child(3) { animation-delay: .26s; }
+  body.motion.a-live .sheet { animation: ddSlideUp .55s .1s cubic-bezier(.16, 1, .3, 1) both; }
+  body.motion.a-live .target-ring {
+    --ring-radius: 16px;
+    animation: ddRingDraw .8s .85s cubic-bezier(.16, 1, .3, 1) both;
+  }
+  body.motion.a-live .target-ring::before,
+  body.motion.a-live .target-ring::after { animation: ddBlink 2.6s 1.7s ease-in-out infinite; }
+  body.motion.a-live .tap-tag { animation: ddTagDrop .55s 1.3s cubic-bezier(.16, 1, .3, 1) both; }
+  body.motion.a-live .hud { animation: ddSlideUp .7s .22s cubic-bezier(.16, 1, .3, 1) both; }
+  body.motion.a-live .hud-live i { animation: ddBlink 1.9s ease-in-out infinite; }
+  body.motion.a-live .mic-btn { position: relative; }
+  body.motion.a-live .mic-btn::after {
+    content: ""; position: absolute; inset: -1px; border-radius: 50%;
+    border: 1.5px solid rgba(94, 231, 247, 0.65); pointer-events: none;
+    animation: ddRipple 2.1s cubic-bezier(.16, .6, .3, 1) infinite;
+  }
+
+  /* ============================== 02 DAYBREAK — FIELD MANUAL ============================== */
+  body.motion.b-home .brand-tile { animation: ddPop .55s cubic-bezier(.16, 1, .3, 1) both; }
+  body.motion.b-home .wordmark { animation: ddFadeIn .5s .12s ease both; }
+  body.motion.b-home .seal { animation: ddStamp .75s .14s cubic-bezier(.16, 1, .3, 1) both; }
+  body.motion.b-home h1 { animation: ddFadeUp .62s .08s cubic-bezier(.16, 1, .3, 1) both; }
+  body.motion.b-home .sub { animation: ddFadeUp .55s .22s cubic-bezier(.16, 1, .3, 1) both; }
+  body.motion.b-home .stat-band { animation: ddFadeUp .6s .28s cubic-bezier(.16, 1, .3, 1) both; }
+  body.motion.b-home .big-count { animation: ddPop .6s .34s cubic-bezier(.16, 1, .3, 1) both; }
+  body.motion.b-home .list-head { animation: ddFadeUp .45s .42s cubic-bezier(.16, 1, .3, 1) both; }
+  body.motion.b-home .row { animation: ddFadeUp .5s cubic-bezier(.16, 1, .3, 1) both; }
+  body.motion.b-home .row:nth-child(1) { animation-delay: .48s; }
+  body.motion.b-home .row:nth-child(2) { animation-delay: .54s; }
+  body.motion.b-home .row:nth-child(3) { animation-delay: .6s; }
+  body.motion.b-home .row:nth-child(4) { animation-delay: .66s; }
+  body.motion.b-home .row:nth-child(5) { animation-delay: .72s; }
+  body.motion.b-home .check { animation: ddPop .4s cubic-bezier(.16, 1, .3, 1) both; }
+  body.motion.b-home .row:nth-child(1) .check { animation-delay: .62s; }
+  body.motion.b-home .row:nth-child(2) .check { animation-delay: .68s; }
+  body.motion.b-home .row:nth-child(3) .check { animation-delay: .74s; }
+  body.motion.b-home .row:nth-child(4) .check { animation-delay: .8s; }
+  body.motion.b-home .row:nth-child(5) .check { animation-delay: .86s; }
+  body.motion.b-home .trust { animation: ddFadeUp .55s .88s cubic-bezier(.16, 1, .3, 1) both; }
+  body.motion.b-home .cta { animation: ddSlideUp .6s .95s cubic-bezier(.16, 1, .3, 1) both; }
+
+  body.motion.b-live .bubble { animation: ddFadeUp .5s cubic-bezier(.16, 1, .3, 1) both; }
+  body.motion.b-live .bubble:nth-child(1) { animation-delay: .06s; }
+  body.motion.b-live .bubble:nth-child(2) { animation-delay: .15s; }
+  body.motion.b-live .bubble:nth-child(3) { animation-delay: .24s; }
+  body.motion.b-live .sheet { animation: ddSlideUp .55s .1s cubic-bezier(.16, 1, .3, 1) both; }
+  body.motion.b-live .target-ring {
+    --ring-radius: 12px;
+    animation: ddRingDraw .65s .78s cubic-bezier(.16, 1, .3, 1) both;
+  }
+  body.motion.b-live .tap-tag { animation: ddTagDrop .5s 1.15s cubic-bezier(.16, 1, .3, 1) both; }
+  body.motion.b-live .hud { animation: ddSlideUp .62s .22s cubic-bezier(.16, 1, .3, 1) both; }
+  body.motion.b-live .hud-live i { animation: ddBlink 1.9s ease-in-out infinite; }
+  body.motion.b-live .mic-btn { position: relative; }
+  body.motion.b-live .mic-btn::after {
+    content: ""; position: absolute; inset: -1px; border-radius: 50%;
+    border: 1.5px solid rgba(14, 92, 99, 0.55); pointer-events: none;
+    animation: ddRipple 2.1s cubic-bezier(.16, .6, .3, 1) infinite;
+  }
+
+  /* ============================== 03 DIVE COMPUTER — INSTRUMENT ============================== */
+  body.motion.c-home .gauge { animation: ddPop .8s cubic-bezier(.16, 1, .3, 1) both; }
+  body.motion.c-home .gauge-sweep {
+    display: block; position: absolute; z-index: 1; inset: 14px; border-radius: 50%; pointer-events: none;
+    background: conic-gradient(from 0deg, transparent 0 78%, rgba(157, 232, 200, 0.22) 93%, transparent 100%);
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 26px), #000 calc(100% - 25px));
+    mask: radial-gradient(farthest-side, transparent calc(100% - 26px), #000 calc(100% - 25px));
+    animation: ddSweep 1.25s .15s cubic-bezier(.3, .7, .3, 1) both;
+  }
+  body.motion.c-home .gauge svg .arcs { animation: ddArcs 1.45s .2s cubic-bezier(.16, 1, .3, 1) both; }
+  body.motion.c-home .gauge-index { animation: ddFadeIn .5s .1s ease both; }
+  body.motion.c-home .gauge-core img { animation: ddPop .65s .22s cubic-bezier(.16, 1, .3, 1) both; }
+  body.motion.c-home h1 { animation: ddFadeUp .55s .38s cubic-bezier(.16, 1, .3, 1) both; }
+  body.motion.c-home .sub { animation: ddFadeUp .5s .46s cubic-bezier(.16, 1, .3, 1) both; }
+  body.motion.c-home .tech { animation: ddFadeUp .5s .54s cubic-bezier(.16, 1, .3, 1) both; }
+  body.motion.c-home .list-head { animation: ddFadeUp .45s .58s cubic-bezier(.16, 1, .3, 1) both; }
+  body.motion.c-home .row { animation: ddFadeUp .48s cubic-bezier(.16, 1, .3, 1) both; }
+  body.motion.c-home .row:nth-child(1) { animation-delay: .62s; }
+  body.motion.c-home .row:nth-child(2) { animation-delay: .68s; }
+  body.motion.c-home .row:nth-child(3) { animation-delay: .74s; }
+  body.motion.c-home .row:nth-child(4) { animation-delay: .8s; }
+  body.motion.c-home .row:nth-child(5) { animation-delay: .86s; }
+  body.motion.c-home .led { animation: ddBlink 2.8s ease-in-out infinite; }
+  body.motion.c-home .row:nth-child(1) .led { animation-delay: .85s; }
+  body.motion.c-home .row:nth-child(2) .led { animation-delay: 1.1s; }
+  body.motion.c-home .row:nth-child(3) .led { animation-delay: 1.35s; }
+  body.motion.c-home .row:nth-child(4) .led { animation-delay: 1.6s; }
+  body.motion.c-home .row:nth-child(5) .led { animation-delay: 1.85s; }
+  body.motion.c-home .cta { animation: ddSlideUp .55s 1s cubic-bezier(.16, 1, .3, 1) both; }
+
+  body.motion.c-live .bubble { animation: ddFadeUp .45s cubic-bezier(.16, 1, .3, 1) both; }
+  body.motion.c-live .bubble:nth-child(1) { animation-delay: .05s; }
+  body.motion.c-live .bubble:nth-child(2) { animation-delay: .12s; }
+  body.motion.c-live .bubble:nth-child(3) { animation-delay: .19s; }
+  body.motion.c-live .sheet { animation: ddSlideUp .5s .08s cubic-bezier(.16, 1, .3, 1) both; }
+  body.motion.c-live .scanline {
+    display: block; position: absolute; z-index: 2; left: 18px; right: 18px; top: 128px; height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255, 106, 43, 0.85), transparent);
+    pointer-events: none; animation: ddScan 1.9s 1.25s cubic-bezier(.3, .5, .4, 1) both;
+  }
+  body.motion.c-live .target-ring {
+    --ring-radius: 3px;
+    animation: ddRingDraw .5s .75s cubic-bezier(.16, 1, .3, 1) both;
+  }
+  body.motion.c-live .tap-tag { animation: ddTagDrop .42s 1.12s cubic-bezier(.16, 1, .3, 1) both; }
+  body.motion.c-live .hud { animation: ddSlideUp .55s .2s cubic-bezier(.16, 1, .3, 1) both; }
+  body.motion.c-live .hud::before { transform-origin: left center; animation: ddRule .55s .55s cubic-bezier(.16, 1, .3, 1) both; }
+  body.motion.c-live .hud-live i { animation: ddBlink 1.5s steps(2, jump-none) infinite; }
+  body.motion.c-live .mic-btn { position: relative; }
+  body.motion.c-live .mic-btn::after {
+    content: ""; position: absolute; inset: -1px; border-radius: 50%;
+    border: 1.5px solid rgba(255, 106, 43, 0.62); pointer-events: none;
+    animation: ddRipple 2s cubic-bezier(.16, .6, .3, 1) infinite;
+  }
+}
+
+/* paused state & interactive mic mute (available whenever motion class present) */
+body.motion-paused *, body.motion-paused *::before, body.motion-paused *::after {
+  animation-play-state: paused !important;
+}
+.hud.is-muted .mic-btn { background: #263345 !important; color: #9BAAC1 !important; box-shadow: none !important; }
+body.b-live .hud.is-muted .mic-btn { background: #56645F !important; color: #F5F8F4 !important; }
+body.c-live .hud.is-muted .mic-btn { background: #3B4642 !important; color: #C8D0CB !important; }
+.hud.is-muted .mic-btn::after { display: none; }
+.hud.is-muted .hud-live { color: #FFB454 !important; }
+.hud.is-muted .hud-live i { background: #FFB454 !important; animation: none !important; opacity: 1 !important; transform: none !important; }

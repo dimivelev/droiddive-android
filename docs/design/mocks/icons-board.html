@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>DroidDive — Icon Redesign Concepts</title>
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="board.css">
+<style>
+  body { background: #06090F; }
+  .icon-board {
+    width: 1760px; height: 1200px; position: relative; overflow: hidden;
+    padding: 46px 54px 38px; display: flex; flex-direction: column;
+    font-family: "Space Grotesk", sans-serif; color: #F2F6FF;
+    background: radial-gradient(circle at 26% 14%, rgba(40,105,128,0.20), transparent 36%), linear-gradient(180deg, #080D17 0%, #070B14 100%);
+  }
+  .icon-board::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .045;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  .icon-board > * { position: relative; z-index: 1; }
+  .ib-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 30px; padding-bottom: 22px; border-bottom: 1px solid rgba(242,246,255,0.12); }
+  .ib-eyebrow { font-family: "IBM Plex Mono", monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.16em; color: #5EE7F7; margin-bottom: 12px; }
+  .ib-head h1 { font-size: 56px; line-height: 1; letter-spacing: -0.045em; font-weight: 600; }
+  .ib-head p { margin-top: 9px; font-size: 16px; color: #A7B5CA; }
+  .ib-head .meta { text-align: right; font-family: "IBM Plex Mono", monospace; font-size: 10px; line-height: 1.75; letter-spacing: 0.1em; color: #7E90A9; text-transform: uppercase; }
+  .ib-grid { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; padding-top: 24px; }
+  .ib-col {
+    background: rgba(11, 17, 27, 0.72); border: 1px solid rgba(242,246,255,0.10);
+    padding: 22px 24px 20px; display: flex; flex-direction: column;
+  }
+  .ib-top { display: flex; justify-content: space-between; align-items: baseline; }
+  .ib-index { font-family: "IBM Plex Mono", monospace; font-size: 10px; letter-spacing: 0.16em; color: #5EE7F7; }
+  .ib-kind { font-family: "IBM Plex Mono", monospace; font-size: 9.5px; letter-spacing: 0.12em; color: #8998B1; text-transform: uppercase; }
+  .ib-col h2 { margin-top: 7px; font-size: 30px; line-height: 1.05; letter-spacing: -0.035em; font-weight: 600; }
+  .ib-col .story { margin-top: 8px; font-size: 14.5px; line-height: 1.45; color: #B6C3D6; min-height: 84px; }
+  .ib-hero { margin: 14px auto 12px; width: 258px; height: 258px; border-radius: 60px; box-shadow: 0 26px 52px rgba(0,0,0,0.42), 0 0 0 1px rgba(255,255,255,0.06); }
+  .ib-sizes { display: flex; align-items: flex-end; justify-content: center; gap: 16px; padding: 4px 0 16px; border-bottom: 1px solid rgba(242,246,255,0.10); }
+  .ib-size { display: flex; flex-direction: column; align-items: center; gap: 7px; }
+  .ib-size img { display: block; }
+  .size-96 { width: 80px; height: 80px; border-radius: 19px; }
+  .size-64 { width: 56px; height: 56px; border-radius: 26px; }
+  .size-48 { width: 42px; height: 42px; border-radius: 11px; }
+  .size-32 { width: 28px; height: 28px; border-radius: 7px; }
+  .size-mono { width: 46px; height: 46px; border-radius: 12px; }
+  .ib-size span { font-family: "IBM Plex Mono", monospace; font-size: 8px; letter-spacing: 0.09em; color: #6F809B; text-transform: uppercase; }
+  .ib-list { list-style: none; margin: 15px 0 0; display: flex; flex-direction: column; gap: 8px; }
+  .ib-list li { position: relative; padding-left: 16px; font-size: 13px; line-height: 1.43; color: #C7D2E1; }
+  .ib-list li::before { content: ""; position: absolute; left: 0; top: 6px; width: 6px; height: 6px; border-radius: 50%; background: #FF8A4C; }
+  .ib-best { margin-top: auto; padding-top: 14px; display: flex; gap: 10px; align-items: baseline; border-top: 1px solid rgba(242,246,255,0.10); }
+  .ib-best .tag { font-family: "IBM Plex Mono", monospace; font-size: 9px; letter-spacing: 0.13em; color: #5EE7F7; text-transform: uppercase; flex: none; }
+  .ib-best .txt { font-size: 13.5px; font-weight: 500; line-height: 1.38; color: #E4ECF7; }
+  .ib-foot { margin-top: 20px; padding-top: 14px; border-top: 1px solid rgba(242,246,255,0.12); display: flex; justify-content: space-between; font-family: "IBM Plex Mono", monospace; font-size: 9.5px; letter-spacing: 0.11em; color: #7E90A9; text-transform: uppercase; }
+</style></head>
+<body>
+<div class="icon-board">
+  <header class="ib-head">
+    <div>
+      <div class="ib-eyebrow">DROIDDIVE · ICON REDESIGN EXPLORATION · BRANDKIT</div>
+      <h1>Three new marks</h1>
+      <p>Same story — droid meets dive — three symbolic routes. Flat vector, adaptive-safe, monochrome-ready.</p>
+    </div>
+    <div class="meta">Palette · #070B14 / #5EE7F7 / #FF8A4C / #F2F6FF<br>Design · 512 units · 108dp adaptive safe zone</div>
+  </header>
+
+  <div class="ib-grid">
+    <section class="ib-col">
+      <div class="ib-top"><span class="ib-index">K1 / DROP VISOR</span><span class="ib-kind">Evolution</span></div>
+      <h2>Drop Visor</h2>
+      <p class="story">One continuous dive-drop silhouette: a white dive-helmet dome with a visor slot and cyan lenses, finishing in an orange plunge tip. Warmer and more direct, while staying close to the icon users already know.</p>
+      <img class="ib-hero" src="../icons/k1-drop-visor-icon.svg" alt="Drop Visor icon">
+      <div class="ib-sizes">
+        <div class="ib-size"><img class="size-96" src="../icons/k1-drop-visor-icon.svg" alt=""><span>96 dp</span></div>
+        <div class="ib-size"><img class="size-64" src="../icons/k1-drop-visor-icon.svg" alt=""><span>Circle</span></div>
+        <div class="ib-size"><img class="size-48" src="../icons/k1-drop-visor-icon.svg" alt=""><span>48 dp</span></div>
+        <div class="ib-size"><img class="size-32" src="../icons/k1-drop-visor-icon.svg" alt=""><span>32 dp</span></div>
+        <div class="ib-size"><img class="size-mono" src="../icons/k1-drop-visor-mono.svg" alt=""><span>Mono</span></div>
+      </div>
+      <ul class="ib-list">
+        <li>One unified drop silhouette replaces the old helmet-plus-separate-arrow construction.</li>
+        <li>Cyan ear nubs and a transparent visor cut-out keep the droid read at 48 dp.</li>
+        <li>Orange plunge tip gives downward motion and a clear secondary brand color.</li>
+      </ul>
+      <div class="ib-best"><span class="tag">Best for</span><span class="txt">Keeping the friendly droid mascot while looking more deliberate and ownable.</span></div>
+    </section>
+
+    <section class="ib-col">
+      <div class="ib-top"><span class="ib-index">K2 / D-PULSE</span><span class="ib-kind">Monogram</span></div>
+      <h2>D-Pulse</h2>
+      <p class="story">A bold geometric D whose counter becomes the visor: two cyan lenses above an orange plunge arrow. The most literal connection to the DroidDive name and the easiest mark to extend into badges, headers and wordmark lockups.</p>
+      <img class="ib-hero" src="../icons/k2-d-pulse-icon.svg" alt="D-Pulse icon">
+      <div class="ib-sizes">
+        <div class="ib-size"><img class="size-96" src="../icons/k2-d-pulse-icon.svg" alt=""><span>96 dp</span></div>
+        <div class="ib-size"><img class="size-64" src="../icons/k2-d-pulse-icon.svg" alt=""><span>Circle</span></div>
+        <div class="ib-size"><img class="size-48" src="../icons/k2-d-pulse-icon.svg" alt=""><span>48 dp</span></div>
+        <div class="ib-size"><img class="size-32" src="../icons/k2-d-pulse-icon.svg" alt=""><span>32 dp</span></div>
+        <div class="ib-size"><img class="size-mono" src="../icons/k2-d-pulse-mono.svg" alt=""><span>Mono</span></div>
+      </div>
+      <ul class="ib-list">
+        <li>Initial D + goggle lenses + plunge arrow fold into one thick, high-contrast letterform.</li>
+        <li>Deep counter and bold 70-unit stroke hold up at 48 dp and in monochrome.</li>
+        <li>Ownable monogram logic scales to a wordmark, notification silhouette and badge.</li>
+      </ul>
+      <div class="ib-best"><span class="tag">Best for</span><span class="txt">A more mature, design-led identity that owns the DroidDive name.</span></div>
+    </section>
+
+    <section class="ib-col">
+      <div class="ib-top"><span class="ib-index">K3 / DEPTH LENS</span><span class="ib-kind">Instrument</span></div>
+      <h2>Depth Lens</h2>
+      <p class="story">A dive-gauge ring with two cyan lenses inside and an orange plunge needle completing the face. The cleanest silhouette at tiny sizes and the natural companion to a Dive Computer visual system.</p>
+      <img class="ib-hero" src="../icons/k3-depth-lens-icon.svg" alt="Depth Lens icon">
+      <div class="ib-sizes">
+        <div class="ib-size"><img class="size-96" src="../icons/k3-depth-lens-icon.svg" alt=""><span>96 dp</span></div>
+        <div class="ib-size"><img class="size-64" src="../icons/k3-depth-lens-icon.svg" alt=""><span>Circle</span></div>
+        <div class="ib-size"><img class="size-48" src="../icons/k3-depth-lens-icon.svg" alt=""><span>48 dp</span></div>
+        <div class="ib-size"><img class="size-32" src="../icons/k3-depth-lens-icon.svg" alt=""><span>32 dp</span></div>
+        <div class="ib-size"><img class="size-mono" src="../icons/k3-depth-lens-mono.svg" alt=""><span>Mono</span></div>
+      </div>
+      <ul class="ib-list">
+        <li>Ring + eyes + inverted pointer keep a clear face even at 32 dp.</li>
+        <li>Gauge ring ties directly to sonar, depth and the Dive Computer UI language.</li>
+        <li>Monochrome keeps ring, lens pair and pointer as three distinct shapes.</li>
+      </ul>
+      <div class="ib-best"><span class="tag">Best for</span><span class="txt">A sharp utility identity — especially if 03 Dive Computer is the chosen UI.</span></div>
+    </section>
+  </div>
+
+  <footer class="ib-foot">
+    <span>DroidDive · Icon redesign / 3 concepts · flat vector · monochrome included</span>
+    <span>Built with brandkit + anti-slop icon rules · live preview: docs/design/icons.html</span>
+  </footer>
+</div>
+</body></html>

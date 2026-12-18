@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" rx="118" fill="#070B14"/>
+  <circle cx="256" cy="238" r="204" fill="none" stroke="#5EE7F7" stroke-opacity="0.10" stroke-width="2"/>
+  <circle cx="256" cy="238" r="166" fill="none" stroke="#5EE7F7" stroke-opacity="0.08" stroke-width="2"/>
+  <circle cx="256" cy="238" r="128" fill="none" stroke="#5EE7F7" stroke-opacity="0.06" stroke-width="2"/>
+  <path d="M-20 398 C 124 366 388 366 532 398" fill="none" stroke="#5EE7F7" stroke-opacity="0.08" stroke-width="2"/>
+  <circle cx="396" cy="142" r="7" fill="#5EE7F7" fill-opacity="0.25"/>
+  <circle cx="418" cy="176" r="4" fill="#5EE7F7" fill-opacity="0.20"/>
+  <circle cx="108" cy="332" r="5" fill="#5EE7F7" fill-opacity="0.18"/>
+  <!-- ear nubs -->
+  <rect x="102" y="212" width="18" height="46" rx="9" fill="#5EE7F7"/>
+  <rect x="392" y="212" width="18" height="46" rx="9" fill="#5EE7F7"/>
+  <!-- orange plunge tip -->
+  <path d="M 186 336 C 212 350 236 356 256 356 C 276 356 300 350 326 336 L 256 454 Z" fill="#FF8A4C"/>
+  <!-- white dive-helmet dome with visor cutout (evenOdd) -->
+  <path fill="#F2F6FF" fill-rule="evenodd" d="M 128 236 C 128 164 184 108 256 108 C 328 108 384 164 384 236 L 384 252 C 384 298 352 332 306 344 L 256 356 L 206 344 C 160 332 128 298 128 252 Z M 166 198 H 346 A 42 42 0 0 1 346 282 H 166 A 42 42 0 0 1 166 198 Z"/>
+  <!-- cyan goggle lenses -->
+  <rect x="188" y="213" width="54" height="54" rx="24" fill="#5EE7F7"/>
+  <rect x="270" y="213" width="54" height="54" rx="24" fill="#5EE7F7"/>
+</svg>

@@ -12,6 +12,9 @@
   .eyebrow { font: 500 11px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .16em; text-transform: uppercase; color: #5EE7F7; }
   h1 { margin: 10px 0 8px; font-size: clamp(34px, 5vw, 56px); letter-spacing: -0.04em; line-height: 1; }
   .sub { color: #A7B5CA; max-width: 760px; font-size: 16px; line-height: 1.5; }
+  .cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 22px; }
+  .cta { display: inline-flex; align-items: center; gap: 8px; padding: 11px 17px; border-radius: 999px; text-decoration: none; font-size: 13.5px; font-weight: 600; background: #5EE7F7; color: #061019; }
+  .cta.secondary { background: transparent; color: #DCE6F5; border: 1px solid rgba(242,246,255,.22); }
   .overview { width: 100%; height: auto; border: 1px solid rgba(242,246,255,.12); border-radius: 18px; margin: 28px 0 44px; display: block; }
   .grid { display: grid; grid-template-columns: 1fr; gap: 28px; }
   @media (min-width: 900px) { .grid { grid-template-columns: repeat(3, 1fr); } }
@@ -32,6 +35,11 @@
   <div class="eyebrow">DroidDive · UI redesign exploration · 2026-12-17</div>
   <h1>Three directions for DroidDive</h1>
   <p class="sub">Choose <strong>01 Abyssal</strong>, <strong>02 Daybreak</strong>, or <strong>03 Dive Computer</strong> — or mix a base direction with details from another. Every board shows the Home ready state and the live overlay with HUD + annotation over Messages.</p>
+  <div class="cta-row">
+    <a class="cta" href="motion.html">▶ Watch animated demos</a>
+    <a class="cta secondary" href="icons.html">Redesigned icon concepts</a>
+    <a class="cta secondary" href="droiddive-ui-variants-overview.png">Open overview PNG</a>
+  </div>
 
   <a href="droiddive-ui-variants-overview.png"><img class="overview" src="droiddive-ui-variants-overview.png" alt="Overview of three DroidDive UI directions"></a>
 
@@ -44,6 +52,7 @@
         <a class="pill" href="screens/a-home.png">Home</a>
         <a class="pill" href="screens/a-live.png">Live overlay</a>
         <a class="pill" href="boards/variant-a.png">Board</a>
+        <a class="pill" href="motion.html#abyssal">▶ Animated demo</a>
       </div>
     </section>
     <section class="card">
@@ -54,6 +63,7 @@
         <a class="pill" href="screens/b-home.png">Home</a>
         <a class="pill" href="screens/b-live.png">Live overlay</a>
         <a class="pill" href="boards/variant-b.png">Board</a>
+        <a class="pill" href="motion.html#daybreak">▶ Animated demo</a>
       </div>
     </section>
     <section class="card">
@@ -64,6 +74,7 @@
         <a class="pill" href="screens/c-home.png">Home</a>
         <a class="pill" href="screens/c-live.png">Live overlay</a>
         <a class="pill" href="boards/variant-c.png">Board</a>
+        <a class="pill" href="motion.html#computer">▶ Animated demo</a>
       </div>
     </section>
   </div>

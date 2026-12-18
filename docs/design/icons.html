@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DroidDive — Icon Redesign Concepts</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #070B14; color: #F2F6FF; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  a { color: inherit; }
+  main { max-width: 1240px; margin: 0 auto; padding: 42px 24px 72px; }
+  .topnav { display: flex; align-items: center; gap: 20px; margin-bottom: 36px; }
+  .topnav a { text-decoration: none; font: 500 11px/1.4 ui-monospace, Menlo, monospace; letter-spacing: .14em; text-transform: uppercase; color: #A7B5CA; }
+  .topnav a:first-child { color: #5EE7F7; }
+  .topnav a:hover { color: #F2F6FF; }
+  .eyebrow { font: 500 11px/1.4 ui-monospace, Menlo, monospace; letter-spacing: .16em; text-transform: uppercase; color: #5EE7F7; }
+  h1 { margin: 10px 0 10px; font-size: clamp(36px, 5vw, 58px); letter-spacing: -0.045em; line-height: 1; }
+  .sub { color: #A7B5CA; max-width: 780px; font-size: 16px; line-height: 1.55; margin: 0; }
+  .skillline { display: inline-flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 18px; font: 500 10.5px/1.5 ui-monospace, Menlo, monospace; letter-spacing: .08em; text-transform: uppercase; color: #7F90A9; }
+  .skillline b { color: #C8D5E6; font-weight: 500; }
+  .sheet { margin: 30px 0 46px; border-radius: 18px; overflow: hidden; border: 1px solid rgba(242,246,255,.12); display: block; }
+  .sheet img { display: block; width: 100%; height: auto; }
+  .grid { display: grid; grid-template-columns: 1fr; gap: 24px; }
+  @media (min-width: 940px) { .grid { grid-template-columns: repeat(3, 1fr); } }
+  .concept { border: 1px solid rgba(242,246,255,.12); background: #0B111B; border-radius: 18px; padding: 22px; display: flex; flex-direction: column; }
+  .concept-top { display: flex; justify-content: space-between; align-items: baseline; }
+  .concept-id { font: 500 10px/1.4 ui-monospace, Menlo, monospace; letter-spacing: .16em; color: #5EE7F7; }
+  .concept-kind { font: 500 9.5px/1.4 ui-monospace, Menlo, monospace; letter-spacing: .12em; text-transform: uppercase; color: #8998B1; }
+  .concept h2 { margin: 7px 0 0; font-size: 26px; letter-spacing: -0.03em; }
+  .concept p { margin: 8px 0 0; color: #AEBCCF; font-size: 13.5px; line-height: 1.5; }
+  .hero-wrap { position: relative; width: 200px; height: 200px; margin: 20px auto 14px; display: grid; place-items: center; }
+  .hero-wrap::before {
+    content: ""; position: absolute; inset: 8px; border-radius: 50%;
+    border: 1px solid rgba(94,231,247,.25); opacity: 0; transform: scale(.86);
+  }
+  .concept:hover .hero-wrap::before { animation: ping 1.8s cubic-bezier(.16,.7,.3,1) infinite; }
+  .hero-icon { width: 188px; height: 188px; border-radius: 44px; box-shadow: 0 22px 44px rgba(0,0,0,.42), 0 0 0 1px rgba(255,255,255,.06); transition: transform 240ms cubic-bezier(.16,1,.3,1); }
+  .concept:hover .hero-icon { transform: translateY(-4px) scale(1.02); }
+  .sizes { display: flex; align-items: flex-end; justify-content: center; gap: 14px; padding-bottom: 16px; border-bottom: 1px solid rgba(242,246,255,.10); }
+  .sz { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .sz img { display: block; }
+  .sz span { font: 500 8px/1.2 ui-monospace, Menlo, monospace; letter-spacing: .08em; text-transform: uppercase; color: #6F809B; }
+  .s96 { width: 64px; height: 64px; border-radius: 15px; }
+  .s64 { width: 50px; height: 50px; border-radius: 50%; }
+  .s48 { width: 38px; height: 38px; border-radius: 10px; }
+  .s32 { width: 26px; height: 26px; border-radius: 6px; }
+  .smono { width: 40px; height: 40px; border-radius: 10px; }
+  .concept ul { list-style: none; padding: 0; margin: 15px 0 18px; display: flex; flex-direction: column; gap: 7px; }
+  .concept li { position: relative; padding-left: 15px; font-size: 12.5px; line-height: 1.45; color: #C3CFDE; }
+  .concept li::before { content: ""; position: absolute; left: 0; top: 6px; width: 5px; height: 5px; border-radius: 50%; background: #FF8A4C; }
+  .best { margin-top: auto; padding-top: 13px; border-top: 1px solid rgba(242,246,255,.10); font-size: 12.5px; line-height: 1.45; color: #DCE5F0; }
+  .best b { display: block; font: 500 9px/1.4 ui-monospace, Menlo, monospace; letter-spacing: .13em; text-transform: uppercase; color: #5EE7F7; margin-bottom: 4px; }
+  .links { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+  .links a { text-decoration: none; padding: 7px 11px; border-radius: 999px; border: 1px solid rgba(242,246,255,.18); font-size: 11.5px; color: #DCE6F5; }
+  .links a:hover { border-color: #5EE7F7; color: #5EE7F7; }
+  .pairing { margin-top: 40px; padding: 22px 24px; border: 1px solid rgba(242,246,255,.12); border-radius: 16px; background: #0A101A; }
+  .pairing h3 { margin: 0 0 10px; font-size: 17px; letter-spacing: -0.02em; }
+  .pairing p { margin: 0; color: #A7B5CA; font-size: 13.5px; line-height: 1.6; }
+  .pairing b { color: #E4ECF7; font-weight: 600; }
+  footer { margin-top: 32px; color: #7F90A9; font: 500 10.5px/1.6 ui-monospace, Menlo, monospace; letter-spacing: .09em; text-transform: uppercase; }
+  @keyframes ping { 0% { opacity: .7; transform: scale(.86); } 100% { opacity: 0; transform: scale(1.22); } }
+  @media (prefers-reduced-motion: reduce) { .concept:hover .hero-icon { transform: none; } .concept:hover .hero-wrap::before { animation: none; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="topnav">
+    <a href="index.html">← UI variants</a>
+    <a href="motion.html">Animated demos</a>
+    <a href="icons.html">Icon redesign</a>
+  </div>
+  <div class="eyebrow">DroidDive · Icon redesign · Brandkit</div>
+  <h1>Three new marks</h1>
+  <p class="sub">A redesigned icon system for DroidDive: droid meets dive in three symbolic routes — an evolution of the helmet, a bold monogram and a dive-gauge instrument. Each is flat vector, adaptive-safe and has a monochrome cut.</p>
+  <div class="skillline"><span>Skill used: <b>brandkit</b> (icon/logo systems)</span><span>Rules: ownable · simple · scalable · 48 dp legible · monochrome-safe</span></div>
+
+  <a class="sheet" href="icon-redesign-concepts.png"><img src="icon-redesign-concepts.png" alt="Icon redesign concepts board"></a>
+
+  <div class="grid">
+    <section class="concept">
+      <div class="concept-top"><span class="concept-id">K1 / DROP VISOR</span><span class="concept-kind">Evolution</span></div>
+      <h2>Drop Visor</h2>
+      <p>One continuous dive-drop silhouette: a white dive-helmet dome with a visor slot and cyan lenses, finishing in an orange plunge tip.</p>
+      <div class="hero-wrap"><img class="hero-icon" src="icons/k1-drop-visor-icon.svg" alt="Drop Visor icon"></div>
+      <div class="sizes">
+        <div class="sz"><img class="s96" src="icons/k1-drop-visor-icon.svg" alt=""><span>96</span></div>
+        <div class="sz"><img class="s64" src="icons/k1-drop-visor-icon.svg" alt=""><span>Circle</span></div>
+        <div class="sz"><img class="s48" src="icons/k1-drop-visor-icon.svg" alt=""><span>48</span></div>
+        <div class="sz"><img class="s32" src="icons/k1-drop-visor-icon.svg" alt=""><span>32</span></div>
+        <div class="sz"><img class="smono" src="icons/k1-drop-visor-mono.svg" alt=""><span>Mono</span></div>
+      </div>
+      <ul>
+        <li>One unified drop silhouette replaces the old helmet + separate arrow construction.</li>
+        <li>Cyan ear nubs and transparent visor cut-out keep the droid read at 48 dp.</li>
+        <li>Orange plunge tip gives downward motion and a clear secondary brand color.</li>
+      </ul>
+      <div class="best"><b>Best for</b>Keeping the friendly droid mascot while looking more deliberate and ownable.</div>
+      <div class="links"><a href="icons/k1-drop-visor-icon.svg">Icon SVG</a><a href="icons/k1-drop-visor-mono.svg">Monochrome SVG</a></div>
+    </section>
+
+    <section class="concept">
+      <div class="concept-top"><span class="concept-id">K2 / D-PULSE</span><span class="concept-kind">Monogram</span></div>
+      <h2>D-Pulse</h2>
+      <p>A bold geometric D whose counter becomes the visor: two cyan lenses above an orange plunge arrow. The most direct connection to the name.</p>
+      <div class="hero-wrap"><img class="hero-icon" src="icons/k2-d-pulse-icon.svg" alt="D-Pulse icon"></div>
+      <div class="sizes">
+        <div class="sz"><img class="s96" src="icons/k2-d-pulse-icon.svg" alt=""><span>96</span></div>
+        <div class="sz"><img class="s64" src="icons/k2-d-pulse-icon.svg" alt=""><span>Circle</span></div>
+        <div class="sz"><img class="s48" src="icons/k2-d-pulse-icon.svg" alt=""><span>48</span></div>
+        <div class="sz"><img class="s32" src="icons/k2-d-pulse-icon.svg" alt=""><span>32</span></div>
+        <div class="sz"><img class="smono" src="icons/k2-d-pulse-mono.svg" alt=""><span>Mono</span></div>
+      </div>
+      <ul>
+        <li>Initial D + goggle lenses + plunge arrow fold into one thick, high-contrast letterform.</li>
+        <li>Deep counter and bold stroke hold up at 48 dp and in monochrome.</li>
+        <li>Ownable monogram logic scales to a wordmark, notification silhouette and badge.</li>
+      </ul>
+      <div class="best"><b>Best for</b>A more mature, design-led identity that owns the DroidDive name.</div>
+      <div class="links"><a href="icons/k2-d-pulse-icon.svg">Icon SVG</a><a href="icons/k2-d-pulse-mono.svg">Monochrome SVG</a></div>
+    </section>
+
+    <section class="concept">
+      <div class="concept-top"><span class="concept-id">K3 / DEPTH LENS</span><span class="concept-kind">Instrument</span></div>
+      <h2>Depth Lens</h2>
+      <p>A dive-gauge ring with two cyan lenses inside and an orange plunge needle completing the face. The cleanest silhouette at tiny sizes.</p>
+      <div class="hero-wrap"><img class="hero-icon" src="icons/k3-depth-lens-icon.svg" alt="Depth Lens icon"></div>
+      <div class="sizes">
+        <div class="sz"><img class="s96" src="icons/k3-depth-lens-icon.svg" alt=""><span>96</span></div>
+        <div class="sz"><img class="s64" src="icons/k3-depth-lens-icon.svg" alt=""><span>Circle</span></div>
+        <div class="sz"><img class="s48" src="icons/k3-depth-lens-icon.svg" alt=""><span>48</span></div>
+        <div class="sz"><img class="s32" src="icons/k3-depth-lens-icon.svg" alt=""><span>32</span></div>
+        <div class="sz"><img class="smono" src="icons/k3-depth-lens-mono.svg" alt=""><span>Mono</span></div>
+      </div>
+      <ul>
+        <li>Ring + eyes + inverted pointer keep a clear face even at 32 dp.</li>
+        <li>Gauge ring ties directly to sonar, depth and the Dive Computer UI language.</li>
+        <li>Monochrome keeps ring, lens pair and pointer as three distinct shapes.</li>
+      </ul>
+      <div class="best"><b>Best for</b>A sharp utility identity — especially if 03 Dive Computer is the chosen UI.</div>
+      <div class="links"><a href="icons/k3-depth-lens-icon.svg">Icon SVG</a><a href="icons/k3-depth-lens-mono.svg">Monochrome SVG</a></div>
+    </section>
+  </div>
+
+  <div class="pairing">
+    <h3>How the marks pair with the three UI directions</h3>
+    <p><b>01 Abyssal → K1 Drop Visor</b> keeps the calm dark-droid warmth. <b>02 Daybreak → K2 D-Pulse</b> gives the light editorial system a strong monogram stamp. <b>03 Dive Computer → K3 Depth Lens</b> shares the gauge/instrument DNA. Any mark can ship with any direction — the palette is the same across all three.</p>
+  </div>
+
+  <footer>DroidDive · icon redesign concepts · built with brandkit + anti-slop vector rules · live page: dimivelev.github.io/droiddive-android/design/icons.html</footer>
+</main>
+</body>
+</html>

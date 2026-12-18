@@ -45,14 +45,50 @@ All mocks are **412 × 915 dp Android screens**, rendered at 2.5× (1030 × 2288
 | Home — Ready | [a-home.png](screens/a-home.png) | [b-home.png](screens/b-home.png) | [c-home.png](screens/c-home.png) |
 | Live overlay | [a-live.png](screens/a-live.png) | [b-live.png](screens/b-live.png) | [c-live.png](screens/c-live.png) |
 
+## Animated demos
+
+**Live page:** [motion.html](motion.html) · https://dimivelev.github.io/droiddive-android/design/motion.html
+
+Each direction now has its own motion language, implemented as real CSS/SVG/JS motion (not video) in `mocks/motion.css` + `mocks/motion.js`:
+
+- **01 Abyssal:** slow sonar pings (3.8 s), gentle checklist arrival, annotation ring drawing left→right, “Tap here” drop, HUD rise, and a 2.1 s mic listening ripple.
+- **02 Daybreak:** stamp-like mark arrival, 05/05 count pop, staggered ledger rows + teal check discs, orange annotation frame draw, ink-tag drop, ink-header HUD rise.
+- **03 Dive Computer:** calibrated gauge sweep + segmented arc draw, sequential LED breathing, orange target draw with scanline, instrument HUD rise + orange rule draw.
+
+Controls: **Replay motion**, **Pause / Resume**, and tap the **Mic** button inside any live mock to toggle `LISTENING / MUTED`. All motion is transform/opacity/stroke only, loops stay calm, and `prefers-reduced-motion` disables animations. Static PNGs remain unchanged; screen HTML only animates when loaded with `?motion=1`.
+
+## Icon redesign — three new marks
+
+![DroidDive icon redesign concepts](icon-redesign-concepts.png)
+
+**Live page:** [icons.html](icons.html) · https://dimivelev.github.io/droiddive-android/design/icons.html
+
+Redesigned with the **`brandkit`** skill (premium logo/icon-system logic: simple, symbolic, scalable, ownable, monochrome-safe).
+
+| # | Concept | Idea | Best for |
+|---|---|---|---|
+| K1 | **Drop Visor** | One continuous dive-drop silhouette: white dive-helmet dome + visor slot with cyan lenses + orange plunge tip | Closest evolution of the friendly droid mascot |
+| K2 | **D-Pulse** | Bold geometric **D** whose counter holds two cyan lenses and an orange plunge arrow | A mature monogram identity that owns the DroidDive name |
+| K3 | **Depth Lens** | Dive-gauge ring with two cyan lenses and an orange plunge needle | Sharp utility identity; pairs directly with Dive Computer |
+
+Each concept ships as flat-vector `icons/k*-icon.svg` + `icons/k*-mono.svg`, with 96/64/48/32 dp, circle, and monochrome previews. Suggested pairing: **01 Abyssal → K1 Drop Visor**, **02 Daybreak → K2 D-Pulse**, **03 Dive Computer → K3 Depth Lens** (any mark works with any direction).
+
 ## Files
 
 - `droiddive-ui-variants-overview.png` — side-by-side comparison sheet.
 - `boards/variant-a.png`, `boards/variant-b.png`, `boards/variant-c.png` — per-direction rationale boards with both phone mockups.
 - `screens/*.png` — standalone full-screen mocks.
+- `motion.html`, `icons.html`, `index.html` — live browser pages (served on GitHub Pages from `docs/`).
+- `icon-redesign-concepts.png` — icon concept board; `icons/*.svg` — icon + monochrome vectors.
 - `assets/mark.svg` — the real DroidDive standalone mark (from `ic_droiddive_mark.xml`), reused in every mock.
 - `assets/fonts/` — OFL webfonts used in the mocks (Space Grotesk, Archivo, Barlow / Barlow Condensed, IBM Plex Mono).
-- `mocks/*.html` + `mocks/base.css`, `mocks/fonts.css`, `mocks/board.css` — editable HTML/CSS sources for every screen and board.
+- `mocks/*.html` + `mocks/base.css`, `mocks/fonts.css`, `mocks/board.css`, `mocks/motion.css`, `mocks/motion.js` — editable sources for every screen, board and animation.
+
+## Skills used
+
+- **`brandkit`** — icon/logo system redesign (symbol logic, construction, monochrome, presentation board).
+- **`design-taste-frontend`** + **`imagegen-frontend-mobile`** — anti-slop UI direction, typography, spacing, hierarchy and mobile-native framing.
+- **Motion:** no dedicated animation-generation skill is installed in this environment; `gpt-taste` / `design-taste-frontend` cover motion principles (motivated, transform/opacity only, reduced-motion aware). The animation layer was implemented directly as CSS/SVG/JS so it runs live on the web page rather than as a video.
 
 ## Anti-slop notes
 

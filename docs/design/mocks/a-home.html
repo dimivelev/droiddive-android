@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <title>DroidDive — Abyssal — Home</title>
 <link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="motion.css">
 <style>
   :root {
     --ink: #070B14;
@@ -138,7 +139,7 @@
   .gesture { color: var(--offwhite); }
 </style>
 </head>
-<body>
+<body class="a-home">
   <div class="ambient"></div>
   <div class="grain"></div>
 
@@ -173,6 +174,8 @@
           <path d="M129 6v9M129 243v9" stroke="rgba(94,231,247,0.55)" stroke-width="1.5" stroke-linecap="round"/>
           <path d="M20 129h7M231 129h7" stroke="rgba(94,231,247,0.35)" stroke-width="1.5" stroke-linecap="round"/>
         </svg>
+        <div class="sonar-ping p1"></div>
+        <div class="sonar-ping p2"></div>
         <div class="dial-core">
           <img src="../assets/mark.svg" alt="DroidDive mark">
         </div>
@@ -219,5 +222,6 @@
     </button>
   </footer>
   <div class="gesture"></div>
+  <script src="motion.js"></script>
 </body>
 </html>

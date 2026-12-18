@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DroidDive — Animated UI Directions</title>
+<link rel="stylesheet" href="mocks/fonts.css">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: #070B14; color: #F2F6FF; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  a { color: inherit; }
+  .topbar {
+    position: sticky; top: 0; z-index: 50;
+    background: rgba(7, 11, 20, 0.88); backdrop-filter: blur(12px);
+    border-bottom: 1px solid rgba(242, 246, 255, 0.12);
+  }
+  .topbar .inner { max-width: 1280px; margin: 0 auto; padding: 13px 28px; display: flex; align-items: center; gap: 22px; }
+  .topbar a.back { text-decoration: none; font: 500 11px/1.4 ui-monospace, Menlo, monospace; letter-spacing: .14em; text-transform: uppercase; color: #5EE7F7; }
+  .topbar nav { margin-left: auto; display: flex; gap: 20px; flex-wrap: wrap; }
+  .topbar nav a { text-decoration: none; font: 500 11px/1.4 ui-monospace, Menlo, monospace; letter-spacing: .12em; text-transform: uppercase; color: #A7B5CA; }
+  .topbar nav a:hover { color: #F2F6FF; }
+  .hero { max-width: 1280px; margin: 0 auto; padding: 54px 28px 40px; }
+  .eyebrow { font: 500 11px/1.4 ui-monospace, Menlo, monospace; letter-spacing: .16em; text-transform: uppercase; color: #5EE7F7; }
+  h1 { margin: 12px 0 10px; font-size: clamp(36px, 5vw, 58px); letter-spacing: -0.04em; line-height: 1; font-weight: 650; }
+  .hero p { color: #A7B5CA; max-width: 760px; font-size: 16px; line-height: 1.55; margin: 0; }
+  .banner { display: none; margin-top: 18px; padding: 11px 14px; border: 1px solid rgba(255, 180, 84, .35); background: rgba(255, 180, 84, .08); border-radius: 10px; color: #FFD29A; font-size: 13px; }
+  .banner.show { display: block; }
+  .legend { display: flex; gap: 22px; flex-wrap: wrap; margin-top: 22px; color: #7F90A9; font: 500 10.5px/1.5 ui-monospace, Menlo, monospace; letter-spacing: .08em; text-transform: uppercase; }
+  .legend span::before { content: "●"; margin-right: 6px; color: #5EE7F7; font-size: 8px; vertical-align: 1px; }
+
+  .demo-row { border-top: 1px solid rgba(242, 246, 255, 0.10); }
+  .demo-inner { max-width: 1280px; margin: 0 auto; padding: 56px 28px 60px; display: flex; align-items: center; justify-content: space-between; gap: 44px; flex-wrap: wrap; }
+  .demo-copy { flex: 0 1 360px; min-width: 280px; }
+  .demo-index { font: 500 11px/1.4 ui-monospace, Menlo, monospace; letter-spacing: .16em; text-transform: uppercase; margin-bottom: 10px; }
+  .demo-copy h2 { margin: 0; font-size: 40px; line-height: 1; letter-spacing: -0.035em; }
+  .demo-copy .tagline { margin: 10px 0 0; font-size: 15px; line-height: 1.45; opacity: .78; }
+  .motion-list { list-style: none; margin: 24px 0 0; padding: 0; display: flex; flex-direction: column; gap: 11px; }
+  .motion-list li { position: relative; padding-left: 16px; font-size: 13px; line-height: 1.5; opacity: .86; }
+  .motion-list li::before { content: ""; position: absolute; left: 0; top: 7px; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .65; }
+  .motion-list b { font-weight: 650; }
+  .controls { display: flex; align-items: center; gap: 10px; margin-top: 24px; flex-wrap: wrap; }
+  .btn { cursor: pointer; padding: 10px 15px; border-radius: 999px; border: 1px solid currentColor; background: transparent; color: inherit; font: 600 12px/1.2 system-ui, sans-serif; letter-spacing: .01em; transition: transform 140ms cubic-bezier(.16,1,.3,1), opacity 140ms ease; }
+  .btn:hover { opacity: .78; }
+  .btn:active { transform: scale(.96); }
+  .btn.primary { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
+  .controls .hint { font: 500 10px/1.4 ui-monospace, Menlo, monospace; letter-spacing: .08em; text-transform: uppercase; opacity: .6; margin-left: 4px; }
+  .board-link { display: inline-flex; margin-top: 18px; font: 500 10.5px/1.4 ui-monospace, Menlo, monospace; letter-spacing: .1em; text-transform: uppercase; text-decoration: none; opacity: .7; }
+  .board-link:hover { opacity: 1; }
+
+  .demo-stage { display: flex; gap: 24px; flex: 0 0 auto; align-items: flex-start; }
+  .device-col { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .iframe-shell {
+    width: 350px; height: 742px; padding: 14px; border-radius: 42px;
+    background: var(--frame); border: 1px solid var(--frame-border);
+    box-shadow: var(--frame-shadow);
+    overflow: hidden; position: relative;
+  }
+  .iframe-shell::before {
+    content: ""; position: absolute; z-index: 3; top: 23px; left: 50%; transform: translateX(-50%);
+    width: 9px; height: 9px; border-radius: 50%; background: #05070A; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.06);
+  }
+  .iframe-scale { width: 412px; height: 915px; transform: scale(0.78); transform-origin: top left; }
+  .iframe-scale iframe { width: 412px; height: 915px; border: 0; display: block; background: transparent; }
+  .device-caption { font: 500 10px/1.4 ui-monospace, Menlo, monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--caption); }
+
+  /* Theme A — Abyssal */
+  .theme-a {
+    --accent: #5EE7F7; --accent-ink: #061019;
+    --frame: linear-gradient(145deg, #343B48, #12161F); --frame-border: rgba(255,255,255,.12);
+    --frame-shadow: 0 28px 58px rgba(0,0,0,.5);
+    --caption: #7E90A9;
+    background: radial-gradient(circle at 68% 20%, rgba(40,105,128,.20), transparent 40%), linear-gradient(180deg, #080D17, #070B14);
+    color: #F2F6FF;
+  }
+  .theme-a .demo-index { color: #5EE7F7; }
+  .theme-a .demo-copy h2 { font-family: "Space Grotesk", system-ui, sans-serif; font-weight: 600; letter-spacing: -0.04em; }
+  .theme-a .btn { color: #DCE6F5; }
+  .theme-a .btn.primary { color: #061019; }
+
+  /* Theme B — Daybreak */
+  .theme-b {
+    --accent: #FF6B35; --accent-ink: #1B100A;
+    --frame: #151B20; --frame-border: rgba(255,255,255,.12);
+    --frame-shadow: 0 26px 52px rgba(17,24,32,.22);
+    --caption: #58645F;
+    background-color: #E9EEE9;
+    background-image: linear-gradient(rgba(17,24,32,.045) 1px, transparent 1px), linear-gradient(90deg, rgba(17,24,32,.045) 1px, transparent 1px);
+    background-size: 24px 24px;
+    color: #111820;
+  }
+  .theme-b .demo-index { color: #0E5C63; }
+  .theme-b .demo-copy h2 { font-family: "Archivo", system-ui, sans-serif; font-weight: 800; letter-spacing: -0.05em; }
+  .theme-b .btn { color: #111820; }
+  .theme-b .btn.primary { color: #1B100A; }
+
+  /* Theme C — Dive Computer */
+  .theme-c {
+    --accent: #FF6A2B; --accent-ink: #140B06;
+    --frame: #1B211F; --frame-border: #3A443F;
+    --frame-shadow: 0 28px 58px rgba(0,0,0,.5);
+    --caption: #7E8B85;
+    background: radial-gradient(circle at 68% 20%, rgba(157,232,200,.07), transparent 38%), linear-gradient(180deg, #0D1111, #0B0E0E);
+    color: #ECEFE9;
+  }
+  .theme-c .demo-index { color: #FF6A2B; }
+  .theme-c .demo-copy h2 { font-family: "Barlow Condensed", "Arial Narrow", sans-serif; text-transform: uppercase; letter-spacing: .02em; font-weight: 700; }
+  .theme-c .btn { color: #DDE4DE; }
+  .theme-c .btn.primary { color: #140B06; }
+
+  footer { padding: 34px 28px 46px; text-align: center; color: #7F90A9; font: 500 10.5px/1.6 ui-monospace, Menlo, monospace; letter-spacing: .1em; text-transform: uppercase; }
+  footer a { color: #5EE7F7; }
+
+  @media (max-width: 1050px) {
+    .demo-inner { justify-content: center; }
+    .demo-copy { flex-basis: 100%; max-width: 620px; }
+    .demo-stage { flex-wrap: wrap; justify-content: center; }
+  }
+  @media (max-width: 760px) {
+    .topbar nav { display: none; }
+    .iframe-shell { transform: scale(.82); transform-origin: top center; margin-bottom: -130px; }
+    .demo-stage { gap: 4px; }
+  }
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="inner">
+      <a class="back" href="index.html">← Static gallery</a>
+      <nav>
+        <a href="#abyssal">01 Abyssal</a>
+        <a href="#daybreak">02 Daybreak</a>
+        <a href="#computer">03 Dive Computer</a>
+      </nav>
+    </div>
+  </div>
+
+  <header class="hero">
+    <div class="eyebrow">DroidDive · UI redesign · motion studies</div>
+    <h1>Animated directions</h1>
+    <p>Real CSS/SVG motion running inside the mock screens — not video. Each direction has its own motion language for arrival hierarchy, live-status feedback, and annotation reveal. Pose them, replay them, or tap the Mic button in a live mock to toggle <strong>LISTENING / MUTED</strong>.</p>
+    <div class="banner" id="reduced-banner">Reduced motion is enabled in your OS — animations are paused/disabled and the screens show their final static state.</div>
+    <div class="legend">
+      <span>Calm, motivated motion</span>
+      <span>Transform / opacity / stroke only</span>
+      <span>prefers-reduced-motion respected</span>
+      <span>Replay + pause controls</span>
+    </div>
+  </header>
+
+  <section class="demo-row theme-a" id="abyssal">
+    <div class="demo-inner">
+      <div class="demo-copy">
+        <div class="demo-index">01 — Abyssal</div>
+        <h2>Quiet sonar</h2>
+        <p class="tagline">Slow sonar pings, soft staggered checklist arrivals and a floating matte HUD. Closest to today’s dark DroidDive mood.</p>
+        <ul class="motion-list">
+          <li><b>Home:</b> the dial settles in while two offset sonar rings ping outward every 3.8 s; checklist rows and CTA stagger in over ~1.6 s.</li>
+          <li><b>Live:</b> the sheet rises, the cyan annotation ring draws left→right, the orange “Tap here” tag drops, the HUD floats up and the mic emits a 2.1 s listening ripple.</li>
+          <li><b>Ambient:</b> live dot blinks gently; annotation dots breathe slowly. Tap <b>Mic</b> inside the live screen to toggle mute.</li>
+        </ul>
+        <div class="controls">
+          <button class="btn primary" data-action="replay" data-dir="a">↻ Replay motion</button>
+          <button class="btn" data-action="pause" data-dir="a">Pause motion</button>
+          <span class="hint">Tap Mic inside live mock</span>
+        </div>
+        <a class="board-link" href="boards/variant-a.png">Open static board ↗</a>
+      </div>
+      <div class="demo-stage">
+        <div class="device-col">
+          <div class="iframe-shell"><div class="iframe-scale"><iframe title="Abyssal home animation" src="mocks/a-home.html?motion=1"></iframe></div></div>
+          <div class="device-caption">Home — ready</div>
+        </div>
+        <div class="device-col">
+          <div class="iframe-shell"><div class="iframe-scale"><iframe title="Abyssal live overlay animation" src="mocks/a-live.html?motion=1"></iframe></div></div>
+          <div class="device-caption">Live — overlay + HUD</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="demo-row theme-b" id="daybreak">
+    <div class="demo-inner">
+      <div class="demo-copy">
+        <div class="demo-index">02 — Daybreak</div>
+        <h2>Field Manual</h2>
+        <p class="tagline">Print-like arrival: the mark stamps in, the ledger writes itself row by row, and the ink-bordered HUD slides up like a note.</p>
+        <ul class="motion-list">
+          <li><b>Home:</b> the seal stamps with a slight over-rotate; the 05/05 count pops; ledger rows and teal check discs enter in a 60 ms cascade; the orange Go Live block settles last.</li>
+          <li><b>Live:</b> the orange target frame draws around <b>Mute notifications</b>, the ink “TAP HERE” label drops, the ink-header HUD rises, and the teal mic emits a soft listening ripple.</li>
+          <li><b>Ambient:</b> only the live dot pulses; paper and grid stay completely still. Tap <b>Mic</b> inside the live screen to toggle mute.</li>
+        </ul>
+        <div class="controls">
+          <button class="btn primary" data-action="replay" data-dir="b">↻ Replay motion</button>
+          <button class="btn" data-action="pause" data-dir="b">Pause motion</button>
+          <span class="hint">Tap Mic inside live mock</span>
+        </div>
+        <a class="board-link" href="boards/variant-b.png">Open static board ↗</a>
+      </div>
+      <div class="demo-stage">
+        <div class="device-col">
+          <div class="iframe-shell"><div class="iframe-scale"><iframe title="Daybreak home animation" src="mocks/b-home.html?motion=1"></iframe></div></div>
+          <div class="device-caption">Home — ready</div>
+        </div>
+        <div class="device-col">
+          <div class="iframe-shell"><div class="iframe-scale"><iframe title="Daybreak live overlay animation" src="mocks/b-live.html?motion=1"></iframe></div></div>
+          <div class="device-caption">Live — overlay + HUD</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="demo-row theme-c" id="computer">
+    <div class="demo-inner">
+      <div class="demo-copy">
+        <div class="demo-index">03 — Dive Computer</div>
+        <h2>Instrument</h2>
+        <p class="tagline">Boot-sequence precision: the gauge calibrates, LEDs wake in sequence, the target snaps in with a scanline, and the HUD locks into place.</p>
+        <ul class="motion-list">
+          <li><b>Home:</b> a calibrated sweep + arc draw settles the 5/5 gauge; gauge index fades in; checklist LEDs breathe in sequence (2.8 s cycle); CTA powers on last.</li>
+          <li><b>Live:</b> the orange double-frame target draws around <b>Mute notifications</b>, a thin scanline sweeps the sheet, the “TAP HERE” tag drops, and the instrument HUD rises with its orange rule drawing in.</li>
+          <li><b>Ambient:</b> square live indicator blinks in two steps; orange mic emits a 2 s ripple. Tap <b>Mic</b> inside the live screen to toggle mute.</li>
+        </ul>
+        <div class="controls">
+          <button class="btn primary" data-action="replay" data-dir="c">↻ Replay motion</button>
+          <button class="btn" data-action="pause" data-dir="c">Pause motion</button>
+          <span class="hint">Tap Mic inside live mock</span>
+        </div>
+        <a class="board-link" href="boards/variant-c.png">Open static board ↗</a>
+      </div>
+      <div class="demo-stage">
+        <div class="device-col">
+          <div class="iframe-shell"><div class="iframe-scale"><iframe title="Dive Computer home animation" src="mocks/c-home.html?motion=1"></iframe></div></div>
+          <div class="device-caption">Home — ready</div>
+        </div>
+        <div class="device-col">
+          <div class="iframe-shell"><div class="iframe-scale"><iframe title="Dive Computer live overlay animation" src="mocks/c-live.html?motion=1"></iframe></div></div>
+          <div class="device-caption">Live — overlay + HUD</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    Motion layer: <a href="mocks/motion.css">motion.css</a> + <a href="mocks/motion.js">motion.js</a> · <a href="index.html">Back to static variants</a>
+  </footer>
+
+  <script>
+    (function () {
+      var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (reduce) document.getElementById("reduced-banner").classList.add("show");
+
+      var frames = {};
+      document.querySelectorAll(".demo-stage iframe").forEach(function (frame) {
+        var dir = (frame.getAttribute("src") || "").indexOf("/a-") !== -1 ? "a" :
+                  (frame.getAttribute("src") || "").indexOf("/b-") !== -1 ? "b" : "c";
+        (frames[dir] = frames[dir] || []).push(frame);
+      });
+
+      function eachWindow(dir, fn) {
+        (frames[dir] || []).forEach(function (frame) {
+          try { if (frame.contentWindow) fn(frame.contentWindow); } catch (e) {}
+        });
+      }
+
+      document.querySelectorAll("[data-action]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var dir = btn.getAttribute("data-dir");
+          var action = btn.getAttribute("data-action");
+          if (action === "replay") {
+            eachWindow(dir, function (win) { if (win.__replayMotion) win.__replayMotion(); });
+          } else if (action === "pause") {
+            var nextPaused = btn.textContent.trim().indexOf("Pause") === 0;
+            eachWindow(dir, function (win) { if (win.__setMotionPaused) win.__setMotionPaused(nextPaused); });
+            btn.textContent = nextPaused ? "Resume motion" : "Pause motion";
+          }
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

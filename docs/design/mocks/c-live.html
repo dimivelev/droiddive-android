@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <title>DroidDive — Dive Computer — Live Overlay</title>
 <link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="motion.css">
 <style>
   :root {
     --base: #0C0F10;
@@ -140,7 +141,7 @@
   .gesture { color: var(--offwhite); opacity: 0.5; }
 </style>
 </head>
-<body>
+<body class="c-live">
   <div class="bg-app">
     <header class="statusbar">
       <span>9:41</span>
@@ -170,6 +171,7 @@
     <section class="sheet">
       <div class="handle"></div>
       <h2>Chat options</h2>
+      <div class="scanline"></div>
       <div class="sheet-rows">
         <div class="sheet-row">
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M5 19.5c.8-3.3 3.5-5.2 7-5.2s6.2 1.9 7 5.2"/></svg>
@@ -214,5 +216,6 @@
   </section>
 
   <div class="gesture"></div>
+  <script src="motion.js"></script>
 </body>
 </html>

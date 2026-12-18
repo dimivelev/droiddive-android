@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <title>DroidDive — Daybreak — Live Overlay</title>
 <link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="motion.css">
 <style>
   :root {
     --paper: #EEF2ED;
@@ -135,7 +136,7 @@
   .gesture { color: var(--ink); opacity: 0.55; }
 </style>
 </head>
-<body>
+<body class="b-live">
   <div class="bg-app">
     <header class="statusbar">
       <span>9:41</span>
@@ -211,5 +212,6 @@
   </section>
 
   <div class="gesture"></div>
+  <script src="motion.js"></script>
 </body>
 </html>
