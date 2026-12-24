@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- The app that the tests let the task model operate. It belongs to the test APK, so it runs in
+         its own process and package, like any other app on the phone. -->
+    <application android:label="Dive Lab">
+        <activity
+            android:name="dev.droiddive.android.device.DiveLabActivity"
+            android:exported="true"
+            android:label="Dive Lab"
+            android:launchMode="singleTask"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar"
+            android:windowSoftInputMode="adjustNothing|stateHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

@@ -160,23 +160,24 @@ permissions are `contents: read`.
 9. Uploads `droiddive-debug-apk` artifact: `app/build/outputs/apk/debug/app-debug.apk`.
 10. Prints the APK SHA-256 (also written to the job step summary).
 
-### `instrumented-smoke` job (optional, manual, best-effort)
+### `emulator-tests` job
 
-Runs only on `workflow_dispatch` after `build` succeeds, with
-`continue-on-error: true` because KVM availability varies on hosted runners.
-It downloads `droiddive-debug-apk` and uses
-`reactivecircus/android-emulator-runner@v2` (API 35, `x86_64`, `pixel_6`,
-animations disabled) to:
+Runs on every pull request and on `main`, on Android 11 (API 30) and Android 15 (API 35). The tests in
+`app/src/androidTest` press Go Live in the real app and let it operate **Dive Lab**, a small app in the
+test APK, through the real accessibility service, screen capture and floating bar. Results are read from
+Dive Lab's screen, not from what DroidDive reports.
 
-```bash
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-adb shell am start -n dev.droiddive.android.debug/dev.droiddive.android.MainActivity
-sleep 5
-adb shell pidof dev.droiddive.android.debug
-```
+- Gemini and the task model are replaced by local servers with fixed answers (`FakeGemini`,
+  `FakeTaskModel`), so the job needs no key and a failure points at the app. It does **not** measure how
+  good the real models are.
+- Not covered: speech and sound, phones of other makers, and other Android versions.
+- There are no automatic retries. A test that fails only sometimes has to be fixed.
+- For a failed test, the `emulator-test-reports-*` artifact has a picture, the controls, the requests to
+  the models and the device log.
 
-A failure here does not fail the workflow. Local emulators are unavailable in the
-sandbox (no KVM).
+To run them on your own computer, start an emulator (not an "ATD" image, which has no system UI), then
+`./gradlew :app:connectedDebugAndroidTest`. **Never use your own phone:** the tests delete the debug
+app's settings and keys and change permissions.
 
 ## Artifact and report paths
 
@@ -258,5 +259,5 @@ GitHub does not show secrets again, and without the key, new versions cannot upd
 - **CI SDK install fails**: open the `Install Android SDK packages` log; the workflow
   prints the detected `sdkmanager` path and lists any `sdkmanager` found under
   `ANDROID_SDK_ROOT` on failure.
-- **Emulator smoke job fails**: expected on runners without KVM; it is
-  `continue-on-error: true` and manual-only.
+- **Emulator tests fail**: open the `emulator-test-reports-*` artifact of the run; see `emulator-tests`
+  above.

@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import androidx.annotation.VisibleForTesting
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import dev.droiddive.android.MainActivity
@@ -21,6 +22,7 @@ import dev.droiddive.android.data.SettingsStore
 import dev.droiddive.android.overlay.CardAction
 import dev.droiddive.android.overlay.InkShape
 import dev.droiddive.android.overlay.OverlayController
+import dev.droiddive.android.protocol.LiveClient
 import dev.droiddive.android.runtime.AgentPhase
 import dev.droiddive.android.runtime.AgentRuntime
 import dev.droiddive.android.runtime.AgentUiState
@@ -287,6 +289,7 @@ class AgentForegroundService : Service() {
                             if (!destroyed) onSessionEnded(generation, error)
                         }
                     },
+                    clientFactory = clientFactoryForTest?.let { create -> { listener -> create(apiKey, listener) } },
                 )
             agentSession = session
 
@@ -580,6 +583,10 @@ class AgentForegroundService : Service() {
         const val ACTION_ANSWER_TASK = "dev.droiddive.android.action.ANSWER_TASK"
         const val EXTRA_TEXT = "extra_text"
         const val EXTRA_REQUEST_ID = "extra_request_id"
+
+        /** Lets the emulator tests replace Gemini with a local server. Always null in the app. */
+        @VisibleForTesting
+        internal var clientFactoryForTest: ((apiKey: String, LiveClient.Listener) -> LiveClient)? = null
 
         private const val STOP_FALLBACK_DELAY_MS = 2_000L
         private const val MAX_ERROR_CHARS = 200
