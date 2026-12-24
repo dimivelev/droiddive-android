@@ -61,8 +61,7 @@ class PhoneTaskTest {
         script { greet(it, "Ada") }
         phone.goLive()
 
-        phone.find(By.clazz("android.widget.EditText").hasDescendant(By.text("What should DroidDive do?"))).text = "Say hello to Ada in Dive Lab"
-        phone.find(By.text("Start task")).click()
+        phone.typeTask("Say hello to Ada in Dive Lab")
 
         val end = phone.waitForEnd()
         assertEquals(end.toString(), TaskPhase.COMPLETED, end.phase)

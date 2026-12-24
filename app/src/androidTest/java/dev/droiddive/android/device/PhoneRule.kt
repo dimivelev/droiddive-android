@@ -8,6 +8,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.Configurator
+import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
@@ -87,6 +88,16 @@ class PhoneRule : TestWatcher() {
             check(state.phase != AgentPhase.ERROR) { "The session failed: ${state.lastError}" }
             state.phase == AgentPhase.LIVE
         }
+    }
+
+    /** Scrolls to the task box in the app, as a user would, and starts [goal]. */
+    fun typeTask(goal: String) {
+        val button = find(By.scrollable(true)).scrollUntil(Direction.DOWN, Until.findObject(By.text("Start task")))
+        val top = checkNotNull(button) { "There is no task box" }.visibleBounds.top
+        // The box for messages to Gemini is a text field too.
+        val box = device.findObjects(By.clazz("android.widget.EditText")).filter { it.visibleBounds.bottom <= top }.maxBy { it.visibleBounds.bottom }
+        box.text = goal
+        find(By.text("Start task").enabled(true)).click()
     }
 
     /** Starts a task without the app's own screen, which would hide the phone from the task model. */
