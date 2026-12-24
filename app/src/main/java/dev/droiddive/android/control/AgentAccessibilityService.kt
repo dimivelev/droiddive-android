@@ -15,6 +15,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.DisplayMetrics
 import android.view.Display
@@ -25,9 +26,9 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
 import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 /**
  * Result of a smart tap/long-press attempt. Coordinates are full-display pixels.
@@ -45,6 +46,17 @@ data class TapOutcome(
     val className: String?,
     val viewId: String?,
     val method: String,
+    /** Not [ok], but Android had taken the gesture, so it may have had an effect. */
+    val mayHaveActed: Boolean = false,
+)
+
+/** [hidesText] means the field looks empty but something inside it has text. */
+data class FocusedField(
+    val text: String,
+    val hidesText: Boolean,
+    val windowId: Int,
+    val className: String?,
+    val viewId: String?,
 )
 
 /**
@@ -60,13 +72,23 @@ data class TapOutcome(
  */
 class AgentAccessibilityService : AccessibilityService() {
 
-    /**
-     * Package of the most recent foreground window, tracked from accessibility events with
-     * `rootInActiveWindow` as a fallback. Read by the screen controller for safety checks.
-     */
+    /** Owner of the last window event. A toast or keyboard can set it, so it is only a fallback. */
     @Volatile
-    var foregroundPackage: String? = null
-        private set
+    private var lastEventPackage: String? = null
+
+    /**
+     * Package that currently takes input, read from the live window list. This makes calls to the
+     * system, so do not read it on the main thread.
+     */
+    val foregroundPackage: String?
+        get() = foreground().let { it.surfacePackage ?: it.appPackage }
+
+    /** UI change events seen by this service. */
+    internal val uiChanges = UiChangeTracker(SystemClock::elapsedRealtime)
+
+    @Volatile
+    private var keyboardPackage: String? = null
+    private val stopContentEvents = Runnable { setContentEvents(false) }
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val safetyPolicy = SafetyPolicy()
@@ -74,9 +96,10 @@ class AgentAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         current = this
+        contentEventsOn = false
         try {
             val info = serviceInfo ?: AccessibilityServiceInfo()
-            info.eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or AccessibilityEvent.TYPE_WINDOWS_CHANGED
+            info.eventTypes = BASE_EVENTS
             info.flags = info.flags or
                 AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or
                 AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS or
@@ -88,28 +111,77 @@ class AgentAccessibilityService : AccessibilityService() {
             // Keep the XML-configured service info if the update fails.
         }
         val rootPkg = readRootPackage()
-        if (!rootPkg.isNullOrBlank()) foregroundPackage = rootPkg
+        if (!rootPkg.isNullOrBlank()) lastEventPackage = rootPkg
     }
 
+    /** Runs on the main thread for every event: only reads fields of the event, no system calls. */
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
+        val pkg = event.packageName?.toString()?.takeIf { it.isNotBlank() }
         when (event.eventType) {
-            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
-            AccessibilityEvent.TYPE_WINDOWS_CHANGED -> {
-                val pkg = try {
-                    event.packageName?.toString()
-                } catch (_: Throwable) {
-                    null
-                }
-                if (!pkg.isNullOrBlank()) {
-                    foregroundPackage = pkg
-                } else {
-                    val rootPkg = readRootPackage()
-                    if (!rootPkg.isNullOrBlank()) foregroundPackage = rootPkg
-                }
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
+                if (pkg != null) lastEventPackage = pkg
+                if (pkg != packageName) uiChanges.record(newWindow = pkg != keyboardPackage)
             }
+            AccessibilityEvent.TYPE_WINDOWS_CHANGED -> {
+                // Android sends no package here, so our own HUD coming or going counts too.
+                if (pkg != null) lastEventPackage = pkg
+                if (isRealWindowChange(event)) uiChanges.record(newWindow = false)
+            }
+            // The clock and our own captions change all the time and say nothing about an action.
+            else -> if (pkg != packageName && pkg != SYSTEM_UI_PACKAGE) uiChanges.record(newWindow = false)
         }
     }
+
+    private fun isRealWindowChange(event: AccessibilityEvent): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return true
+        val real = AccessibilityEvent.WINDOWS_CHANGE_ADDED or
+            AccessibilityEvent.WINDOWS_CHANGE_REMOVED or
+            AccessibilityEvent.WINDOWS_CHANGE_ACTIVE
+        return event.windowChanges and real != 0
+    }
+
+    /**
+     * Turns on content-change events for the next minute; repeated calls extend the time. A live
+     * session marks every frame, so they stay on for the session and go off after it ends.
+     */
+    internal fun listenForContentChanges() {
+        if (current !== this) return
+        mainHandler.removeCallbacks(stopContentEvents)
+        mainHandler.postDelayed(stopContentEvents, CONTENT_EVENTS_LEASE_MS)
+        setContentEvents(true)
+    }
+
+    @Synchronized
+    private fun setContentEvents(on: Boolean) {
+        if (on == contentEventsOn) return
+        val ok = try {
+            val info = serviceInfo
+            if (info == null) {
+                false
+            } else {
+                info.eventTypes = if (on) BASE_EVENTS or CONTENT_EVENTS else BASE_EVENTS
+                serviceInfo = info
+                true
+            }
+        } catch (_: Exception) {
+            false
+        }
+        if (!ok) return
+        contentEventsOn = on
+        uiChanges.setListening(on)
+        if (on) keyboardPackage = readKeyboardPackage()
+    }
+
+    private var contentEventsOn = false
+
+    private fun readKeyboardPackage(): String? =
+        try {
+            Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)
+                ?.let { ComponentName.unflattenFromString(it)?.packageName }
+        } catch (_: Exception) {
+            null
+        }
 
     override fun onInterrupt() {
         // Gesture cancellations are reported through GestureResultCallback.
@@ -117,13 +189,17 @@ class AgentAccessibilityService : AccessibilityService() {
 
     override fun onUnbind(intent: Intent?): Boolean {
         if (current === this) current = null
-        foregroundPackage = null
+        lastEventPackage = null
+        mainHandler.removeCallbacks(stopContentEvents)
+        uiChanges.setListening(false)
         return super.onUnbind(intent)
     }
 
     override fun onDestroy() {
         if (current === this) current = null
-        foregroundPackage = null
+        lastEventPackage = null
+        mainHandler.removeCallbacks(stopContentEvents)
+        uiChanges.setListening(false)
         super.onDestroy()
     }
 
@@ -134,14 +210,14 @@ class AgentAccessibilityService : AccessibilityService() {
     /** Taps at pixel coordinates. Returns true once the gesture completed. */
     suspend fun tap(xPx: Float, yPx: Float): Boolean {
         val point = clampPoint(xPx, yPx) ?: return false
-        return dispatchStroke(singlePointPath(point.x, point.y), TAP_DURATION_MS)
+        return dispatchStroke(point.x, point.y, singlePointPath(point.x, point.y), TAP_DURATION_MS) == GestureResult.DONE
     }
 
     /** Long-presses at pixel coordinates. Duration is clamped to 300..2000 ms. */
     suspend fun longPress(xPx: Float, yPx: Float, durationMs: Long = 700L): Boolean {
         val point = clampPoint(xPx, yPx) ?: return false
         val duration = durationMs.coerceIn(300L, 2000L)
-        return dispatchStroke(singlePointPath(point.x, point.y), duration)
+        return dispatchStroke(point.x, point.y, singlePointPath(point.x, point.y), duration) == GestureResult.DONE
     }
 
     /** Swipes between two pixel points. Duration is clamped to 80..2000 ms. */
@@ -151,15 +227,15 @@ class AgentAccessibilityService : AccessibilityService() {
         x2: Float,
         y2: Float,
         durationMs: Long = 350L,
-    ): Boolean {
-        val start = clampPoint(x1, y1) ?: return false
-        val end = clampPoint(x2, y2) ?: return false
+    ): GestureResult {
+        val start = clampPoint(x1, y1) ?: return GestureResult.REFUSED
+        val end = clampPoint(x2, y2) ?: return GestureResult.REFUSED
         val duration = durationMs.coerceIn(80L, 2000L)
         val path = Path().apply {
             moveTo(start.x, start.y)
             if (start.x != end.x || start.y != end.y) lineTo(end.x, end.y)
         }
-        return dispatchStroke(path, duration)
+        return dispatchStroke(start.x, start.y, path, duration)
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -177,7 +253,7 @@ class AgentAccessibilityService : AccessibilityService() {
      *   to the center gesture. ACTION_CLICK on an editable focuses it; if the action fails, the
      *   center gesture still focuses it. Never taps elsewhere after a snap.
      * - Long press: dispatches a gesture at the target center for the requested duration
-     *   (`gesture_center`); only if that gesture fails and the target is long-clickable does it try
+     *   (`gesture_center`); only if Android refuses that gesture and the target is long-clickable does it try
      *   ACTION_LONG_CLICK (`long_click_node`), because ACTION_LONG_CLICK ignores duration.
      * - No candidate: raw gesture at the clamped request (`gesture_raw`, `snapped=false`).
      *
@@ -190,6 +266,7 @@ class AgentAccessibilityService : AccessibilityService() {
         longPress: Boolean = false,
         durationMs: Long = 700L,
     ): TapOutcome {
+        val send = effectSender()
         val safeDuration = durationMs.coerceIn(MIN_LONG_PRESS_MS, MAX_LONG_PRESS_MS)
         val requested = clampIntPoint(xPx, yPx)
             ?: return TapOutcome(
@@ -252,10 +329,13 @@ class AgentAccessibilityService : AccessibilityService() {
                 val label = choice.node.label
                 val className = choice.node.className
                 val viewId = choice.node.viewId
+                send.touching(TouchTarget(label, className, viewId))
 
                 if (!longPress) {
                     val clicked = try {
-                        tryClickChosen(candidate.info)
+                        tryClickChosen(candidate.info, send)
+                    } catch (c: CancellationException) {
+                        throw c
                     } catch (_: Throwable) {
                         false
                     }
@@ -273,16 +353,20 @@ class AgentAccessibilityService : AccessibilityService() {
                             method = METHOD_CLICK_NODE,
                         )
                     }
-                    val gestureOk = try {
+                    val gesture = try {
                         dispatchStroke(
+                            center.x.toFloat(),
+                            center.y.toFloat(),
                             singlePointPath(center.x.toFloat(), center.y.toFloat()),
                             TAP_DURATION_MS,
                         )
+                    } catch (c: CancellationException) {
+                        throw c
                     } catch (_: Throwable) {
-                        false
+                        GestureResult.REFUSED
                     }
                     return TapOutcome(
-                        ok = gestureOk,
+                        ok = gesture == GestureResult.DONE,
                         actualX = center.x,
                         actualY = center.y,
                         requestedX = requested.x,
@@ -292,22 +376,28 @@ class AgentAccessibilityService : AccessibilityService() {
                         className = className,
                         viewId = viewId,
                         method = METHOD_GESTURE_CENTER,
+                        mayHaveActed = gesture == GestureResult.UNCONFIRMED,
                     )
                 }
 
                 // Long press: honor duration with a center gesture first; ACTION_LONG_CLICK is
-                // duration-less and only used as a fallback when the gesture fails.
-                val gestureOk = try {
+                // duration-less and only used as a fallback when the gesture is refused.
+                val gesture = try {
                     dispatchStroke(
+                        center.x.toFloat(),
+                        center.y.toFloat(),
                         singlePointPath(center.x.toFloat(), center.y.toFloat()),
                         safeDuration,
                     )
+                } catch (c: CancellationException) {
+                    throw c
                 } catch (_: Throwable) {
-                    false
+                    GestureResult.REFUSED
                 }
-                if (gestureOk) {
+                // A gesture that may have worked must not be followed by a second long press.
+                if (gesture != GestureResult.REFUSED) {
                     return TapOutcome(
-                        ok = true,
+                        ok = gesture == GestureResult.DONE,
                         actualX = center.x,
                         actualY = center.y,
                         requestedX = requested.x,
@@ -317,10 +407,13 @@ class AgentAccessibilityService : AccessibilityService() {
                         className = className,
                         viewId = viewId,
                         method = METHOD_GESTURE_CENTER,
+                        mayHaveActed = gesture == GestureResult.UNCONFIRMED,
                     )
                 }
                 val longClicked = try {
-                    tryLongClickChosen(candidate.info)
+                    tryLongClickChosen(candidate.info, send)
+                } catch (c: CancellationException) {
+                    throw c
                 } catch (_: Throwable) {
                     false
                 }
@@ -352,16 +445,20 @@ class AgentAccessibilityService : AccessibilityService() {
                 )
             }
 
-            val rawOk = try {
+            val gesture = try {
                 dispatchStroke(
+                    requested.x.toFloat(),
+                    requested.y.toFloat(),
                     singlePointPath(requested.x.toFloat(), requested.y.toFloat()),
                     if (longPress) safeDuration else TAP_DURATION_MS,
                 )
+            } catch (c: CancellationException) {
+                throw c
             } catch (_: Throwable) {
-                false
+                GestureResult.REFUSED
             }
             return TapOutcome(
-                ok = rawOk,
+                ok = gesture == GestureResult.DONE,
                 actualX = requested.x,
                 actualY = requested.y,
                 requestedX = requested.x,
@@ -371,6 +468,7 @@ class AgentAccessibilityService : AccessibilityService() {
                 className = null,
                 viewId = null,
                 method = METHOD_GESTURE_RAW,
+                mayHaveActed = gesture == GestureResult.UNCONFIRMED,
             )
         } catch (c: CancellationException) {
             throw c
@@ -480,48 +578,53 @@ class AgentAccessibilityService : AccessibilityService() {
         return Point(clampedX, clampedY)
     }
 
-    private suspend fun dispatchStroke(path: Path, durationMs: Long): Boolean {
-        if (current !== this) return false
+    /** Sends one stroke that starts at ([startX], [startY]), unless our own HUD would take it. */
+    private suspend fun dispatchStroke(startX: Float, startY: Float, path: Path, durationMs: Long): GestureResult {
+        val send = effectSender()
+        if (current !== this) return GestureResult.REFUSED
+        val size = screenSize() ?: return GestureResult.REFUSED
+        if (ForegroundResolver.ownPanelAt(windowEntries(), packageName, startX.toInt(), startY.toInt(), size.x, size.y)) {
+            return GestureResult.REFUSED
+        }
         val safeDuration = durationMs.coerceAtLeast(1L)
         return suspendCancellableCoroutine { continuation ->
-            val resumed = AtomicBoolean(false)
             var timeoutRunnable: Runnable? = null
-
-            fun finish(result: Boolean) {
-                if (resumed.compareAndSet(false, true)) {
-                    timeoutRunnable?.let { mainHandler.removeCallbacks(it) }
-                    if (continuation.isActive) continuation.resume(result)
-                }
+            val watch = GestureWatch { result ->
+                timeoutRunnable?.let { mainHandler.removeCallbacks(it) }
+                if (continuation.isActive) continuation.resume(result)
             }
 
             val dispatchRunnable = Runnable {
+                // Cancelled after this was posted but before the main thread got to it.
+                if (watch.isFinished || !continuation.isActive) return@Runnable
                 if (current !== this) {
-                    finish(false)
+                    watch.refused()
                     return@Runnable
                 }
-                val dispatched = try {
+                try {
                     val stroke = GestureDescription.StrokeDescription(path, 0L, safeDuration)
                     val gesture = GestureDescription.Builder().addStroke(stroke).build()
-                    dispatchGesture(
-                        gesture,
-                        object : AccessibilityService.GestureResultCallback() {
-                            override fun onCompleted(gestureDescription: GestureDescription?) {
-                                finish(true)
-                            }
+                    val callback = object : AccessibilityService.GestureResultCallback() {
+                        override fun onCompleted(gestureDescription: GestureDescription?) = watch.completed()
 
-                            override fun onCancelled(gestureDescription: GestureDescription?) {
-                                finish(false)
-                            }
-                        },
-                        mainHandler,
-                    )
+                        override fun onCancelled(gestureDescription: GestureDescription?) = watch.stopped()
+                    }
+                    // Only the hand-off is covered by the lock; waiting for the result is not.
+                    val accepted = send {
+                        watch.handingOver()
+                        dispatchGesture(gesture, callback, mainHandler)
+                    }
+                    if (!accepted) watch.refused()
+                } catch (withdrawn: CancellationException) {
+                    watch.abandon()
+                    timeoutRunnable?.let { mainHandler.removeCallbacks(it) }
+                    if (continuation.isActive) continuation.resumeWithException(withdrawn)
                 } catch (_: Throwable) {
-                    false
+                    watch.stopped()
                 }
-                if (!dispatched) finish(false)
             }
 
-            val timeout = Runnable { finish(false) }
+            val timeout = Runnable { watch.stopped() }
             timeoutRunnable = timeout
             mainHandler.postDelayed(timeout, safeDuration + GESTURE_TIMEOUT_GRACE_MS)
             if (Looper.myLooper() == Looper.getMainLooper()) {
@@ -530,7 +633,7 @@ class AgentAccessibilityService : AccessibilityService() {
                 mainHandler.post(dispatchRunnable)
             }
             continuation.invokeOnCancellation {
-                resumed.set(true)
+                watch.abandon()
                 mainHandler.removeCallbacks(dispatchRunnable)
                 mainHandler.removeCallbacks(timeout)
             }
@@ -554,21 +657,153 @@ class AgentAccessibilityService : AccessibilityService() {
         }
     }
 
-    /** Package of the active root window, falling back to the last tracked foreground package. */
-    fun rootPackage(): String? {
-        if (current !== this) return null
-        val roots = activeRoots()
-        var result: String? = null
-        for (root in roots) {
-            val pkg = try {
-                root.packageName?.toString()
-            } catch (_: Throwable) {
-                null
+    /** What is in front right now, from the live window list. */
+    fun foreground(): ForegroundState = foreground(windowEntries())
+
+    fun foreground(entries: List<WindowEntry>): ForegroundState {
+        // Without a window list, the active root is still better evidence than the last event.
+        val fallback = if (entries.isEmpty()) readRootPackage() ?: lastEventPackage else lastEventPackage
+        return ForegroundResolver.resolve(entries, packageName, fallback)
+    }
+
+    /** Copies the current window list. Empty when the service is not connected. */
+    fun windowEntries(): List<WindowEntry> {
+        if (current !== this) return emptyList()
+        val list = try {
+            windows
+        } catch (_: Exception) {
+            null
+        } ?: return emptyList()
+        val rect = Rect()
+        val entries = ArrayList<WindowEntry>(list.size)
+        for (window in list) {
+            try {
+                rect.setEmpty()
+                window.getBoundsInScreen(rect)
+                val root = window.root
+                val pkg = root?.packageName?.toString()
+                recycleQuietly(root)
+                entries.add(
+                    WindowEntry(
+                        id = window.id,
+                        kind = windowKind(window.type),
+                        layer = window.layer,
+                        active = window.isActive,
+                        focused = window.isFocused,
+                        packageName = pkg,
+                        left = rect.left,
+                        top = rect.top,
+                        right = rect.right,
+                        bottom = rect.bottom,
+                    ),
+                )
+            } catch (_: Exception) {
+                // The window closed while we were reading it.
+            } finally {
+                recycleWindowQuietly(window)
             }
-            recycleQuietly(root)
-            if (result == null && !pkg.isNullOrBlank()) result = pkg
         }
-        return result ?: foregroundPackage
+        return entries
+    }
+
+    private fun windowKind(type: Int): WindowKind =
+        when (type) {
+            AccessibilityWindowInfo.TYPE_APPLICATION -> WindowKind.APP
+            AccessibilityWindowInfo.TYPE_INPUT_METHOD -> WindowKind.KEYBOARD
+            AccessibilityWindowInfo.TYPE_SYSTEM -> WindowKind.SYSTEM
+            else -> WindowKind.OTHER
+        }
+
+    /**
+     * Copies the elements of the active window, then other app windows from the top down, then the
+     * keyboard. Our own windows and those whose package [isExcluded] are left out. Null when nothing can be read.
+     */
+    fun captureUi(isExcluded: (String?) -> Boolean): UiCapture? {
+        if (current !== this) return null
+        val size = screenSize() ?: return null
+        val kinds = HashMap<Int, WindowKind>()
+        val others = ArrayList<Pair<WindowRoot, Int>>()
+        val active = try {
+            rootInActiveWindow
+        } catch (_: Exception) {
+            null
+        }
+        val activeId = active?.windowId ?: -1
+        val list = try {
+            windows
+        } catch (_: Exception) {
+            null
+        }.orEmpty()
+        for (window in list) {
+            try {
+                val kind = windowKind(window.type)
+                kinds[window.id] = kind
+                if (window.id == activeId) continue
+                if (kind != WindowKind.APP && kind != WindowKind.KEYBOARD) continue
+                val root = window.root ?: continue
+                val pkg = root.packageName?.toString()
+                if (pkg == packageName || isExcluded(pkg)) {
+                    recycleQuietly(root)
+                } else {
+                    others.add(WindowRoot(root, kind, window.id) to window.layer)
+                }
+            } catch (_: Exception) {
+                // The window closed while we were reading it.
+            } finally {
+                recycleWindowQuietly(window)
+            }
+        }
+        val ordered = ArrayList<WindowRoot>(others.size + 1)
+        if (active != null) {
+            val activePackage = active.packageName?.toString()
+            if (activePackage == packageName || isExcluded(activePackage)) {
+                recycleQuietly(active)
+            } else {
+                ordered.add(WindowRoot(active, kinds[activeId] ?: WindowKind.APP, activeId))
+            }
+        }
+        ordered.addAll(
+            others
+                .sortedWith(compareBy<Pair<WindowRoot, Int>> { it.first.kind == WindowKind.KEYBOARD }.thenByDescending { it.second })
+                .map { it.first },
+        )
+        if (ordered.isEmpty()) return null
+        return UiTree.capture(ordered, size.x, size.y)
+    }
+
+    /**
+     * Taps or long-presses one captured element: its own click action (or that of a clickable
+     * parent) first, then a gesture at its centre. Nothing is sent unless [isOnTop] says that the
+     * element's window is the top one at that point.
+     */
+    suspend fun tapElementNode(
+        node: AccessibilityNodeInfo,
+        element: RawUiNode,
+        label: String?,
+        longPress: Boolean,
+        isOnTop: (x: Int, y: Int) -> Boolean,
+    ): TapOutcome {
+        val size = screenSize()
+        val rect = Rect(element.left, element.top, element.right, element.bottom)
+        val visible = size != null && rect.intersect(0, 0, size.x, size.y)
+        val x = if (visible) rect.centerX() else -1
+        val y = if (visible) rect.centerY() else -1
+        fun outcome(ok: Boolean, method: String) =
+            TapOutcome(ok, x, y, x, y, snapped = true, label, element.className, element.viewId, method)
+
+        if (current !== this) return outcome(false, METHOD_UNAVAILABLE)
+        if (!visible || !isOnTop(x, y)) return outcome(false, METHOD_COVERED)
+        val send = effectSender()
+        send.touching(TouchTarget(label, element.className, element.viewId))
+        if (!longPress && clickNode(node, send)) return outcome(true, METHOD_CLICK_NODE)
+        val duration = if (longPress) DEFAULT_LONG_PRESS_MS else TAP_DURATION_MS
+        when (dispatchStroke(x.toFloat(), y.toFloat(), singlePointPath(x.toFloat(), y.toFloat()), duration)) {
+            GestureResult.DONE -> return outcome(true, METHOD_GESTURE_CENTER)
+            GestureResult.UNCONFIRMED -> return outcome(false, METHOD_GESTURE_CENTER).copy(mayHaveActed = true)
+            GestureResult.REFUSED -> Unit
+        }
+        if (longPress && tryLongClickChosen(node, send)) return outcome(true, METHOD_LONG_CLICK_NODE)
+        return outcome(false, METHOD_GESTURE_CENTER)
     }
 
     /**
@@ -614,7 +849,7 @@ class AgentAccessibilityService : AccessibilityService() {
      * Performs ACTION_CLICK on [node] if clickable, otherwise on its nearest clickable ancestor.
      * Never falls back to a gesture; use [tapNode] for that.
      */
-    fun clickNode(node: AccessibilityNodeInfo): Boolean {
+    fun clickNode(node: AccessibilityNodeInfo, send: EffectSender): Boolean {
         if (current !== this) return false
         val initialVisible = try {
             node.isVisibleToUser
@@ -646,7 +881,9 @@ class AgentAccessibilityService : AccessibilityService() {
                 }
                 if (clickable && enabled && visible) {
                     val performed = try {
-                        currentCandidate.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                        send { currentCandidate.performAction(AccessibilityNodeInfo.ACTION_CLICK) }
+                    } catch (c: CancellationException) {
+                        throw c
                     } catch (_: Throwable) {
                         false
                     }
@@ -680,7 +917,7 @@ class AgentAccessibilityService : AccessibilityService() {
             false
         }
         if (!visible) return false
-        if (clickNode(node)) return true
+        if (clickNode(node, effectSender())) return true
         val rect = Rect()
         val hasBounds = try {
             node.getBoundsInScreen(rect)
@@ -780,8 +1017,11 @@ class AgentAccessibilityService : AccessibilityService() {
                     method = METHOD_GESTURE_CENTER,
                 )
             }
+            effectSender().touching(TouchTarget(label, className, viewId))
             val clicked = try {
-                clickNode(node)
+                clickNode(node, effectSender())
+            } catch (c: CancellationException) {
+                throw c
             } catch (_: Throwable) {
                 false
             }
@@ -799,16 +1039,20 @@ class AgentAccessibilityService : AccessibilityService() {
                     method = METHOD_CLICK_NODE,
                 )
             }
-            val gestureOk = try {
+            val gesture = try {
                 dispatchStroke(
+                    center.x.toFloat(),
+                    center.y.toFloat(),
                     singlePointPath(center.x.toFloat(), center.y.toFloat()),
                     TAP_DURATION_MS,
                 )
+            } catch (c: CancellationException) {
+                throw c
             } catch (_: Throwable) {
-                false
+                GestureResult.REFUSED
             }
             return TapOutcome(
-                ok = gestureOk,
+                ok = gesture == GestureResult.DONE,
                 actualX = center.x,
                 actualY = center.y,
                 requestedX = center.x,
@@ -818,6 +1062,7 @@ class AgentAccessibilityService : AccessibilityService() {
                 className = className,
                 viewId = viewId,
                 method = METHOD_GESTURE_CENTER,
+                mayHaveActed = gesture == GestureResult.UNCONFIRMED,
             )
         } catch (c: CancellationException) {
             throw c
@@ -839,68 +1084,93 @@ class AgentAccessibilityService : AccessibilityService() {
         }
     }
 
-    /**
-     * Sets text on the currently focused editable node. Returns false when no editable node has
-     * input focus, when the node is a password field, or when the action is rejected.
-     */
-    fun setTextOnFocusedNode(text: String): Boolean {
-        if (current !== this) return false
-        val node = findFocusedEditableNode() ?: return false
-        try {
-            val editable = try {
-                node.isEditable
-            } catch (_: Throwable) {
-                false
-            }
-            if (!editable || isPasswordNode(node)) return false
-            try {
-                node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
-            } catch (_: Throwable) {
-                // Focus is best-effort; ACTION_SET_TEXT can still succeed.
-            }
-            val args = Bundle().apply {
-                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
-            }
-            val ok = try {
-                node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
-            } catch (_: Throwable) {
-                false
-            }
-            if (ok) return true
-            // Retry once in case the explicit focus action perturbed state.
-            return try {
-                node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
-            } catch (_: Throwable) {
-                false
-            }
+    /** The focused editable field, or null when there is none or it is a password field. */
+    fun focusedField(): FocusedField? {
+        if (current !== this) return null
+        val node = findFocusedEditableNode() ?: return null
+        return try {
+            val text = fieldText(node)
+            FocusedField(
+                text = text,
+                hidesText = text.isEmpty() && !node.isShowingHintText && hasTextBelow(node),
+                windowId = node.windowId,
+                className = node.className?.toString(),
+                viewId = node.viewIdResourceName,
+            )
+        } catch (_: Exception) {
+            null
         } finally {
             recycleQuietly(node)
         }
     }
 
+    private fun fieldText(node: AccessibilityNodeInfo): String =
+        if (node.isShowingHintText) "" else node.text?.toString().orEmpty()
+
+    /** Some web editors keep their text in child nodes only. When unsure, assume there is text. */
+    private fun hasTextBelow(field: AccessibilityNodeInfo): Boolean {
+        val children = ArrayList<AccessibilityNodeInfo>()
+        for (i in 0 until field.childCount) field.getChild(i)?.let { children.add(it) }
+        if (children.isEmpty()) return field.childCount > 0
+        val match = bfsFind(children) { !it.text.isNullOrBlank() || !it.contentDescription.isNullOrBlank() }
+        recycleQuietly(match)
+        return match != null
+    }
+
     /**
-     * Pastes the current clipboard into the focused editable node via ACTION_PASTE.
-     * Callers set the clipboard beforehand and should not read it back.
+     * Sets the focused field to exactly [text]. Returns false when no editable field has focus,
+     * when it is a password field, when its content is no longer [expected], or when the app
+     * refuses.
      */
-    fun pasteIntoFocusedNode(): Boolean {
+    fun setTextOnFocusedNode(text: String, expected: String?, send: EffectSender): Boolean =
+        onFocusedField { node ->
+            if (expected != null && fieldText(node) != expected) return@onFocusedField false
+            val args = Bundle().apply {
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
+            }
+            // Retry once in case the explicit focus action perturbed state.
+            val ok = send { node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args) } ||
+                send { node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args) }
+            if (ok) select(node, text.length, text.length)
+            ok
+        }
+
+    /**
+     * Pastes the clipboard into the focused field, over all of its text when [replace] is set and
+     * after it otherwise. Callers set the clipboard first and should not read it back.
+     */
+    fun pasteIntoFocusedNode(replace: Boolean, send: EffectSender): Boolean =
+        onFocusedField { node ->
+            val length = fieldText(node).length
+            val placed = length == 0 || send { select(node, if (replace) 0 else length, length) }
+            // Pasting at an unknown cursor position would mix old and new text.
+            if (!placed) return@onFocusedField false
+            send { node.performAction(AccessibilityNodeInfo.ACTION_PASTE) }
+        }
+
+    private fun select(node: AccessibilityNodeInfo, start: Int, end: Int): Boolean {
+        val args = Bundle().apply {
+            putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, start)
+            putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, end)
+        }
+        return node.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, args)
+    }
+
+    private inline fun onFocusedField(block: (AccessibilityNodeInfo) -> Boolean): Boolean {
         if (current !== this) return false
         val node = findFocusedEditableNode() ?: return false
-        try {
-            val editable = try {
-                node.isEditable
-            } catch (_: Throwable) {
+        return try {
+            if (!node.isEditable || isPasswordNode(node)) {
                 false
-            }
-            if (!editable || isPasswordNode(node)) return false
-            try {
+            } else {
+                // Focus is best effort; the action itself can still succeed.
                 node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
-            } catch (_: Throwable) {
+                block(node)
             }
-            return try {
-                node.performAction(AccessibilityNodeInfo.ACTION_PASTE)
-            } catch (_: Throwable) {
-                false
-            }
+        } catch (c: CancellationException) {
+            throw c
+        } catch (_: Exception) {
+            false
         } finally {
             recycleQuietly(node)
         }
@@ -910,7 +1180,7 @@ class AgentAccessibilityService : AccessibilityService() {
      * Presses the IME enter/action key on the focused editable node via ACTION_IME_ENTER.
      * Requires API 30+; returns false on older versions or when no editable node is focused.
      */
-    fun performImeEnter(): Boolean {
+    fun performImeEnter(send: EffectSender): Boolean {
         if (current !== this) return false
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
         val node = findFocusedNode(allowPassword = true) ?: return false
@@ -921,7 +1191,9 @@ class AgentAccessibilityService : AccessibilityService() {
                 false
             }
             if (!editable) return false
-            node.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
+            send { node.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id) }
+        } catch (c: CancellationException) {
+            throw c
         } catch (_: Throwable) {
             false
         } finally {
@@ -1099,7 +1371,7 @@ class AgentAccessibilityService : AccessibilityService() {
      * editable controls that are not clickable are intentionally left to a center gesture so we
      * never activate a different parent control.
      */
-    private fun tryClickChosen(node: AccessibilityNodeInfo): Boolean {
+    private fun tryClickChosen(node: AccessibilityNodeInfo, send: EffectSender): Boolean {
         if (current !== this) return false
         return try {
             val visible = node.isVisibleToUser
@@ -1108,15 +1380,17 @@ class AgentAccessibilityService : AccessibilityService() {
             if (!visible || !enabled || !clickable) {
                 false
             } else {
-                node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                send { node.performAction(AccessibilityNodeInfo.ACTION_CLICK) }
             }
+        } catch (c: CancellationException) {
+            throw c
         } catch (_: Throwable) {
             false
         }
     }
 
     /** Performs ACTION_LONG_CLICK on the chosen node only when it is enabled/long-clickable. */
-    private fun tryLongClickChosen(node: AccessibilityNodeInfo): Boolean {
+    private fun tryLongClickChosen(node: AccessibilityNodeInfo, send: EffectSender): Boolean {
         if (current !== this) return false
         return try {
             val visible = node.isVisibleToUser
@@ -1125,8 +1399,10 @@ class AgentAccessibilityService : AccessibilityService() {
             if (!visible || !enabled || !longClickable) {
                 false
             } else {
-                node.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK)
+                send { node.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK) }
             }
+        } catch (c: CancellationException) {
+            throw c
         } catch (_: Throwable) {
             false
         }
@@ -1411,6 +1687,16 @@ class AgentAccessibilityService : AccessibilityService() {
         private const val METHOD_INVALID = "invalid"
         private const val METHOD_UNAVAILABLE = "unavailable"
         private const val METHOD_ERROR = "error"
+        internal const val METHOD_COVERED = "covered"
+        private const val DEFAULT_LONG_PRESS_MS = 700L
+        private const val SYSTEM_UI_PACKAGE = "com.android.systemui"
+        private const val CONTENT_EVENTS_LEASE_MS = 60_000L
+        private const val BASE_EVENTS =
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or AccessibilityEvent.TYPE_WINDOWS_CHANGED
+        private const val CONTENT_EVENTS =
+            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED or
+                AccessibilityEvent.TYPE_VIEW_SCROLLED or
+                AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED
 
         @Volatile
         private var current: AgentAccessibilityService? = null

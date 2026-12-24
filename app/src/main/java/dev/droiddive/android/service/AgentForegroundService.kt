@@ -12,12 +12,13 @@ import android.os.Looper
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import dev.droiddive.android.MainActivity
+import dev.droiddive.android.capture.DeviceScreen
 import dev.droiddive.android.control.AndroidScreenController
 import dev.droiddive.android.control.AnnotationSink
 import dev.droiddive.android.control.SafetyPolicy
-import dev.droiddive.android.control.ScreenController
 import dev.droiddive.android.data.AppSettings
 import dev.droiddive.android.data.SettingsStore
+import dev.droiddive.android.overlay.CardAction
 import dev.droiddive.android.overlay.InkShape
 import dev.droiddive.android.overlay.OverlayController
 import dev.droiddive.android.runtime.AgentPhase
@@ -57,7 +58,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * - OverlayController follows the W09 contract
  *   `OverlayController(context, callbacks)` with nested `OverlayController.Callbacks`
  *   (`onToggleMute`, `onStop`, `onOpenApp`).
- * - AndroidScreenController follows `(context, annotations, safety)` (W08).
+ * - [WorkerTask] owns the action gate, which both the voice session and the worker act through.
  * - The service never renders the overlay from state; AgentSession/OverlayController own
  *   rendering. The service only updates the notification.
  * - Error text is redacted through [NotificationHelper.sanitizeNotificationText]; API keys
@@ -67,8 +68,8 @@ class AgentForegroundService : Service() {
 
     private lateinit var notificationHelper: NotificationHelper
     private var overlayController: OverlayController? = null
-    private var screenController: ScreenController? = null
     private var agentSession: AgentSession? = null
+    private var workerTask: WorkerTask? = null
     private val sessionScope: CoroutineScope =
         CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var stateCollectorJob: Job? = null
@@ -111,6 +112,17 @@ class AgentForegroundService : Service() {
                     } catch (_: RuntimeException) {
                         // Ignore: sendText must never crash the service.
                     }
+                }
+            }
+
+            ACTION_START_TASK, ACTION_STOP_TASK, ACTION_ANSWER_TASK -> {
+                val host = workerTask?.host
+                val text = intent.getStringExtra(EXTRA_TEXT).orEmpty()
+                when {
+                    host == null -> if (agentSession == null) stopSelfSafely()
+                    intent.action == ACTION_START_TASK -> host.start(text)
+                    intent.action == ACTION_STOP_TASK -> host.stopTask()
+                    else -> host.answer(intent.getStringExtra(EXTRA_REQUEST_ID).orEmpty(), text)
                 }
             }
 
@@ -188,6 +200,18 @@ class AgentForegroundService : Service() {
                         override fun onOpenApp() {
                             openMainActivity()
                         }
+
+                        override fun onStopTask() {
+                            workerTask?.host?.stopTask()
+                        }
+
+                        override fun onCardAction(requestId: String, action: CardAction) {
+                            when (action) {
+                                CardAction.OPEN_APP -> openMainActivity()
+                                CardAction.APPROVE, CardAction.DONE -> workerTask?.respond(requestId, true)
+                                CardAction.REJECT -> workerTask?.respond(requestId, false)
+                            }
+                        }
                     },
                 ).also { controller ->
                     overlayController = controller
@@ -215,25 +239,40 @@ class AgentForegroundService : Service() {
                 }
             }
 
-        val screen =
-            try {
-                AndroidScreenController(
-                    this,
-                    annotations = annotationSink,
-                    safety = SafetyPolicy(settings.strictSafety),
+        val safety = SafetyPolicy(settings.strictSafety)
+        val worker = settingsStore.worker
+        val screen: DeviceScreen
+        val task: WorkerTask
+        try {
+            val controller = AndroidScreenController(this, annotations = annotationSink, safety = safety)
+            screen = DeviceScreen(this, overlay, settings, safety, changes = controller)
+            task =
+                WorkerTask(
+                    context = this,
+                    overlay = overlay,
+                    worker = worker,
+                    screen = screen,
+                    controller = controller,
+                    safety = safety,
+                    parentScope = sessionScope,
+                    yieldPhone = { agentSession?.yieldPhone() },
                 )
-            } catch (_: RuntimeException) {
-                failStart(ERROR_SETUP_FAILED)
-                return
-            }
-        screenController = screen
+            workerTask = task
+        } catch (_: RuntimeException) {
+            failStart(ERROR_SETUP_FAILED)
+            return
+        }
 
         try {
             val session =
                 AgentSession(
                     context = this,
-                    screenController = screen,
+                    screenController = task.gate,
+                    changes = task.controller,
                     overlay = overlay,
+                    screen = screen,
+                    task = task.host,
+                    redact = worker::redact,
                     settings = settings,
                     apiKey = apiKey,
                     scope = sessionScope,
@@ -332,7 +371,7 @@ class AgentForegroundService : Service() {
         stateCollectorJob = null
         val session = agentSession
         agentSession = null
-        screenController = null
+        closeWorkerTask()
         if (session != null) {
             try {
                 session.stop()
@@ -400,7 +439,7 @@ class AgentForegroundService : Service() {
         stateCollectorJob?.cancel()
         stateCollectorJob = null
         agentSession = null
-        screenController = null
+        closeWorkerTask()
         try {
             overlayController?.destroy()
         } catch (_: RuntimeException) {
@@ -428,7 +467,7 @@ class AgentForegroundService : Service() {
         stateCollectorJob = null
         val session = agentSession
         agentSession = null
-        screenController = null
+        closeWorkerTask()
         if (session != null) {
             try {
                 session.stop()
@@ -448,6 +487,15 @@ class AgentForegroundService : Service() {
             .ifEmpty { "The live session could not start." }
         AgentRuntime.endSession(safeMessage)
         stopSelfSafely()
+    }
+
+    private fun closeWorkerTask() {
+        try {
+            workerTask?.close()
+        } catch (_: RuntimeException) {
+            // Best-effort teardown.
+        }
+        workerTask = null
     }
 
     private fun stopSelfSafely() {
@@ -486,7 +534,7 @@ class AgentForegroundService : Service() {
         stateCollectorJob = null
         val session = agentSession
         agentSession = null
-        screenController = null
+        closeWorkerTask()
         if (session != null) {
             try {
                 session.stop()
@@ -520,7 +568,11 @@ class AgentForegroundService : Service() {
         const val ACTION_SEND_TEXT = "dev.droiddive.android.action.SEND_TEXT"
         const val EXTRA_RESULT_CODE = "extra_result_code"
         const val EXTRA_RESULT_DATA = "extra_result_data"
+        const val ACTION_START_TASK = "dev.droiddive.android.action.START_TASK"
+        const val ACTION_STOP_TASK = "dev.droiddive.android.action.STOP_TASK"
+        const val ACTION_ANSWER_TASK = "dev.droiddive.android.action.ANSWER_TASK"
         const val EXTRA_TEXT = "extra_text"
+        const val EXTRA_REQUEST_ID = "extra_request_id"
 
         private const val STOP_FALLBACK_DELAY_MS = 2_000L
         private const val MAX_ERROR_CHARS = 200
@@ -582,6 +634,27 @@ class AgentForegroundService : Service() {
                     .putExtra(EXTRA_TEXT, trimmed)
             startServiceSafely(appContext, intent)
         }
+
+        /** Starts a worker task in the running session (no-op if blank or idle). */
+        fun startTask(context: Context, goal: String) {
+            startServiceSafely(context, taskIntent(context, ACTION_START_TASK).putExtra(EXTRA_TEXT, goal))
+        }
+
+        fun stopTask(context: Context) {
+            startServiceSafely(context, taskIntent(context, ACTION_STOP_TASK))
+        }
+
+        fun answerTask(context: Context, requestId: String, text: String) {
+            startServiceSafely(
+                context,
+                taskIntent(context, ACTION_ANSWER_TASK)
+                    .putExtra(EXTRA_REQUEST_ID, requestId)
+                    .putExtra(EXTRA_TEXT, text),
+            )
+        }
+
+        private fun taskIntent(context: Context, action: String): Intent =
+            Intent(context, AgentForegroundService::class.java).setAction(action)
 
         /**
          * Uses `startService` (not `startForegroundService`) for control actions: if the service

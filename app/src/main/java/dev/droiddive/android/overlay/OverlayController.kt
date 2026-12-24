@@ -63,6 +63,12 @@ class OverlayController(
         fun onStop()
 
         fun onOpenApp()
+
+        /** Must work without any model or network. */
+        fun onStopTask()
+
+        /** The user pressed a button of the card for [requestId]. */
+        fun onCardAction(requestId: String, action: CardAction)
     }
 
     companion object {
@@ -79,6 +85,9 @@ class OverlayController(
 
         /** Time the ink-only overlay stays invisible before a MediaProjection capture (~2 frames). */
         const val INK_HIDE_SETTLE_MS: Long = 40L
+
+        /** Time until a new image without the HUD has replaced any older one. */
+        private const val HUD_SECURE_SETTLE_MS = 300L
 
         private const val HUD_WIDTH_DP = 336f
         private const val HUD_TOP_OFFSET_DP = 72f
@@ -131,6 +140,11 @@ class OverlayController(
         override fun onStop() = invokeCallback { callbacks.onStop() }
 
         override fun onOpenApp() = invokeCallback { callbacks.onOpenApp() }
+
+        override fun onStopTask() = invokeCallback { callbacks.onStopTask() }
+
+        override fun onCardAction(requestId: String, action: CardAction) =
+            invokeCallback { callbacks.onCardAction(requestId, action) }
     }
 
     private val hudHost = object : HudWindowHost {
@@ -182,6 +196,54 @@ class OverlayController(
     /** True while the HUD is logically shown (temporary hiding for capture does not change this). */
     val isHudVisible: Boolean
         get() = hudShown
+
+    /** Uptime at which the HUD window became secure; null while it can be recorded. Main thread writes. */
+    @Volatile
+    private var hudSecureSinceMs: Long? = null
+
+    /**
+     * True when Android leaves the HUD, with its captions and cards, out of screen recordings, and
+     * images queued before that are gone.
+     */
+    val isHudUnrecordable: Boolean
+        get() = hudSecureSinceMs?.let { SystemClock.uptimeMillis() - it >= HUD_SECURE_SETTLE_MS } ?: false
+
+    /**
+     * Blanks the HUD in screen recordings and screenshots, while the user still sees and uses it.
+     * Returns once that has taken effect, or false if it is not possible.
+     */
+    suspend fun makeHudUnrecordable(): Boolean {
+        if (isHudUnrecordable) return true
+        runOnMain { setHudSecure(true) }
+        if (hudSecureSinceMs == null) return false
+        delay(HUD_SECURE_SETTLE_MS)
+        return isHudUnrecordable
+    }
+
+    /** Ends [makeHudUnrecordable], so that the user can take screenshots with the HUD again. */
+    fun makeHudRecordable() = runOnMain { setHudSecure(false) }
+
+    private fun setHudSecure(secure: Boolean) {
+        if (destroyed || secure == (hudSecureSinceMs != null)) return
+        if (!secure) hudSecureSinceMs = null
+        val params = hudParams
+        if (hudAdded && params != null) {
+            params.flags =
+                if (secure) {
+                    params.flags or WindowManager.LayoutParams.FLAG_SECURE
+                } else {
+                    params.flags and WindowManager.LayoutParams.FLAG_SECURE.inv()
+                }
+            try {
+                windowManager.updateViewLayout(hudView, params)
+            } catch (_: IllegalArgumentException) {
+                return
+            } catch (_: SecurityException) {
+                return
+            }
+        }
+        if (secure) hudSecureSinceMs = SystemClock.uptimeMillis()
+    }
 
     /** Adds and shows the HUD window, rendering the most recently cached state. */
     fun showHud() {
@@ -580,6 +642,7 @@ class OverlayController(
         )
         params.gravity = Gravity.TOP or Gravity.START
         applyCutoutMode(params)
+        if (hudSecureSinceMs != null) params.flags = params.flags or WindowManager.LayoutParams.FLAG_SECURE
         params.title = "DroidDive HUD"
         params.alpha = 1f
         if (hudHasPosition) {

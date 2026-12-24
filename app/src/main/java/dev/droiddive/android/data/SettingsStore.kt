@@ -2,9 +2,13 @@ package dev.droiddive.android.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import dev.droiddive.android.BuildConfig
+import dev.droiddive.android.worker.model.KeyCipher
+import dev.droiddive.android.worker.model.WorkerSettings
+import dev.droiddive.android.worker.model.WorkerStorage
 
 /**
- * Persists [AppSettings] and the encrypted Gemini API key in private SharedPreferences.
+ * Persists [AppSettings], the encrypted Gemini API key and the [worker] settings in private SharedPreferences.
  *
  * Decisions:
  * - Prefs file `droiddive_prefs` (`MODE_PRIVATE`), using `applicationContext` to avoid leaking an
@@ -22,6 +26,26 @@ class SettingsStore(context: Context) {
     private val appContext: Context = context.applicationContext ?: context
     private val prefs: SharedPreferences =
         appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    /** The worker model's endpoint, keys and consent. Its keys never pass through [saveApiKey]. */
+    val worker: WorkerSettings =
+        WorkerSettings(
+            storage =
+                object : WorkerStorage {
+                    override fun get(name: String): String? = readStringOrNull(name)
+
+                    override fun put(name: String, value: String?) = prefs.edit().putString(name, value).apply()
+
+                    override fun names(): Set<String> = prefs.all.keys.toSet()
+                },
+            cipher =
+                object : KeyCipher {
+                    override fun encrypt(plain: String): String? = KeystoreCipher.encrypt(plain)
+
+                    override fun decrypt(payload: String): String? = KeystoreCipher.decrypt(payload)
+                },
+            allowLocalHttp = BuildConfig.DEBUG,
+        )
 
     init {
         removeLegacyPlaintextKey()

@@ -6,6 +6,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.hardware.display.DisplayManager
 import android.os.Build
+import android.os.SystemClock
 import android.util.DisplayMetrics
 import android.view.Display
 import android.view.WindowManager
@@ -16,6 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.util.Locale
@@ -33,12 +35,15 @@ import kotlin.math.roundToInt
  *   [AgentAccessibilityService.smartTap] and report actual normalized coordinates + target.
  * - Ink coordinates follow the shared contract: InkShape x/y/w/h/radius are normalized
  *   0..1000 floats, so ripples are added as clamped 0..1000 floats (not 0..1 fractions).
- * - Mutating actions (tap, longPress, swipe, scroll, typeText, pressKey, tapText) run
- *   safety.checkAction(currentPackage, action) using the ScreenController method name as
- *   the action string; text input additionally runs safety.checkTextInput(pkg, text, isPassword)
+ * - Input actions and getUiTree first run safety.checkForeground on the live window list, using
+ *   the ScreenController method name as the action string. Back and Home are the exception
+ *   (safety.checkKey). Coordinate actions also check the app under each point. Text input
+ *   additionally runs safety.checkTextInput(pkg, text, isPassword)
  *   where isPassword is read from the focused AccessibilityNodeInfo (FOCUS_INPUT).
  * - Password detection prefers the service helper and falls back to the standard
  *   AccessibilityService.findFocus(FOCUS_INPUT) API, defaulting to false when unavailable.
+ * - tapElement finds an element of an earlier getUiTree again and refuses when it is gone or
+ *   cannot be told apart, instead of using old coordinates.
  * - typeText uses setTextOnFocusedNode, falls back to clipboard + pasteIntoFocusedNode on
  *   failure (never for password fields), and submits/enters via the service's
  *   performImeEnter() helper (with a direct ACTION_IME_ENTER fallback on API 30+). Password
@@ -50,16 +55,6 @@ import kotlin.math.roundToInt
  * - Unexpected exceptions are converted into failed ToolResults; coroutine cancellation is
  *   rethrown. Control actions must never throw.
  *
- * W07 API used (verified against AgentAccessibilityService.kt / UiTree.kt):
- *   foregroundPackage (property), rootPackage(): String?, refreshRoot(): AccessibilityNodeInfo?,
- *   tap(Float, Float): Boolean, longPress(Float, Float, Long): Boolean,
- *   swipe(Float, Float, Float, Float, Long): Boolean, globalAction(Int): Boolean,
- *   setTextOnFocusedNode(String): Boolean, pasteIntoFocusedNode(): Boolean,
- *   performImeEnter(): Boolean, isFocusedNodePassword(): Boolean,
- *   smartTap(Float, Float, Float, Boolean, Long): TapOutcome,
- *   tapByTextOutcome(String, Boolean, Int): TapOutcome?,
- *   UiTree.collect(root, maxElements, interactiveOnly, screenWidth, screenHeight)
- *   (takes ownership of root) and UiTree.toJson(nodes): JsonArray.
  * W09 contract: InkShape.Box/Circle/Arrow/TextLabel/Ripple normalized 0..1000 floats.
  * W13 contract: SafetyPolicy.Decision.Deny(reason).
  */
@@ -69,7 +64,48 @@ class AndroidScreenController(
     private val annotations: AnnotationSink? = null,
     private val safety: SafetyPolicy = SafetyPolicy(),
     private val launcher: AppLauncher = AppLauncher(context),
-) : ScreenController {
+) : ScreenController, UiChangeSource, ScreenReader {
+
+    private val observations = ObservationStore()
+    private val noService = UiChangeTracker(SystemClock::elapsedRealtime)
+
+    override fun mark(): UiChangeMark {
+        val service = connectedService() ?: return noService.mark()
+        service.listenForContentChanges()
+        return service.uiChanges.mark()
+    }
+
+    /** Without a connected service this still waits, then reports UNKNOWN. */
+    override suspend fun awaitSettled(since: UiChangeMark, quietMs: Long, maxMs: Long): SettleResult =
+        (connectedService()?.uiChanges ?: noService).awaitSettled(since, quietMs, maxMs)
+
+    override val ownPackage: String get() = context.packageName
+
+    override suspend fun read(): ScreenFacts? {
+        val service = connectedService() ?: return null
+        val windows = service.windowEntries()
+        val snapshot = service.captureUi { safety.isBlockedPackage(it) }?.use { it.snapshot }
+        val geometry = screenGeometry()
+        return ScreenFacts(
+            foreground = service.foreground(windows),
+            windows = windows,
+            snapshot = snapshot ?: UiSnapshot(emptyList(), geometry.widthPx, geometry.heightPx),
+            geometry = geometry,
+            tapTolerancePx = snapTolerancePx(geometry, TapSnapper.NEAR_TOLERANCE_DP),
+            passwordFocused = isFocusedPassword(service),
+        )
+    }
+
+    override fun signature(observationId: String, elementId: String): ElementSignature? =
+        observations.elements(observationId)?.get(elementId.trim())
+
+    override fun appName(packageName: String): String =
+        try {
+            val manager = context.packageManager
+            manager.getApplicationLabel(manager.getApplicationInfo(packageName, 0)).toString().ifBlank { packageName }
+        } catch (_: Exception) {
+            packageName
+        }
 
     /**
      * Full-display geometry in physical pixels. Uses WindowManager.currentWindowMetrics from a
@@ -119,7 +155,7 @@ class AndroidScreenController(
 
     override suspend fun tap(x: Int, y: Int): ToolResult = guard {
         val service = connectedService() ?: return@guard ToolResult.failure(MSG_ACCESSIBILITY_DISABLED)
-        val denied = actionDenied(currentPackage(service), "tap")
+        val denied = pointDenied(service, "tap", x to y)
         if (denied != null) return@guard denied
 
         val nx = x.coerceIn(0, 1000)
@@ -148,23 +184,15 @@ class AndroidScreenController(
             }
             ToolResult.ok(message, data)
         } else {
-            val message = if (outcome.snapped) {
-                val name = targetDisplayName(outcome)
-                if (name != null) {
-                    "Tap on $name could not be dispatched."
-                } else {
-                    "Tap on the snapped control could not be dispatched."
-                }
-            } else {
-                "Tap at ($nx, $ny) could not be dispatched."
-            }
-            ToolResult.failure(message, data)
+            val name = targetDisplayName(outcome) ?: "the snapped control"
+            val action = if (outcome.snapped) "Tap on $name" else "Tap at ($nx, $ny)"
+            gestureFailure(action, outcome.mayHaveActed, data)
         }
     }
 
     override suspend fun longPress(x: Int, y: Int, durationMs: Long): ToolResult = guard {
         val service = connectedService() ?: return@guard ToolResult.failure(MSG_ACCESSIBILITY_DISABLED)
-        val denied = actionDenied(currentPackage(service), "longPress")
+        val denied = pointDenied(service, "longPress", x to y)
         if (denied != null) return@guard denied
 
         val nx = x.coerceIn(0, 1000)
@@ -195,17 +223,9 @@ class AndroidScreenController(
             }
             ToolResult.ok(message, data)
         } else {
-            val message = if (outcome.snapped) {
-                val name = targetDisplayName(outcome)
-                if (name != null) {
-                    "Long press on $name could not be dispatched."
-                } else {
-                    "Long press on the snapped control could not be dispatched."
-                }
-            } else {
-                "Long press at ($nx, $ny) could not be dispatched."
-            }
-            ToolResult.failure(message, data)
+            val name = targetDisplayName(outcome) ?: "the snapped control"
+            val action = if (outcome.snapped) "Long press on $name" else "Long press at ($nx, $ny)"
+            gestureFailure(action, outcome.mayHaveActed, data)
         }
     }
 
@@ -217,7 +237,7 @@ class AndroidScreenController(
         durationMs: Long,
     ): ToolResult = guard {
         val service = connectedService() ?: return@guard ToolResult.failure(MSG_ACCESSIBILITY_DISABLED)
-        val denied = actionDenied(currentPackage(service), "swipe")
+        val denied = pointDenied(service, "swipe", x1 to y1, x2 to y2)
         if (denied != null) return@guard denied
 
         val nx1 = x1.coerceIn(0, 1000)
@@ -229,17 +249,17 @@ class AndroidScreenController(
         }
         val duration = durationMs.coerceIn(MIN_SWIPE_MS, MAX_SWIPE_MS)
         val geometry = screenGeometry()
-        val ok = service.swipe(
+        val gesture = service.swipe(
             toPixel(nx1, geometry.widthPx).toFloat(),
             toPixel(ny1, geometry.heightPx).toFloat(),
             toPixel(nx2, geometry.widthPx).toFloat(),
             toPixel(ny2, geometry.heightPx).toFloat(),
             duration,
         )
-        if (ok) {
+        if (gesture == GestureResult.DONE) {
             ToolResult.ok("Swiped from ($nx1, $ny1) to ($nx2, $ny2).")
         } else {
-            ToolResult.failure("Swipe from ($nx1, $ny1) to ($nx2, $ny2) could not be dispatched.")
+            gestureFailure("Swipe from ($nx1, $ny1) to ($nx2, $ny2)", gesture == GestureResult.UNCONFIRMED)
         }
     }
 
@@ -256,9 +276,6 @@ class AndroidScreenController(
                 "Unsupported scroll direction \"$direction\". Use up, down, left, or right."
             )
         }
-        val denied = actionDenied(currentPackage(service), "scroll")
-        if (denied != null) return@guard denied
-
         val dist = distance.coerceIn(MIN_SCROLL_DISTANCE, MAX_SCROLL_DISTANCE)
         val half = dist / 2
         val anchorX = (x ?: 500).coerceIn(0, 1000)
@@ -293,16 +310,19 @@ class AndroidScreenController(
             return@guard ToolResult.failure("Scroll cannot be performed at that screen edge.")
         }
 
+        val denied = pointDenied(service, "scroll", startX to startY, endX to endY)
+        if (denied != null) return@guard denied
+
         val geometry = screenGeometry()
-        val ok = service.swipe(
+        val gesture = service.swipe(
             toPixel(startX, geometry.widthPx).toFloat(),
             toPixel(startY, geometry.heightPx).toFloat(),
             toPixel(endX, geometry.widthPx).toFloat(),
             toPixel(endY, geometry.heightPx).toFloat(),
             SCROLL_DURATION_MS,
         )
-        if (!ok) {
-            return@guard ToolResult.failure("Scroll $dir could not be dispatched.")
+        if (gesture != GestureResult.DONE) {
+            return@guard gestureFailure("Scroll $dir", gesture == GestureResult.UNCONFIRMED)
         }
         if (x != null || y != null) {
             addRipple(anchorX, anchorY, longPress = false)
@@ -317,67 +337,64 @@ class AndroidScreenController(
     }
 
     /**
-     * Types [text] into the focused editable node. [clearExisting] is accepted for API parity:
-     * ACTION_SET_TEXT replaces existing field content regardless, so no extra clearing is needed.
+     * Types [text] into the focused field: after its present text, or instead of it when
+     * [clearExisting] is set. Falls back to the clipboard when the app refuses direct text.
      */
     override suspend fun typeText(text: String, submit: Boolean, clearExisting: Boolean): ToolResult = guard {
         if (text.isEmpty()) {
             return@guard ToolResult.failure("No text was provided to type.")
         }
         val service = connectedService() ?: return@guard ToolResult.failure(MSG_ACCESSIBILITY_DISABLED)
-        val pkg = currentPackage(service)
-        val denied = actionDenied(pkg, "typeText")
+        val foreground = service.foreground()
+        val denied = foregroundDenied(foreground, "typeText")
         if (denied != null) return@guard denied
 
+        // Password text never reaches the clipboard: a password field is denied here.
         val isPasswordField = isFocusedPassword(service)
-        val textDecision = safety.checkTextInput(pkg, text, isPasswordField)
+        val textDecision = safety.checkTextInput(foreground.surfacePackage, text, isPasswordField)
         if (textDecision is SafetyPolicy.Decision.Deny) {
             return@guard ToolResult.failure(textDecision.reason)
         }
 
-        val setOk = try {
-            service.setTextOnFocusedNode(text)
-        } catch (c: CancellationException) {
-            throw c
-        } catch (_: Throwable) {
-            false
+        val field = service.focusedField()
+            ?: return@guard ToolResult.failure("Could not type text: no editable field has focus. Tap the field first.")
+        if (field.hidesText && !clearExisting) {
+            return@guard ToolResult.failure(
+                "Nothing was typed: this field does not show DroidDive its present text, so adding to it " +
+                    "could erase it. Use clear_existing only if the user wants the text replaced.",
+                buildJsonObject { put("error_code", "FIELD_TEXT_HIDDEN") },
+            )
         }
+        val existing = field.text
+        val send = effectSender()
+        send.touching(TouchTarget(field.text.ifEmpty { null }, field.className, field.viewId))
+        val finalText = if (clearExisting) text else existing + text
+        val combined = safety.checkCombinedText(if (clearExisting) "" else existing, finalText)
+        if (combined is SafetyPolicy.Decision.Deny) return@guard ToolResult.failure(combined.reason)
 
-        val viaPaste: Boolean
-        val entered: Boolean
-        if (setOk) {
-            viaPaste = false
-            entered = true
-        } else if (isPasswordField) {
-            // Never stage text for a password field on the clipboard: the service refuses
-            // password nodes anyway, and staging would leak the secret to the clipboard.
-            return@guard ToolResult.failure(
-                "Could not type text: password fields are not supported by the accessibility service."
-            )
-        } else {
-            viaPaste = true
-            if (!copyToClipboard(text)) {
-                return@guard ToolResult.failure(
-                    "Could not type text: no focused editable field and clipboard was unavailable."
-                )
+        val setOk = service.setTextOnFocusedNode(finalText, if (clearExisting) null else existing, send)
+        val viaPaste = !setOk
+        if (viaPaste) {
+            // The field may have changed or lost focus meanwhile; typing blindly could mix texts.
+            // Replacing hidden text needs a selection we cannot make.
+            if (field.hidesText || service.focusedField() != field) {
+                return@guard unconfirmed("Could not type text: the field did not accept it or changed meanwhile. Look again.")
             }
-            entered = try {
-                service.pasteIntoFocusedNode()
-            } catch (c: CancellationException) {
-                throw c
-            } catch (_: Throwable) {
-                false
+            if (!copyToClipboard(text, send)) {
+                return@guard unconfirmed("Could not type text: the field refused it and the clipboard was unavailable.")
             }
-        }
-        if (!entered) {
-            return@guard ToolResult.failure(
-                "Could not type text: no focused editable field accepted the input."
-            )
+            if (!service.pasteIntoFocusedNode(replace = clearExisting, send)) {
+                return@guard unconfirmed("Could not type text: the focused field did not accept it.")
+            }
         }
 
         var submitted = false
         if (submit) {
-            submitted = performEnter(service)
+            // The app may have moved the focus while we typed; Enter must not land elsewhere.
+            val now = service.focusedField()
+            val sameField = now != null && now.windowId == field.windowId &&
+                now.viewId == field.viewId && now.className == field.className
+            submitted = sameField && performEnter(service, send)
             if (!submitted) {
                 return@guard ToolResult.failure(
                     "Text was entered, but submitting (IME enter) failed.",
@@ -385,6 +402,7 @@ class AndroidScreenController(
                         put("entered", true)
                         put("submitted", false)
                         put("viaPaste", viaPaste)
+                        put("replaced", clearExisting)
                     },
                 )
             }
@@ -392,7 +410,7 @@ class AndroidScreenController(
 
         ToolResult.ok(
             buildString {
-                append("Typed text")
+                append(if (clearExisting) "Replaced the field's text" else "Added text to the field")
                 if (viaPaste) append(" via paste")
                 if (submit) append(" and submitted")
                 append(".")
@@ -400,6 +418,7 @@ class AndroidScreenController(
             buildJsonObject {
                 put("submitted", submitted)
                 put("viaPaste", viaPaste)
+                put("replaced", clearExisting)
             },
         )
     }
@@ -413,8 +432,8 @@ class AndroidScreenController(
             return@guard ToolResult.failure("No key was provided.")
         }
         val service = connectedService() ?: return@guard ToolResult.failure(MSG_ACCESSIBILITY_DISABLED)
-        val denied = actionDenied(currentPackage(service), "pressKey")
-        if (denied != null) return@guard denied
+        val keyDecision = safety.checkKey(service.foreground(), normalized)
+        if (keyDecision is SafetyPolicy.Decision.Deny) return@guard ToolResult.failure(keyDecision.reason)
 
         val globalAction: Int? = when (normalized) {
             "back" -> AccessibilityService.GLOBAL_ACTION_BACK
@@ -425,20 +444,20 @@ class AndroidScreenController(
             else -> null
         }
         if (globalAction != null) {
-            val performed = service.globalAction(globalAction)
+            val performed = effectSender()() { service.globalAction(globalAction) }
             return@guard if (performed) {
                 ToolResult.ok("Pressed $normalized.", buildJsonObject { put("key", normalized) })
             } else {
-                ToolResult.failure("Could not perform global action \"$normalized\".")
+                unconfirmed("Could not perform global action \"$normalized\".")
             }
         }
 
         if (normalized == "enter" || normalized == "ime_enter") {
-            val ok = performEnter(service)
+            val ok = performEnter(service, effectSender())
             return@guard if (ok) {
                 ToolResult.ok("Pressed enter.", buildJsonObject { put("key", "enter") })
             } else {
-                ToolResult.failure("Could not press enter: no focused text field accepted the IME action.")
+                unconfirmed("Could not press enter: no focused text field accepted the IME action.")
             }
         }
 
@@ -457,7 +476,7 @@ class AndroidScreenController(
         if (cleaned.isEmpty()) {
             return@guard ToolResult.failure("No app name was provided.")
         }
-        val outcome = launcher.openApp(cleaned)
+        val outcome = launcher.openApp(cleaned, effectSender())
         if (!outcome.ok) {
             val data = buildJsonObject {
                 outcome.packageName?.let { put("package", it) }
@@ -485,7 +504,7 @@ class AndroidScreenController(
         if (cleaned.isEmpty()) {
             return@guard ToolResult.failure("No URL was provided.")
         }
-        val outcome = launcher.openUrl(cleaned)
+        val outcome = launcher.openUrl(cleaned, effectSender())
         if (!outcome.ok) {
             return@guard ToolResult.failure(outcome.message)
         }
@@ -510,38 +529,86 @@ class AndroidScreenController(
     override suspend fun getUiTree(maxElements: Int, interactiveOnly: Boolean): ToolResult = guard {
         val service = connectedService() ?: return@guard ToolResult.failure(MSG_ACCESSIBILITY_DISABLED)
         val limit = maxElements.coerceIn(MIN_TREE_ELEMENTS, MAX_TREE_ELEMENTS)
-        // refreshRoot() returns a fresh copy owned by the caller; UiTree.collect recycles it.
-        val root = service.refreshRoot()
+        val denied = foregroundDenied(service.foreground(), "getUiTree")
+        if (denied != null) return@guard denied
+        service.listenForContentChanges()
+        val capture = service.captureUi { safety.isBlockedPackage(it) }
             ?: return@guard ToolResult.failure("No active window is available to inspect.")
-        val rootPkg = try {
-            root.packageName?.toString()
-        } catch (_: Throwable) {
-            null
+        val selection = capture.use { it.snapshot.select(limit, interactiveOnly) }
+        val observationId = observations.add(selection.signatures)
+        val message = if (selection.truncated) {
+            "Captured ${selection.nodes.size} UI nodes; the list is cut."
+        } else {
+            "Captured ${selection.nodes.size} UI nodes."
         }
-        val pkg = rootPkg ?: currentPackage(service) ?: ""
-        val denied = actionDenied(pkg, "getUiTree")
-        if (denied != null) {
-            // UiTree.collect would normally take ownership and recycle the root; do it here too.
-            runCatching { root.recycle() }
-            return@guard denied
-        }
-        val geometry = screenGeometry()
-        val nodes = UiTree.collect(
-            root,
-            limit,
-            interactiveOnly,
-            screenWidth = geometry.widthPx,
-            screenHeight = geometry.heightPx,
-        )
-        val nodesJson = UiTree.toJson(nodes)
         ToolResult.ok(
-            "Captured ${nodes.size} UI nodes.",
+            message,
             buildJsonObject {
-                put("package", pkg)
-                put("nodes", nodesJson)
+                put("observation_id", observationId)
+                put("package", capture.snapshot.raw.firstOrNull()?.packageName.orEmpty())
+                put("truncated", selection.truncated)
+                put("total", selection.total)
+                put("nodes", UiTree.toJson(selection.nodes))
             },
         )
     }
+
+    override suspend fun tapElement(observationId: String, elementId: String, longPress: Boolean): ToolResult = guard {
+        val service = connectedService() ?: return@guard ToolResult.failure(MSG_ACCESSIBILITY_DISABLED)
+        val action = if (longPress) "longPress" else "tap"
+        val elements = observations.elements(observationId)
+            ?: return@guard elementFailure("STALE_OBSERVATION", "Observation \"$observationId\" is unknown or too old. Look again.")
+        val target = elements[elementId.trim()]
+            ?: return@guard elementFailure("UNKNOWN_ELEMENT", "There is no element \"$elementId\" in that observation.")
+        val denied = foregroundDenied(service.foreground(), action)
+        if (denied != null) return@guard denied
+
+        val capture = service.captureUi { safety.isBlockedPackage(it) }
+            ?: return@guard ToolResult.failure("No active window is available.")
+        capture.use {
+            val index = when (val match = ElementMatcher.find(target, it.snapshot)) {
+                is ElementMatch.Found -> match.index
+                ElementMatch.Gone -> return@guard elementFailure("ELEMENT_GONE", "That element is no longer on screen. Look again.")
+                ElementMatch.Ambiguous -> return@guard elementFailure(
+                    "ELEMENT_AMBIGUOUS",
+                    "Several elements now look like that one, so nothing was tapped. Look again.",
+                )
+            }
+            val element = it.snapshot.raw[index]
+            if (!element.enabled) {
+                return@guard elementFailure("ELEMENT_DISABLED", "That element is disabled.")
+            }
+            // Pressing keys one by one would get around the password rule of type_text.
+            if (element.window == WindowKind.KEYBOARD && isFocusedPassword(service)) {
+                return@guard ToolResult.failure("DroidDive won't type into password fields. Please enter it yourself.")
+            }
+            val outcome = service.tapElementNode(it.infos[index], element, it.snapshot.label(index), longPress) { x, y ->
+                val top = ForegroundResolver.windowAt(service.windowEntries(), x, y)
+                top == null || top.id == element.windowId
+            }
+            if (outcome.method == AgentAccessibilityService.METHOD_COVERED) {
+                return@guard elementFailure("ELEMENT_COVERED", "Something covers that element. Look again.")
+            }
+            val geometry = screenGeometry()
+            val hasPoint = outcome.actualX >= 0 && outcome.actualY >= 0
+            val x = if (hasPoint) toNormalized(outcome.actualX, geometry.widthPx) else null
+            val y = if (hasPoint) toNormalized(outcome.actualY, geometry.heightPx) else null
+            val data = buildJsonObject {
+                put("element", elementId.trim())
+                if (x != null) put("actual_x", x)
+                if (y != null) put("actual_y", y)
+                targetJson(outcome)?.let { json -> put("target", json) }
+                put("method", outcome.method)
+            }
+            val name = targetDisplayName(outcome) ?: "the element"
+            if (!outcome.ok) return@guard gestureFailure(if (longPress) "Long press on $name" else "Tap on $name", outcome.mayHaveActed, data)
+            if (x != null && y != null) addRipple(x, y, longPress)
+            ToolResult.ok(if (longPress) "Long-pressed $name." else "Tapped $name.", data)
+        }
+    }
+
+    private fun elementFailure(code: String, message: String): ToolResult =
+        ToolResult.failure(message, buildJsonObject { put("error_code", code) })
 
     override suspend fun tapText(text: String, exact: Boolean, index: Int): ToolResult = guard {
         val target = text.trim()
@@ -549,7 +616,7 @@ class AndroidScreenController(
             return@guard ToolResult.failure("No text was provided to tap.")
         }
         val service = connectedService() ?: return@guard ToolResult.failure(MSG_ACCESSIBILITY_DISABLED)
-        val denied = actionDenied(currentPackage(service), "tapText")
+        val denied = foregroundDenied(service.foreground(), "tapText")
         if (denied != null) return@guard denied
 
         val safeIndex = index.coerceAtLeast(0)
@@ -578,7 +645,7 @@ class AndroidScreenController(
         if (outcome.ok) {
             ToolResult.ok("Tapped \"$target\".", data)
         } else {
-            ToolResult.failure("Element with text \"$target\" was found but could not be tapped.", data)
+            gestureFailure("Tap on \"$target\"", outcome.mayHaveActed, data)
         }
     }
 
@@ -653,8 +720,31 @@ class AndroidScreenController(
         } catch (c: CancellationException) {
             throw c
         } catch (t: Throwable) {
-            ToolResult.failure("Unexpected error: ${t.message ?: t.javaClass.simpleName}")
+            // May have been thrown after the effect, so callers must not read this as "nothing happened".
+            ToolResult.failure(
+                "Unexpected error: ${t.message ?: t.javaClass.simpleName}",
+                buildJsonObject { put("error_code", "INTERNAL_ERROR") },
+            )
         }
+
+    /** A gesture that Android refused did nothing; one it took but did not confirm may have worked. */
+    private fun gestureFailure(
+        action: String,
+        mayHaveActed: Boolean,
+        data: JsonObject = buildJsonObject { },
+    ): ToolResult =
+        if (mayHaveActed) {
+            unconfirmed("$action was sent but not confirmed. It may have worked. Check the screen before repeating it.", data)
+        } else {
+            ToolResult.failure("$action could not be dispatched.", data)
+        }
+
+    /**
+     * Failure after an action was handed to Android. An action can report false after a timeout,
+     * so the screen may have changed all the same.
+     */
+    private fun unconfirmed(message: String, data: JsonObject = buildJsonObject { }): ToolResult =
+        ToolResult.failure(message, JsonObject(data + ("may_have_executed" to JsonPrimitive(true))))
 
     /** Returns the accessibility service only when a bound instance exists and is connected. */
     private fun connectedService(): AgentAccessibilityService? {
@@ -671,23 +761,34 @@ class AndroidScreenController(
         return if (connected) service else null
     }
 
-    private fun currentPackage(service: AgentAccessibilityService): String? =
-        try {
-            service.foregroundPackage ?: service.rootPackage()
-        } catch (_: Throwable) {
-            null
-        }
-
-    /** Returns a failure result when safety denies [action], or null when allowed. */
-    private fun actionDenied(packageName: String?, action: String): ToolResult? {
-        if (safety.strict && packageName.isNullOrBlank()) {
-            return ToolResult.failure(
-                "DroidDive couldn't verify which app is on screen, so it won't $action. " +
-                    "Bring the app to the foreground and try again.",
-            )
-        }
-        val decision = safety.checkAction(packageName, action)
+    /** Returns a failure result when safety denies [action] in what is in front, or null. */
+    private fun foregroundDenied(foreground: ForegroundState, action: String): ToolResult? {
+        val decision = safety.checkForeground(foreground, action)
         return if (decision is SafetyPolicy.Decision.Deny) ToolResult.failure(decision.reason) else null
+    }
+
+    /**
+     * [foregroundDenied] plus the app under each normalized point, because in split screen a
+     * gesture can land in a protected app that is visible but not active.
+     */
+    private fun pointDenied(
+        service: AgentAccessibilityService,
+        action: String,
+        vararg points: Pair<Int, Int>,
+    ): ToolResult? {
+        val entries = service.windowEntries()
+        foregroundDenied(service.foreground(entries), action)?.let { return it }
+        val geometry = screenGeometry()
+        for ((x, y) in points) {
+            val under = ForegroundResolver.windowAt(
+                entries,
+                toPixel(x, geometry.widthPx),
+                toPixel(y, geometry.heightPx),
+            )
+            val decision = safety.checkAction(under?.packageName, action)
+            if (decision is SafetyPolicy.Decision.Deny) return ToolResult.failure(decision.reason)
+        }
+        return null
     }
 
     private fun toPixel(norm: Int, sizePx: Int): Int {
@@ -792,16 +893,20 @@ class AndroidScreenController(
     }
 
     /** Presses IME enter on the focused input node (API 30+); caller owns nothing. */
-    private fun performEnter(service: AgentAccessibilityService): Boolean {
+    private fun performEnter(service: AgentAccessibilityService, send: EffectSender): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
         try {
-            if (service.performImeEnter()) return true
+            if (service.performImeEnter(send)) return true
+        } catch (c: CancellationException) {
+            throw c
         } catch (_: Throwable) {
             // Fall back to direct node action below.
         }
         val focused = findFocusedInputNode(service) ?: return false
         return try {
-            focused.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
+            send { focused.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id) }
+        } catch (c: CancellationException) {
+            throw c
         } catch (_: Throwable) {
             false
         } finally {
@@ -843,14 +948,14 @@ class AndroidScreenController(
         }
     }
 
-    private suspend fun copyToClipboard(text: String): Boolean =
+    private suspend fun copyToClipboard(text: String, send: EffectSender): Boolean =
         withContext(Dispatchers.Main.immediate) {
             try {
                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                 if (clipboard == null) {
                     false
                 } else {
-                    clipboard.setPrimaryClip(ClipData.newPlainText(CLIP_LABEL, text))
+                    send { clipboard.setPrimaryClip(ClipData.newPlainText(CLIP_LABEL, text)) }
                     true
                 }
             } catch (c: CancellationException) {

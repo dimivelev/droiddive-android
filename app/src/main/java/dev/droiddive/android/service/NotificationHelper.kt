@@ -12,6 +12,8 @@ import dev.droiddive.android.MainActivity
 import dev.droiddive.android.R
 import dev.droiddive.android.runtime.AgentPhase
 import dev.droiddive.android.runtime.AgentUiState
+import dev.droiddive.android.runtime.headline
+import dev.droiddive.android.runtime.isActive
 
 /**
  * W20: builds and updates the single ongoing foreground-service notification for a live session.
@@ -106,6 +108,14 @@ class NotificationHelper(private val context: Context) {
                 .addAction(0, muteTitle, muteIntent)
                 .addAction(0, "End session", stopIntent)
 
+        if (state.task.isActive()) {
+            builder.addAction(
+                0,
+                "Stop task",
+                servicePendingIntent(AgentForegroundService.ACTION_STOP_TASK, REQUEST_STOP_TASK),
+            )
+        }
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             builder.setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
         }
@@ -145,6 +155,10 @@ class NotificationHelper(private val context: Context) {
         val error = sanitizeNotificationText(state.lastError, MAX_ERROR_CHARS)
         if (error.isNotEmpty()) return error
 
+        if (state.directRequest != null) return "Waiting for your approval"
+        // Only the state, because status and questions can quote the screen.
+        state.task?.takeIf { it.isActive() }?.let { return it.headline() }
+
         val caption = sanitizeNotificationText(state.captions, MAX_CAPTION_CHARS)
         if (caption.isNotEmpty()) return caption
 
@@ -169,6 +183,7 @@ class NotificationHelper(private val context: Context) {
         private const val REQUEST_CONTENT: Int = 100
         private const val REQUEST_TOGGLE_MUTE: Int = 101
         private const val REQUEST_STOP: Int = 102
+        private const val REQUEST_STOP_TASK: Int = 103
 
         private const val ACCENT_COLOR: Int = 0xFF5EE7F7.toInt()
         private const val MAX_ERROR_CHARS: Int = 120

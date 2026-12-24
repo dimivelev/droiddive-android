@@ -5,7 +5,7 @@
 
     <!-- Accessibility service disclosure shown in Android Accessibility settings. -->
     <string name="accessibility_service_label">DroidDive</string>
-    <string name="accessibility_service_description">DroidDive reads the text and controls on your screen and can capture the app window (a screenshot, on Android 14+) to understand what you are looking at while a live session is active. It can also tap, swipe, scroll, type, and open apps for you. This only happens while you have started a live session and given your permission. DroidDive never accepts permission, payment, or system dialogs automatically, and you can stop it at any time from the floating HUD or notification.</string>
+    <string name="accessibility_service_description">DroidDive reads the text and controls on your screen and can capture the app window (a screenshot, on Android 14+) to understand what you are looking at while a live session or a task is active. During a task, the screenshot, text and controls are sent to the task model you chose in Settings. It can also tap, swipe, scroll, type, and open apps for you. This only happens while you have started a live session or a task and given your permission. DroidDive never accepts permission, payment, or system dialogs automatically, and you can stop it at any time from the floating HUD or notification.</string>
     <!-- Alias kept for documentation and spec references. -->
     <string name="accessibility_desc">@string/accessibility_service_description</string>
 

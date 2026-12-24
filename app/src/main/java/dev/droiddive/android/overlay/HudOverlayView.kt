@@ -110,6 +110,8 @@ class HudOverlayView(
 
     internal var host: HudWindowHost? = null
 
+    private val taskCard = TaskCardView(context, callbacks)
+
     private val density: Float = resources.displayMetrics.density
 
     private fun dp(value: Float): Float = value * density
@@ -304,6 +306,7 @@ class HudOverlayView(
         )
         captionPanel.addView(captionText)
         addView(captionPanel)
+        addView(taskCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
     }
 
     private fun setupListeners() {
@@ -394,6 +397,7 @@ class HudOverlayView(
             state.phase == AgentPhase.CONNECTING
         updatePulse()
 
+        taskCard.render(state)
         refreshCaption()
         invalidate()
     }
@@ -669,6 +673,10 @@ class HudOverlayView(
     // ---------------------------------------------------------------------------------------------
     // Touch: drag vs tap
     // ---------------------------------------------------------------------------------------------
+
+    /** This app's own gestures may land on the HUD. They must never press Allow, or anything else. */
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean =
+        CardPressGuard.isInjected(event.flags) || super.dispatchTouchEvent(event)
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (!uiReady) return super.onTouchEvent(event)

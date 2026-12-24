@@ -1,6 +1,6 @@
 # DroidDive — Privacy Policy
 
-**Last updated:** 2026-12-17 · **Applies to:** DroidDive (`dev.droiddive.android`, preview `v0.1.0-alpha.3`, debug build `dev.droiddive.android.debug`)
+**Last updated:** 2026-12-23 · **Applies to:** DroidDive (`dev.droiddive.android`, preview `v0.1.0-alpha.3`, debug build `dev.droiddive.android.debug`)
 
 This is a plain-language description of what the app does with your data. It describes the app's actual behaviour and design. Where a feature is planned or must be confirmed in a release build, we say so. DroidDive was formerly Skydive for Android; `v0.1.0-alpha.3` is a full rename with a **new Android package** (`dev.droiddive.android`, debug `dev.droiddive.android.debug`), preferences file (`droiddive_prefs`, stored as `droiddive_prefs.xml`), and Keystore alias (`droiddive_api_key_v1`). Because the package ID changed, alpha.3 installs as a **fresh app** and does not inherit API keys, settings, or transcripts from the earlier alpha.2 app. The rename and fresh install do not change what data the app processes or where it goes.
 
@@ -8,7 +8,8 @@ This is a plain-language description of what the app does with your data. It des
 
 - **DroidDive has no developer server and no analytics.** Nobody on the project receives your screen, audio, API key, or transcripts.
 - **While you are live**, your microphone audio, screenshots of your screen, typed text, and screen-control results are sent **directly from your phone to Google's Gemini API** so the model can see, hear, answer, and act. That is how the app works.
-- **Your Gemini API key** is stored on your phone, encrypted with Android Keystore, and never written to logs or backups.
+- **While a task runs**, screenshots, the text and controls on your screen, and your task are sent to the **task model** you set up in Settings, which operates the phone. Screen frames to Google pause until the task ends; your microphone audio continues. By default that is DeepSeek-V4.1-Flash at `opencode.ai`. Nothing goes there until you add a key and agree. See [section 4a](#4a-the-task-model).
+- **Your API keys** (Gemini and task model) are stored on your phone, encrypted with Android Keystore, and never written to logs or backups.
 - **Nothing is recorded or saved** by the app: no audio files, no screenshots, no transcript history on disk.
 - **Google's terms govern the Gemini API**, including free-tier data use (which may include human review). Read the section ["Google's role and free-tier data use"](#4-googles-role-and-free-tier-data-use).
 
@@ -25,6 +26,8 @@ This is a plain-language description of what the app does with your data. It des
 | **Tool results and annotations** | Generated on the phone during the session | Tool results go to Google Gemini; annotations are drawn locally | Feedback so the model knows whether an action worked. Not saved. |
 | **Model audio and captions/transcripts** | Google Gemini Live API | Played through the speaker/headset and shown in the HUD; transcripts held in **memory only** in the app process | Lets you hear and read the answer. Cleared when the session ends (at the latest when the next session starts) and when the app restarts. Never written to disk. |
 | **Gemini API key** | You paste it into Settings | Used only to authenticate DroidDive's connection to Google's Gemini API | Encrypted at rest with an Android Keystore key (AES-256-GCM); excluded from backup and device transfer; never logged, never shown in full, never included in prompts. |
+| **Task data for the task model** (goal, your later instructions, your answers to its questions, action log, screenshots, on-screen text and controls) | Your request and your screen, only while a task runs | The task model address in Settings, over HTTPS (default `opencode.ai`), with a random id for the task | Lets the task model choose the next action. DroidDive does not save it. The provider may pass it to other companies that run the model. |
+| **Task model keys** | You paste them into Settings, one per address | Sent only to the address they were entered for | Encrypted like the Gemini key. If the address changes, the old key is not sent to the new one. |
 | **App settings** (voice, thinking level, frame rate, frame long side, JPEG quality, custom instructions) | You set them in Settings | Stay on the phone (app-private preferences); custom instructions and chosen voice are sent to Gemini in the session setup | Remember your preferences between launches. Excluded from backup and device transfer. |
 
 **Not collected at all:** contacts, location, SMS/call logs, photos, installed-app inventory beyond what Android's launcher query exposes for opening apps by name, advertising identifiers, device fingerprints, analytics or crash telemetry.
@@ -33,13 +36,13 @@ This is a plain-language description of what the app does with your data. It des
 
 ## 2. When data leaves your phone
 
-Data is sent to Google **only while a live session is running** — that is, after you tap **Go Live** and approve screen sharing, until you tap **Stop** (or the session ends due to error, idle timeout, screen lock, or revoked permissions).
+Data is sent to the task model **only while a task runs** (section 4a). "Test connection" in Settings sends a test picture and short test texts, never your screen, and only when you tap it. Data is sent to Google **only while a live session is running** — that is, after you tap **Go Live** and approve screen sharing, until you tap **Stop** (or the session ends due to error, idle timeout, screen lock, or revoked permissions).
 
 While live:
 
-- Audio and screen frames stream to Gemini while the session is active. While DroidDive is speaking, the audio stream contains silence rather than live microphone sound; while muted, no microphone audio is streamed.
+- Audio and screen frames stream to Gemini while the session is active, except that no screen frames go to Gemini while a task runs. While DroidDive is speaking, the audio stream contains silence rather than live microphone sound; while muted, no microphone audio is streamed.
 - Nothing is sent before the connection is fully set up, and nothing is sent after Stop.
-- The connection goes **only** to `generativelanguage.googleapis.com` over TLS (system certificate authorities only; cleartext HTTP is disabled for all internet hosts; localhost is allowed only for developer testing).
+- The live connection goes only to `generativelanguage.googleapis.com`, and task steps go only to your task model address. Both use TLS (system certificate authorities only). Redirects from the task model address are not followed. Debug builds also allow cleartext to the device itself and the emulator host, for developer testing.
 - There is no developer-operated backend, proxy, relay, or cloud sync. The project does not run a server that receives your data.
 
 ---
@@ -71,6 +74,20 @@ In particular, per Google's [Gemini API Additional Terms](https://ai.google.dev/
 
 ---
 
+## 4a. The task model
+
+During a task a second model operates the phone. You choose its provider, address and model in Settings. Before the first task DroidDive names the host and the model and asks for your agreement. It asks again if you change the address, the model or the extra options, or allow screenshots after agreeing to "Controls only".
+
+- **What it receives at each step:** your task, your later instructions and answers to its questions, the actions so far, the text and controls on the screen, and one screenshot. This can include messages, notifications and other people's data. With "Controls only" switched on, no screenshot is sent.
+- **OpenCode (default):** OpenCode passes requests to the company that runs the model. Its [privacy policy](https://opencode.ai/legal/privacy-policy) says prompts are not stored, except by hosted agents, which DroidDive does not use. The Go plan lists no training and 0 days of retention; its hosting country for this model is not named and may be outside the US and EU (read 2026-12-23).
+- **DeepSeek direct:** its [privacy policy](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html) says personal data is stored in China and used to improve models.
+- **OpenRouter:** the preset asks for hosts that keep nothing, but "Safety Retention" hosts may still keep prompts unless your account is set to "ZDR only".
+- **Custom address:** DroidDive knows nothing about how it handles your data.
+
+DroidDive cannot see where a provider forwards your data. The provider's terms apply, not this document.
+
+---
+
 ## 5. Safety features and their privacy limits
 
 The app includes conservative guardrails:
@@ -79,9 +96,13 @@ The app includes conservative guardrails:
 - No reading or typing into password fields; password nodes are redacted from UI-tree data. Typing card-like numbers is refused in strict mode, and typed text is capped at 4,000 characters.
 - Bounded tool calls per user turn (24 in strict mode; 40 with strict safety off).
 - One-tap Stop in the HUD and notification; Stop ends the session, stops microphone and screen capture, and releases the overlays and network connection. (Stop always works, even if a guardrail fails.)
-- The app's system prompt tells the model to treat on-screen text as untrusted data, never to reveal secrets, and to ask you before sending, deleting, paying, calling, or installing. **This preview has no confirmation card or code-enforced confirmation step for those actions** — treat irreversible actions as your responsibility and do them yourself. The confirm-before-send card is planned before broader release.
+- **Confirmation card, enforced in code.** Both the live model and the task model must wait for your approval before a step that looks like it would send, publish, call, buy, delete, install, accept terms, give a permission or change an account. The same goes for Enter and buttons without a label in messaging and mail apps that DroidDive recognizes, and for opening a web address you did not mention, also when it is typed into a text field and submitted. This also applies with strict safety off. The task model can ask for more cards, but neither model can remove one.
+- For a tap, the card shows the app, the button and any text you or DroidDive already entered, as they are on your screen and not as the model describes them. For typing it shows the text that would then be in the field, and for a web page the address. Texts longer than 500 characters are cut. An approval covers that one action. If the app, the window, the button, the text around it or the text in an input field changes meanwhile, the action is not done. A changed picture is not noticed, and opening a web address has no such check. Without an answer within 60 seconds it is not done either.
+- **Passwords and codes are yours to enter.** For password, PIN and code fields that DroidDive recognizes, it does not type; during a task it asks you to do that step yourself. If a question from the task model is recognized as asking for such a secret, you get that request instead of the question.
+- A task ends after 30 steps or 3 minutes of work. **Stop task** cancels it directly, without asking a model. It cannot take back an action that was already sent to the phone.
+- Both models are told to treat on-screen text as untrusted data.
 
-**These are guardrails, not guarantees.** The blocklist cannot recognize every sensitive app or web banking inside a browser, and prompt injection through on-screen content is not a solved problem. The model can still mishear or misread a request, and without a confirmation card in this preview it could act on an allowed app. Content already sent to Google cannot be "unsent" by stopping. Always supervise the agent, especially when the screen contains information you would not want read aloud, shown in captions, or sent to Google.
+**These are guardrails, not guarantees.** DroidDive recognizes risky steps and secret fields by word lists in some languages, by app names and by the labels apps give their buttons. It will miss icons without a useful label, other languages and unusual wording, and an app can label a button misleadingly. A tap at a place where DroidDive finds no control gets a card only in messaging and mail apps that DroidDive recognizes. In games and drawings DroidDive sees no buttons, so it may not notice that the picture changed before a tap. Private data can still leave the phone without a card inside a web search or in a form on a website. An address you did not mention can also be missed if it is written in an unusual form, if the button that opens it has an unusual or untranslated label, or if Android does not report which field is in use. Harmless buttons, such as "Order history", and file names that look like an address can get a card too. The blocklist cannot recognize every sensitive app or web banking inside a browser, and prompt injection through on-screen content is not a solved problem. The models can mishear or misread a request. Content already sent to Google or to the task model's provider cannot be "unsent" by stopping. Always supervise the agent, especially when the screen contains information you would not want read aloud, shown in captions, or sent to these companies.
 
 ---
 
@@ -109,10 +130,10 @@ The microphone can pick up anyone near you, and the screen may show other people
 | Stop all capture immediately | Tap **Stop** in the HUD or notification (or **End Session** in the app). |
 | Stop the microphone but keep looking at the screen | When DroidDive is quiet, tap the mic button in the HUD/Home (or the notification's **Mute** action). Live mic audio stops being sent; screen frames continue. While DroidDive is speaking, the first tap interrupts playback instead of muting — tap again once it is quiet to mute. |
 | Prevent certain screens from being seen | Apps with `FLAG_SECURE` (banking, password managers, DRM video) automatically appear black. Do not open other sensitive content while live. |
-| Delete your API key from the phone | Settings → Remove key. |
+| Delete your API key from the phone | Settings → Remove saved key (Gemini), or Remove this key (task model, for the address shown). |
 | Revoke the key for all uses | Delete/regenerate it at <https://aistudio.google.com/apikey>. |
 | Remove all local app data | Uninstall DroidDive or clear its storage in Android Settings → Apps → DroidDive. The old alpha.2 app (if kept installed) has separate storage; uninstall it separately to remove its data. |
-| Check what is stored | App-private preferences contain only your settings and the encrypted key payload (`v1:<iv>:<ciphertext>`). No media or transcript files are created. |
+| Check what is stored | App-private preferences contain only your settings, connection test results, your task model agreement and the encrypted key payloads (`v1:<iv>:<ciphertext>`). No media or transcript files are created. Debug builds also keep a local timing log of steps (tool names, times and outcomes; no screen text, typed text or keys). |
 
 ---
 

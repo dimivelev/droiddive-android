@@ -1,0 +1,147 @@
+package dev.droiddive.android.service
+
+import android.app.KeyguardManager
+import android.content.Context
+import android.os.PowerManager
+import dev.droiddive.android.capture.DeviceScreen
+import dev.droiddive.android.capture.WorkerScreenReader
+import dev.droiddive.android.control.ActionGate
+import dev.droiddive.android.control.AgentAccessibilityService
+import dev.droiddive.android.control.AndroidScreenController
+import dev.droiddive.android.control.SafetyPolicy
+import dev.droiddive.android.overlay.OverlayController
+import dev.droiddive.android.runtime.AgentRuntime
+import dev.droiddive.android.runtime.TranscriptRole
+import dev.droiddive.android.runtime.isActive
+import dev.droiddive.android.task.TaskCoordinator
+import dev.droiddive.android.task.TaskState
+import dev.droiddive.android.worker.model.WorkerReadiness
+import dev.droiddive.android.worker.model.WorkerSettings
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Builds the worker for one session and shows its state. */
+class WorkerTask(
+    private val context: Context,
+    private val overlay: OverlayController,
+    private val worker: WorkerSettings,
+    screen: DeviceScreen,
+    /** Also tells the voice session when the screen changed; the gate does not. */
+    val controller: AndroidScreenController,
+    safety: SafetyPolicy,
+    parentScope: CoroutineScope,
+    /** Stops the voice model's running action. */
+    yieldPhone: () -> Unit,
+) {
+    private val scope = CoroutineScope(SupervisorJob(parentScope.coroutineContext[Job]) + Dispatchers.Default)
+
+    private val confirmations =
+        DirectConfirmations(
+            show = { request ->
+                AgentRuntime.setDirectRequest(request)
+                render()
+            },
+            canShow = { overlay.isHudVisible },
+        )
+
+    /** The voice model's phone tools go through this; the worker uses the same one. */
+    val gate = ActionGate(controller, controller, safety, confirmations::ask, ::userText)
+
+    private val coordinator =
+        TaskCoordinator(
+            scope = scope,
+            model = worker.model,
+            // Reads past the gate, which refuses reads by the voice model during a task.
+            screen = WorkerScreenReader(controller, screen.camera, ::isOwnAppInFront) {
+                controller.getUiTree(MAX_CONTROLS, interactiveOnly = false)
+            },
+            gate = gate,
+            allowControlsOnly = worker.allowControlsOnly,
+        )
+
+    val host =
+        TaskHost(
+            controls = coordinator,
+            scope = scope,
+            startProblem = ::startProblem,
+            onStarting = yieldPhone,
+            stopReason = ::stopReason,
+            say = { message ->
+                AgentRuntime.addNote(message)
+                render()
+            },
+        )
+
+    init {
+        scope.launch {
+            coordinator.state.collect { state ->
+                AgentRuntime.setTask(state?.let { redacted(it) })
+                render()
+                if (!state.isActive()) overlay.makeHudRecordable()
+            }
+        }
+    }
+
+    /** Resolves the open card, whichever model caused it. Ignores a request that is no longer open. */
+    fun respond(requestId: String, approved: Boolean) {
+        if (!confirmations.respond(requestId, approved)) host.respond(requestId, approved)
+    }
+
+    fun close() {
+        host.close()
+        scope.cancel()
+        AgentRuntime.setDirectRequest(null)
+    }
+
+    private fun render() = overlay.render(AgentRuntime.state.value)
+
+    private fun isOwnAppInFront(): Boolean =
+        AgentAccessibilityService.instance()?.foregroundPackage == context.packageName
+
+    private suspend fun startProblem(): String? =
+        withContext(Dispatchers.IO) {
+            when {
+                // Without the HUD there is no Stop task button and no approval card.
+                !overlay.isHudVisible -> "allow DroidDive to display over other apps"
+                worker.readiness() != WorkerReadiness.READY ->
+                    worker.readinessMessage() ?: "set up the task model in Settings"
+                !worker.hasConsent() -> "agree to the task notice in the app"
+                else -> null
+            }
+        }
+
+    private fun stopReason(): String? {
+        val power = context.getSystemService(PowerManager::class.java)
+        val keyguard = context.getSystemService(KeyguardManager::class.java)
+        return when {
+            !AgentAccessibilityService.isConnected() -> "DroidDive's accessibility service is off"
+            power?.isInteractive == false -> "the screen is off"
+            keyguard?.isKeyguardLocked == true -> "the screen is locked"
+            else -> null
+        }
+    }
+
+    private suspend fun redacted(state: TaskState): TaskState =
+        withContext(Dispatchers.IO) {
+            state.copy(
+                goal = worker.redact(state.goal),
+                status = worker.redact(state.status),
+                pending = state.pending?.let { it.copy(prompt = worker.redact(it.prompt)) },
+            )
+        }
+
+    private fun userText(): String =
+        AgentRuntime.state.value.transcripts
+            .filter { it.role == TranscriptRole.USER }
+            .joinToString("\n") { it.text }
+
+    private companion object {
+        /** The most the control list allows. Plain text is included, because results are checked against it. */
+        const val MAX_CONTROLS = 80
+    }
+}

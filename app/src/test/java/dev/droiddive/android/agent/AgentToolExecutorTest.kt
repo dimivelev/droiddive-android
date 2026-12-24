@@ -77,6 +77,9 @@ class AgentToolExecutorTest {
         ): ToolResult = record("draw_annotation", kind, x, y, x2, y2, w, h, label)
 
         override suspend fun clearAnnotations(): ToolResult = record("clear_annotations")
+
+        override suspend fun tapElement(observationId: String, elementId: String, longPress: Boolean): ToolResult =
+            record("tap_element", observationId, elementId, longPress)
     }
 
     private fun jsonArgs(vararg pairs: Pair<String, Any?>): JsonObject =
@@ -313,6 +316,28 @@ class AgentToolExecutorTest {
                 FakeScreenController.RecordedCall("tap_text", listOf("Delete", true, 2)),
                 screen.calls[1],
             )
+        }
+
+    @Test
+    fun tapElementMapsIdsAndRequiresBoth() =
+        runTest {
+            val screen = FakeScreenController()
+            val executor = AgentToolExecutor(screen)
+
+            executor.execute(call("tap_element", jsonArgs("observation_id" to "o7", "element_id" to "e3")))
+            executor.execute(
+                call("tap_element", jsonArgs("observation_id" to "o7", "element_id" to "e4", "long_press" to true)),
+            )
+            val missing = executor.execute(call("tap_element", jsonArgs("element_id" to "e3")))
+
+            assertEquals(
+                listOf(
+                    FakeScreenController.RecordedCall("tap_element", listOf("o7", "e3", false)),
+                    FakeScreenController.RecordedCall("tap_element", listOf("o7", "e4", true)),
+                ),
+                screen.calls,
+            )
+            assertEquals("INVALID_ARGS", missing.errorCode())
         }
 
     @Test
