@@ -43,7 +43,7 @@ Do not edit build files from docs/scripts; the lead owns `settings.gradle.kts`,
 CI uses standard hosted Android tooling (`actions/setup-java@v4` Temurin 21,
 `android-actions/setup-android@v3`, SDK at `/usr/local/lib/android/sdk`) and installs
 `platform-tools`, `platforms;android-37.1`, `build-tools;37.0.0` via `sdkmanager`.
-Mirrors in `settings.gradle.kts` are harmless there.
+Mirrors in `settings.gradle.kts` are harmless there. GitHub Actions skips them and uses only the official repositories.
 
 ### Environment variables
 
