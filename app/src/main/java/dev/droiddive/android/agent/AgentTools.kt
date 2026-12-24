@@ -34,7 +34,21 @@ object AgentToolCatalog {
             "clear_annotations",
         )
 
+    private val TASK_TOOL_NAMES: Set<String> =
+        linkedSetOf(
+            "start_task",
+            "update_task",
+            "respond_confirmation",
+            "get_task_status",
+            "stop_task",
+            "open_app",
+            "press_key",
+        )
+
     fun names(): Set<String> = TOOL_NAMES
+
+    /** The tools when a separate task model controls the phone. */
+    fun taskNames(): Set<String> = TASK_TOOL_NAMES
 
     fun declarations(thinkingLevel: ThinkingLevel): JsonArray {
         val behavior = if (thinkingLevel == ThinkingLevel.MINIMAL) "BLOCKING" else "NON_BLOCKING"
@@ -373,6 +387,136 @@ object AgentToolCatalog {
                     behavior = behavior,
                     properties = buildJsonObject { },
                     required = emptyList(),
+                ),
+            )
+        }
+    }
+
+    /** See [taskNames]. Every one of these calls is answered at once. */
+    fun taskDeclarations(thinkingLevel: ThinkingLevel): JsonArray {
+        val behavior = if (thinkingLevel == ThinkingLevel.MINIMAL) "BLOCKING" else "NON_BLOCKING"
+        return buildJsonArray {
+            add(
+                declaration(
+                    name = "start_task",
+                    description =
+                        "Hand a job on the phone, or a question about the screen, to the task model, which sees " +
+                            "and operates the phone. Returns a task_id at once; the job has then only started. " +
+                            "Its result comes later as a final event. Only one task can be active. Call this only " +
+                            "for something the user just asked for.",
+                    behavior = behavior,
+                    properties =
+                        buildJsonObject {
+                            put(
+                                "goal",
+                                stringProperty(
+                                    "What the user wants, complete and in the user's own words, with names, texts " +
+                                        "and numbers exactly as said. Add nothing the user did not say.",
+                                ),
+                            )
+                            put(
+                                "constraints",
+                                stringProperty("Limits the user gave, for example 'do not send it yet'. Omit if none."),
+                            )
+                            put(
+                                "mode",
+                                enumProperty(
+                                    listOf("act", "look"),
+                                    "act operates the phone. look only answers a question about the present screen " +
+                                        "and touches nothing.",
+                                ),
+                            )
+                        },
+                    required = listOf("goal", "mode"),
+                ),
+            )
+            add(
+                declaration(
+                    name = "update_task",
+                    description =
+                        "Pass on what the user just said about the active task: a change, the answer to its " +
+                            "question (with request_id), or 'continue' for a paused task. A finished task cannot " +
+                            "be updated; start a new one.",
+                    behavior = behavior,
+                    properties =
+                        buildJsonObject {
+                            put("task_id", stringProperty("Id of the active task."))
+                            put("instruction", stringProperty("The change or answer, in the user's own words."))
+                            put("request_id", stringProperty("Id of the question that this answers. Omit otherwise."))
+                        },
+                    required = listOf("task_id", "instruction"),
+                ),
+            )
+            add(
+                declaration(
+                    name = "respond_confirmation",
+                    description =
+                        "Pass on the user's clear yes or no to an approval request. Call it only after the user " +
+                            "heard the whole request and answered it. The app checks the user's own words; " +
+                            "anything but a plain yes or no leaves the request open.",
+                    behavior = behavior,
+                    properties =
+                        buildJsonObject {
+                            put("request_id", stringProperty("Id of the open approval request."))
+                            put("decision", enumProperty(listOf("approve", "decline"), "What the user said."))
+                        },
+                    required = listOf("request_id", "decision"),
+                ),
+            )
+            add(
+                declaration(
+                    name = "get_task_status",
+                    description = "Return the state and step of the task, and the id of an open request.",
+                    behavior = behavior,
+                    properties =
+                        buildJsonObject {
+                            put("task_id", stringProperty("Id of the task. Omit for the present one."))
+                        },
+                    required = emptyList(),
+                ),
+            )
+            add(
+                declaration(
+                    name = "stop_task",
+                    description =
+                        "Stop the task. Call it at once when the user wants to stop. It has stopped only when " +
+                            "its final event says so.",
+                    behavior = behavior,
+                    properties =
+                        buildJsonObject {
+                            put("task_id", stringProperty("Id of the task. Omit for the present one."))
+                        },
+                    required = emptyList(),
+                ),
+            )
+            add(
+                declaration(
+                    name = "open_app",
+                    description =
+                        "Open an app when the user asks for just that. Works only while no task is active. For " +
+                            "anything to do inside the app, use start_task instead.",
+                    behavior = behavior,
+                    properties =
+                        buildJsonObject {
+                            put(
+                                "query",
+                                stringProperty("App name as the user said it, or an Android package name."),
+                            )
+                        },
+                    required = listOf("query"),
+                ),
+            )
+            add(
+                declaration(
+                    name = "press_key",
+                    description =
+                        "Press Back or Home when the user asks for just that. Works only while no task is active.",
+                    behavior = behavior,
+                    properties =
+                        buildJsonObject {
+                            put("key", enumProperty(listOf("back", "home"), "Key to press."))
+                        },
+                    required = listOf("key"),
                 ),
             )
         }

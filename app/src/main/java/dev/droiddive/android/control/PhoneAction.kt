@@ -47,6 +47,9 @@ interface ScreenReader {
     /** Null when the accessibility service is not available. */
     suspend fun read(): ScreenFacts?
 
+    /** What is in front right now, for a check just before an effect. Null when it is unknown. */
+    fun front(): Front?
+
     /** An element of an earlier get_ui_tree result; null when it is unknown or too old. */
     fun signature(observationId: String, elementId: String): ElementSignature?
 

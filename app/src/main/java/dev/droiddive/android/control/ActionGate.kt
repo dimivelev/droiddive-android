@@ -22,14 +22,18 @@ import java.util.concurrent.atomic.AtomicInteger
 class ActionPermit(
     /** Checked right before every effect. Must be cheap and must not take a lock. */
     val isCurrent: () -> Boolean,
-    /** What the user said or typed; decides whether an address was named by the user. */
-    val userText: () -> String,
+    /** What the user typed for this action's task. With the gate's userText it decides whether the user named an address. */
+    val typedText: () -> String,
     /** Shows the card and returns whether the user approved. */
     val confirm: suspend (PendingRequest) -> Boolean,
     /** The model asked for approval itself. It can only add a card, never remove one. */
     val needsConfirmation: Boolean = false,
     /** The screen the action was chosen on; coordinates are valid only while it is unchanged. */
     val observed: ScreenFacts? = null,
+    /** The task may only look: nothing is ever sent. */
+    val lookOnly: Boolean = false,
+    /** Returns when an action may start; suspends for a short time while the user is speaking. */
+    val awaitTurn: suspend () -> Unit = {},
 )
 
 enum class GateStatus {
@@ -62,6 +66,7 @@ class ActionGate(
     private val reader: ScreenReader,
     private val safety: SafetyPolicy,
     private val confirmDirect: suspend (PendingRequest) -> Boolean,
+    /** The user's own words in the voice session, spoken or typed; never a model's. */
     private val userText: () -> String = { "" },
 ) : ScreenController {
     private val handOffLock = HandOffLock()
@@ -83,6 +88,8 @@ class ActionGate(
     fun awaitIdle() = handOffLock.awaitIdle()
 
     suspend fun perform(action: PhoneAction, permit: ActionPermit): GateResult {
+        if (permit.lookOnly) return GateResult(GateStatus.REFUSED, failure("LOOK_ONLY", "This task may only look at the screen."))
+        permit.awaitTurn()
         if (!permit.isCurrent()) return stale(NOT_CURRENT, MSG_NOT_CURRENT)
         val first = judge(action, permit)
         val approved = when (first) {
@@ -100,6 +107,7 @@ class ActionGate(
                 }
                 // Give the card time to disappear, so that it cannot take the tap.
                 delay(CARD_REMOVAL_MS)
+                permit.awaitTurn()
                 true
             }
         }
@@ -138,7 +146,11 @@ class ActionGate(
         val label: String?,
         val isField: Boolean,
         val onKeyboard: Boolean = node?.window == WindowKind.KEYBOARD,
+        val front: Front? = null,
     )
+
+    /** What must still be in front at each effect; null while that does not matter. */
+    private class Expected(@Volatile var front: Front?)
 
     private sealed interface Verdict {
         val target: Target?
@@ -165,7 +177,7 @@ class ActionGate(
         when (action) {
             is PhoneAction.OpenApp -> return verdict(Decision.Allow, permit, null, target = action.query, text = null)
             is PhoneAction.OpenUrl ->
-                return verdict(safety.checkUrl(action.url, permit.userText()), permit, null, target = action.url, text = null)
+                return verdict(safety.checkUrl(action.url, ownWords(permit)), permit, null, target = action.url, text = null)
             else -> Unit
         }
         val facts = reader.read() ?: refuse("ACCESSIBILITY_OFF", AndroidScreenController.MSG_ACCESSIBILITY_DISABLED)
@@ -189,6 +201,7 @@ class ActionGate(
             refuse("OWN_APP", "That is DroidDive itself. Open the app you need first.")
         }
         val seen = permit.observed
+        if (seen != null && goesToFront(action) && !front(seen).isSame(front(facts))) throw Refusal(changed())
         if (seen != null && points(action).isNotEmpty()) {
             val then = try {
                 resolve(action, seen).basis
@@ -199,7 +212,7 @@ class ActionGate(
             fun Basis.place() = copy(text = null, context = null)
             if (then?.place() != target.basis.place()) throw Refusal(changed())
         }
-        return verdict(rule(action, facts, target, permit.userText()), permit, target, target.label, target.basis.text)
+        return verdict(rule(action, facts, target, ownWords(permit)), permit, target, target.label, target.basis.text)
     }
 
     private fun rule(action: PhoneAction, facts: ScreenFacts, target: Target, userText: String): Decision {
@@ -368,7 +381,7 @@ class ActionGate(
             context = ui.context(index),
             text = text ?: drafts(ui),
         )
-        return Target(basis, node, if (node.editable && node.password) null else ui.label(index), isField)
+        return Target(basis, node, if (node.editable && node.password) null else ui.label(index), isField, front = front(facts))
     }
 
     private fun screen(
@@ -401,9 +414,17 @@ class ActionGate(
     private fun focusedField(ui: UiSnapshot): Int? = ui.raw.indexOfFirst { it.focused && it.editable }.takeIf { it >= 0 }
 
     private fun activeWindow(facts: ScreenFacts): Int? =
-        facts.windows.filter { it.kind == WindowKind.APP }
-            .let { apps -> apps.filter { it.active || it.focused }.maxByOrNull { it.layer } ?: apps.maxByOrNull { it.layer } }
-            ?.id
+        ForegroundResolver.topApp(facts.windows)?.id
+
+    /** True for actions without a target of their own: whatever is in front receives them. */
+    private fun goesToFront(action: PhoneAction): Boolean = when (action) {
+        is PhoneAction.Type -> action.field == null
+        is PhoneAction.Scroll -> true
+        is PhoneAction.PressKey -> action.key.trim().lowercase(Locale.ROOT).let { it == "back" || it in ENTER_KEYS }
+        else -> false
+    }
+
+    private fun front(facts: ScreenFacts): Front = ForegroundResolver.front(facts.windows, facts.foreground, reader.ownPackage)
 
     private fun points(action: PhoneAction): List<Pair<Int, Int>> = when (action) {
         is PhoneAction.Tap -> listOf(action.x to action.y)
@@ -422,6 +443,7 @@ class ActionGate(
     // ---- Acting --------------------------------------------------------------------------------
 
     private suspend fun execute(action: PhoneAction, permit: ActionPermit, target: Target?, approved: Boolean): GateResult {
+        val expected = Expected(permit.observed?.takeIf { goesToFront(action) }?.let(::front))
         val handOff = HandOff(
             lock = handOffLock,
             check = {
@@ -430,9 +452,12 @@ class ActionGate(
                 if (openCards.get() > 0 || isTaskCardOpen()) throw StaleActionException("CARD_OPEN", MSG_CARD_OPEN)
             },
             checkTarget = { touched -> if (!stillAllowed(touched, target, approved)) throw StaleActionException(CHANGED, MSG_CHANGED) },
+            checkScreen = {
+                expected.front?.let { if (reader.front()?.isSame(it) != true) throw StaleActionException(CHANGED, MSG_CHANGED) }
+            },
         )
         return try {
-            GateResult(GateStatus.EXECUTED, withContext(handOff) { run(action, target) })
+            GateResult(GateStatus.EXECUTED, withContext(handOff) { run(action, target, expected) })
         } catch (withdrawn: StaleActionException) {
             currentCoroutineContext().ensureActive()
             if (!handOff.used) return stale(withdrawn.code, withdrawn.message.orEmpty())
@@ -441,6 +466,9 @@ class ActionGate(
             GateResult(GateStatus.EXECUTED, partly)
         }
     }
+
+    /** The user's own words, the only place where an address counts as named by the user. */
+    private fun ownWords(permit: ActionPermit): String = userText() + "\n" + permit.typedText()
 
     /** Compares the control found at the last moment with the one that was judged. */
     private fun stillAllowed(touched: TouchTarget, target: Target?, approved: Boolean): Boolean {
@@ -453,29 +481,34 @@ class ActionGate(
         return ActionRisk.reason(TapSubject(touched.label, touched.className, touched.viewId)) == null
     }
 
-    private suspend fun run(action: PhoneAction, target: Target?): ToolResult = when (action) {
+    private suspend fun run(action: PhoneAction, target: Target?, expected: Expected): ToolResult = when (action) {
         is PhoneAction.Tap -> controller.tap(action.x, action.y)
         is PhoneAction.LongPress -> controller.longPress(action.x, action.y, action.durationMs)
         is PhoneAction.TapElement -> controller.tapElement(action.observationId, action.elementId, action.longPress)
         is PhoneAction.TapText -> controller.tapText(action.text, action.exact, action.index)
         is PhoneAction.Swipe -> controller.swipe(action.x1, action.y1, action.x2, action.y2, action.durationMs)
         is PhoneAction.Scroll -> controller.scroll(action.direction, action.distance, action.x, action.y)
-        is PhoneAction.Type -> type(action, target)
+        is PhoneAction.Type -> type(action, target, expected)
         is PhoneAction.PressKey -> controller.pressKey(action.key)
         is PhoneAction.OpenApp -> controller.openApp(action.query)
         is PhoneAction.OpenUrl -> controller.openUrl(action.url)
     }
 
-    private suspend fun type(action: PhoneAction.Type, target: Target?): ToolResult {
+    private suspend fun type(action: PhoneAction.Type, target: Target?, expected: Expected): ToolResult {
         val field = action.field
         val wanted = target?.node
+        if (field != null) expected.front = target?.front
         if (field != null && wanted != null && !wanted.focused) {
+            // In split screen this tap may bring the field's own window to the front.
+            expected.front = null
             val tapped = controller.tapElement(field.observationId, field.elementId)
             if (!tapped.ok) return tapped
             val focused = withTimeoutOrNull(FOCUS_WAIT_MS) {
                 while (true) {
-                    val ui = reader.read()?.snapshot
+                    val facts = reader.read()
+                    val ui = facts?.snapshot
                     val now = ui?.let(::focusedField)?.let { ui.raw[it] }
+                    expected.front = facts?.let(::front)
                     if (now != null && now.windowId == wanted.windowId && now.viewId == wanted.viewId && now.className == wanted.className) break
                     delay(FOCUS_POLL_MS)
                 }
@@ -494,7 +527,7 @@ class ActionGate(
         if (isTaskActive()) return taskActive()
         val permit = ActionPermit(
             isCurrent = { !isTaskActive() },
-            userText = userText,
+            typedText = { "" },
             confirm = { request -> withTimeoutOrNull(CARD_TIMEOUT_MS) { confirmDirect(request) } ?: false },
         )
         return perform(action, permit).result

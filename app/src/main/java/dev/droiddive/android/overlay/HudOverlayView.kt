@@ -407,6 +407,7 @@ class HudOverlayView(
     // ---------------------------------------------------------------------------------------------
 
     private fun statusTextFor(state: AgentUiState): String {
+        if (state.voiceLost) return "Voice reconnecting…"
         val tool = toolLabelOrNull(state.activeTool)
         return when (state.phase) {
             AgentPhase.IDLE -> "DroidDive"
@@ -462,7 +463,7 @@ class HudOverlayView(
 
     private fun hintFor(state: AgentUiState): String = when (state.phase) {
         AgentPhase.IDLE -> "No active session."
-        AgentPhase.CONNECTING -> "Connecting to Gemini…"
+        AgentPhase.CONNECTING -> if (state.voiceLost) "Voice is not connected. Reconnecting…" else "Connecting to Gemini…"
         AgentPhase.LIVE -> if (state.micMuted) "Microphone muted." else "Listening…"
         AgentPhase.THINKING -> toolLabelOrNull(state.activeTool) ?: "Thinking…"
         AgentPhase.SPEAKING -> if (state.micMuted) {

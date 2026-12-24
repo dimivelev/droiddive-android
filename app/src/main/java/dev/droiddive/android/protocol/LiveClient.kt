@@ -16,6 +16,28 @@ import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
+/** One connection to the Live API. [LiveClient] is the real one. */
+interface LiveSocket {
+    val isOpen: Boolean
+    val isSetupComplete: Boolean
+
+    fun connect(setup: JsonObject, sessionResumptionHandle: String? = null): Boolean
+
+    fun sendAudio(pcm16: ByteArray): Boolean
+
+    fun sendVideoJpeg(jpeg: ByteArray): Boolean
+
+    fun sendText(text: String): Boolean
+
+    fun sendContext(text: String, answer: Boolean): Boolean
+
+    fun sendAudioStreamEnd(): Boolean
+
+    fun sendToolResponses(functionResponses: JsonArray): Boolean
+
+    fun close(code: Int = 1000, reason: String = "done")
+}
+
 /**
  * Thin, thread-safe BidiGenerateContent WebSocket client over OkHttp.
  *
@@ -40,7 +62,7 @@ class LiveClient(
     private val listener: Listener,
     private val baseUrl: String = LiveProtocol.DEFAULT_WS_BASE,
     httpClient: OkHttpClient = default(),
-) {
+) : LiveSocket {
     interface Listener {
         fun onOpen()
 
@@ -73,11 +95,11 @@ class LiveClient(
     private val closeRequested = AtomicBoolean(false)
 
     /** True between a successful `onOpen` and close/failure. */
-    val isOpen: Boolean
+    override val isOpen: Boolean
         get() = open.get()
 
     /** True after the server's `setupComplete` was received on the current connection. */
-    val isSetupComplete: Boolean
+    override val isSetupComplete: Boolean
         get() = setupComplete.get()
 
     @Volatile
@@ -99,7 +121,7 @@ class LiveClient(
      * API key is blank/invalid for the endpoint, or the URL cannot be built. Local validation
      * failures are also delivered to [Listener.onFailure].
      */
-    fun connect(setup: JsonObject, sessionResumptionHandle: String? = null): Boolean {
+    override fun connect(setup: JsonObject, sessionResumptionHandle: String?): Boolean {
         val url = try {
             LiveProtocol.endpoint(apiKey, baseUrl)
         } catch (e: IllegalArgumentException) {
@@ -134,31 +156,37 @@ class LiveClient(
     }
 
     /** Sends a raw 16 kHz PCM16 mic chunk. Returns `false` if not open + setup complete. */
-    fun sendAudio(pcm16: ByteArray): Boolean {
+    override fun sendAudio(pcm16: ByteArray): Boolean {
         if (!canSend()) return false
         return sendJson(LiveProtocol.audioInputMessage(pcm16))
     }
 
     /** Sends one JPEG screen frame. Returns `false` if not open + setup complete. */
-    fun sendVideoJpeg(jpeg: ByteArray): Boolean {
+    override fun sendVideoJpeg(jpeg: ByteArray): Boolean {
         if (!canSend()) return false
         return sendJson(LiveProtocol.videoInputMessage(jpeg))
     }
 
     /** Sends a realtime text input. Returns `false` if not open + setup complete. */
-    fun sendText(text: String): Boolean {
+    override fun sendText(text: String): Boolean {
         if (!canSend()) return false
         return sendJson(LiveProtocol.textInputMessage(text))
     }
 
+    /** See [LiveProtocol.contextMessage]. Returns `false` if not open + setup complete. */
+    override fun sendContext(text: String, answer: Boolean): Boolean {
+        if (!canSend()) return false
+        return sendJson(LiveProtocol.contextMessage(text, answer))
+    }
+
     /** Signals microphone stream end. Returns `false` if not open + setup complete. */
-    fun sendAudioStreamEnd(): Boolean {
+    override fun sendAudioStreamEnd(): Boolean {
         if (!canSend()) return false
         return sendJson(LiveProtocol.audioStreamEndMessage())
     }
 
     /** Sends `toolResponse.functionResponses`. Returns `false` if not open + setup complete. */
-    fun sendToolResponses(functionResponses: JsonArray): Boolean {
+    override fun sendToolResponses(functionResponses: JsonArray): Boolean {
         if (!canSend()) return false
         return sendJson(LiveProtocol.toolResponseMessage(functionResponses))
     }
@@ -173,7 +201,7 @@ class LiveClient(
      * never echoes the close frame), the socket is canceled locally and [Listener.onClosed] is
      * delivered with the requested code/reason so callers never hang on shutdown.
      */
-    fun close(code: Int = 1000, reason: String = "done") {
+    override fun close(code: Int, reason: String) {
         val ws = synchronized(lock) { socket } ?: return
         if (!closeRequested.compareAndSet(false, true)) return
         open.set(false)

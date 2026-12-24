@@ -44,6 +44,12 @@ data class AgentUiState(
     val task: TaskState? = null,
     /** An action of the voice model that waits for the user's approval. */
     val directRequest: PendingRequest? = null,
+    /** The voice connection dropped and is being made again. The session and its task go on. */
+    val voiceLost: Boolean = false,
+    /** Tasks go to the task model, and the voice model never gets the screen. */
+    val taskModel: Boolean = false,
+    /** Asks the app to step back, because a task that voice started cannot see behind it. */
+    val leaveApp: Boolean = false,
 )
 
 /**
@@ -51,6 +57,8 @@ data class AgentUiState(
  * Thread-safe: all mutations go through [update].
  */
 object AgentRuntime {
+    private val CONNECTED_PHASES = setOf(AgentPhase.LIVE, AgentPhase.THINKING, AgentPhase.SPEAKING)
+
     private val _state = MutableStateFlow(AgentUiState())
     val state: StateFlow<AgentUiState> = _state.asStateFlow()
 
@@ -59,7 +67,34 @@ object AgentRuntime {
 
     @Synchronized
     fun setPhase(phase: AgentPhase) {
-        _state.update { it.copy(phase = phase) }
+        // Late reports from the old connection must not make a lost voice look live.
+        _state.update { if (it.voiceLost && phase in CONNECTED_PHASES) it else it.copy(phase = phase) }
+    }
+
+    @Synchronized
+    fun setVoiceLost(lost: Boolean) {
+        _state.update {
+            // A connection that breaks while the session ends changes nothing.
+            if (it.voiceLost == lost || (lost && it.phase !in CONNECTED_PHASES && it.phase != AgentPhase.CONNECTING)) {
+                it
+            } else {
+                it.copy(
+                    voiceLost = lost,
+                    phase = if (lost) AgentPhase.CONNECTING else AgentPhase.LIVE,
+                    activeTool = null,
+                )
+            }
+        }
+    }
+
+    @Synchronized
+    fun setLeaveApp(leave: Boolean) {
+        _state.update { it.copy(leaveApp = leave) }
+    }
+
+    @Synchronized
+    fun setTaskModel(inUse: Boolean) {
+        _state.update { it.copy(taskModel = inUse) }
     }
 
     @Synchronized
@@ -82,6 +117,8 @@ object AgentRuntime {
                 phase = if (error == null) AgentPhase.IDLE else AgentPhase.ERROR,
                 lastError = error,
                 screenSharing = false,
+                voiceLost = false,
+                leaveApp = false,
                 activeTool = null,
                 task = it.task?.takeIf { task -> task.phase.isTerminal },
                 directRequest = null,

@@ -252,4 +252,16 @@ class ActionGateTest {
         assertFalse(ActionRisk.asksForSecret("Should I pin this chat?"))
         assertFalse(ActionRisk.asksForSecret("Which size do you want?"))
     }
+
+    @Test
+    fun lookOnlyPermitSendsNothingAndAsksNothing() = runTest {
+        val phone = FakePhone(nodes = arrayOf(button("Delete")))
+        var asked = false
+        val permit = ActionPermit({ true }, { "" }, { asked = true; true }, lookOnly = true)
+        for (action in listOf(PhoneAction.Tap(500, 520), PhoneAction.PressKey("back"), PhoneAction.OpenApp("Shop"))) {
+            assertEquals(GateStatus.REFUSED, gate(phone).perform(action, permit).status)
+        }
+        assertTrue(phone.sent.isEmpty())
+        assertFalse(asked)
+    }
 }

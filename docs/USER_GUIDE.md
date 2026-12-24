@@ -117,6 +117,29 @@ While DroidDive is speaking, your microphone audio is deliberately replaced with
 - "Circle the button I should press next."
 - "Summarize this page and tell me what to do next."
 
+### Tasks started by voice
+
+This works when the task model is set up and you have agreed to its notice in Settings. Otherwise the session runs as in section 4, the screen goes to Gemini, and a note at the top says so. Voice tasks also need the display-over-other-apps permission. Without it, the session uses the same normal mode.
+
+In this mode the live voice model has seven tools: start a task, update it, pass on your yes or no to a confirmation, get its status, stop it, open an app, and press a key (back or home). It does not see your screen. The task model sees the screen, but only while a task runs.
+
+- **Give a task.** Say what you want, for example "Send Maria the photo from today." DroidDive says the task has started. Its final result comes back when the task ends. Only one task runs at a time. If DroidDive itself is in front when voice starts or continues a task, it moves to the background, so the task can see the other apps.
+- **Look only.** The voice model can start a look task. It answers a question about the current screen and touches nothing.
+- **Change it.** While a task runs, say "also add milk" or similar. The voice model passes on answers to the task's questions in the same way.
+- **Answer its question.** When the task asks something, answer by voice, or type your answer in the app.
+- **Approve a step.** A step that would send, buy, delete or similar shows a confirmation card. Approve by tapping the card, or by saying "yes" as the **first** reply after DroidDive has read the question out. DroidDive waits about one second of silence before it reads your answer as complete. If you say something else first, the card stays open. Tap the card, or wait for the question to be asked again. Say "no" to decline; a plain "no" always declines. Anything else, such as "yes, but change it", leaves the card open.
+- **Stop.** Say "stop", tap **Stop task** in the HUD, the task panel, or the notification, or end the session. The stop applies to the next step: no new action starts. An action that has already been sent cannot be taken back. While DroidDive is speaking, it may not hear "stop", so use the Stop task button then. The Stop task button works even without a voice connection. The other Stop button ends the whole session.
+- **Connection lost.** If voice has no connection for 60 seconds, the task pauses. When voice is back, say "continue", or tap **Continue** in the HUD or the app. A paused task stops by itself after 10 minutes. If the screen is locked or off, a running task stops. A paused task does not stop on lock, but it cannot continue until you unlock the phone.
+- **Open an app or press back or home by voice** works only when no task is running.
+- **Typed messages.** While voice is connected, typed text goes to the voice model as usual. While it is not connected, typed text answers an open question. Otherwise a note says it was not sent.
+- **Web addresses.** DroidDive opens an address without a card if you said it or typed it during this session. An address that the voice model put into a task goal, an update or an answer gets a card first.
+- **Watch the phone.** Confirmation cards are recognised from words and button labels. A button without a label, or unusual wording, may not be recognised. Watch the phone while a task runs.
+
+**Known limits:**
+
+- Speech is transcribed by Google, so a word can be misheard.
+- DroidDive cannot tell which question a "yes" was for. Only a first reply can approve. If the card is in doubt, tap it.
+
 ---
 
 ## 7. What DroidDive can and can't do

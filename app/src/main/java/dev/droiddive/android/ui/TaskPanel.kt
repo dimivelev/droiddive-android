@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import dev.droiddive.android.runtime.headline
 import dev.droiddive.android.runtime.isActive
 import dev.droiddive.android.task.RequestKind
+import dev.droiddive.android.task.TaskPhase
 import dev.droiddive.android.task.TaskState
 
 private const val MAX_TASK_CHARS = 1000
@@ -43,6 +44,7 @@ fun TaskPanel(
     onDraftChange: (String) -> Unit,
     onStart: () -> Unit,
     onStop: () -> Unit,
+    onContinue: () -> Unit,
     onAnswer: (requestId: String, text: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -67,7 +69,14 @@ fun TaskPanel(
             }
             Spacer(Modifier.height(8.dp))
             if (task.isActive()) {
-                OpenRequest(task, onAnswer)
+                if (task?.phase == TaskPhase.PAUSED) {
+                    FilledTonalButton(onClick = onContinue, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                        Text("Continue")
+                    }
+                    Spacer(Modifier.height(8.dp))
+                } else {
+                    OpenRequest(task, onAnswer)
+                }
                 OutlinedButton(onClick = onStop, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                     Text("Stop task")
                 }

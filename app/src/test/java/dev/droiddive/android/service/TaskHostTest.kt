@@ -4,6 +4,7 @@ import dev.droiddive.android.task.PendingRequest
 import dev.droiddive.android.task.RequestKind
 import dev.droiddive.android.task.StartResult
 import dev.droiddive.android.task.TaskControls
+import dev.droiddive.android.task.TaskMode
 import dev.droiddive.android.task.TaskPhase
 import dev.droiddive.android.task.TaskState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -28,7 +29,11 @@ class TaskHostTest {
         val started = mutableListOf<String>()
         var stops = 0
 
-        override fun start(goal: String): StartResult {
+        /** Whether each start and answer came as the user's own words. */
+        val typed = mutableListOf<Boolean>()
+
+        override fun start(goal: String, mode: TaskMode, ownWords: Boolean): StartResult {
+            typed.add(ownWords)
             started.add(goal)
             state.value = TaskState("t${started.size}", 0, goal, TaskPhase.RUNNING)
             return StartResult.Accepted("t${started.size}", 0)
@@ -40,13 +45,26 @@ class TaskHostTest {
             return true
         }
 
-        override fun update(taskId: String, instruction: String) = false
+        override fun update(taskId: String, instruction: String, ownWords: Boolean) = false
 
         override fun respond(requestId: String, approved: Boolean) = false
 
-        override fun answer(requestId: String, text: String) = false
+        override fun answer(requestId: String, text: String, ownWords: Boolean) = ownWords.also(typed::add)
 
-        override fun resume(taskId: String) = false
+        override fun pause(taskId: String?): Boolean {
+            state.value = state.value?.copy(phase = TaskPhase.PAUSED)
+            return true
+        }
+
+        override fun hold() = Unit
+
+        override fun release() = Unit
+
+        override fun resume(taskId: String): Boolean {
+            if (state.value?.phase != TaskPhase.PAUSED || state.value?.taskId != taskId) return false
+            state.value = state.value?.copy(phase = TaskPhase.RUNNING)
+            return true
+        }
     }
 
     private val controls = FakeControls()
@@ -137,6 +155,95 @@ class TaskHostTest {
             host.start("b")
             runCurrent()
             assertTrue(controls.started.isEmpty())
+        }
+
+    @Test
+    fun voiceGetsTheResultOfAStartAndTheAppIsNotToldTwice() =
+        runTest {
+            val host = host()
+            problem = "no key"
+            assertEquals(StartResult.Refused("no key"), host.startTask("a", TaskMode.LOOK))
+            problem = null
+            stopReason = "the screen is locked"
+            assertEquals(StartResult.Refused("the screen is locked"), host.startTask("a", TaskMode.ACT))
+            stopReason = null
+            assertEquals(StartResult.Accepted("t1", 0), host.startTask(" a ", TaskMode.ACT))
+            assertEquals(StartResult.Busy("t1"), host.startTask("b", TaskMode.ACT))
+            assertEquals(listOf("a"), controls.started)
+            assertTrue(said.isEmpty())
+        }
+
+    @Test
+    fun onlyTypedTextCountsAsTheUsersOwnWords() =
+        runTest {
+            val host = host()
+            host.startTask("a", TaskMode.ACT)
+            assertEquals(listOf(false), controls.typed)
+            controls.state.value = null
+            controls.started.clear()
+            host.start("b")
+            runCurrent()
+            host.answer("q1", "c")
+            assertEquals(listOf(false, true, true), controls.typed)
+            assertTrue(said.isEmpty())
+        }
+
+    @Test
+    fun aTaskMayBeStartedWhileAnotherIsStopping() =
+        runTest {
+            val host = host()
+            controls.state.value = TaskState("old", 1, "a", TaskPhase.STOPPING)
+            host.start("b")
+            runCurrent()
+            assertEquals(listOf("b"), controls.started)
+        }
+
+    @Test
+    fun aTaskThatFollowsAnotherWithoutAGapIsWatchedToo() =
+        runTest {
+            val host = host()
+            host.start("a")
+            runCurrent()
+            stopReason = "the screen is locked"
+            advanceTimeBy(600)
+            assertEquals(1, controls.stops)
+            stopReason = null
+            controls.state.value = TaskState("q1", 1, "b", TaskPhase.RUNNING)
+            advanceTimeBy(600)
+            controls.state.value = TaskState("q2", 1, "c", TaskPhase.RUNNING)
+            stopReason = "the screen is off"
+            advanceTimeBy(600)
+            assertEquals(2, controls.stops)
+        }
+
+    @Test
+    fun aPausedTaskOutlivesALockedScreenButContinuesOnlyWhenUnlocked() =
+        runTest {
+            val host = host()
+            host.start("a")
+            runCurrent()
+            host.pauseTask()
+            stopReason = "the screen is locked"
+            advanceTimeBy(5_000)
+            assertEquals(0, controls.stops)
+            assertFalse(host.resumeTask("t1"))
+            host.continueTask()
+            runCurrent()
+            assertEquals(TaskPhase.PAUSED, controls.state.value?.phase)
+            assertEquals(listOf("Task not continued: the screen is locked."), said)
+
+            stopReason = null
+            host.continueTask()
+            runCurrent()
+            assertEquals(TaskPhase.RUNNING, controls.state.value?.phase)
+            stopReason = "the screen is off"
+            advanceTimeBy(600)
+            assertEquals(1, controls.stops)
+
+            controls.state.value = TaskState("t2", 1, "b", TaskPhase.PAUSED)
+            stopReason = null
+            host.close()
+            assertFalse(host.resumeTask("t2"))
         }
 
     @Test

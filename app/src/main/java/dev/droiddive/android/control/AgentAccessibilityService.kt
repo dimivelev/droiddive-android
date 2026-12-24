@@ -587,6 +587,7 @@ class AgentAccessibilityService : AccessibilityService() {
             return GestureResult.REFUSED
         }
         val safeDuration = durationMs.coerceAtLeast(1L)
+        send.onScreen()
         return suspendCancellableCoroutine { continuation ->
             var timeoutRunnable: Runnable? = null
             val watch = GestureWatch { result ->
@@ -610,7 +611,7 @@ class AgentAccessibilityService : AccessibilityService() {
                         override fun onCancelled(gestureDescription: GestureDescription?) = watch.stopped()
                     }
                     // Only the hand-off is covered by the lock; waiting for the result is not.
-                    val accepted = send {
+                    val accepted = send.handOver {
                         watch.handingOver()
                         dispatchGesture(gesture, callback, mainHandler)
                     }

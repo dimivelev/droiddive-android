@@ -59,7 +59,8 @@ object LiveProtocol {
      *   BidiGenerateContent); MINIMAL is valid and is the default fast mode.
      * - `proactivity` is omitted unless `settings.proactiveVideo` is true (avoids redundant setup
      *   fields); when enabled, both `proactiveAudio: true` and `proactiveVideo: true` are sent.
-     * - `sessionResumption` is only included when [sessionResumptionHandle] is non-blank.
+     * - `sessionResumption` is only included when [sessionResumptionHandle] is non-blank, or empty
+     *   when [resumable] asks the server for handles.
      * - `realtimeInputConfig` keeps automatic activity detection enabled with low start/end speech
      *   sensitivity, 80 ms prefix padding and 650 ms silence duration to suppress false/echo VAD
      *   triggers (alpha.2), with `activityHandling: START_OF_ACTIVITY_INTERRUPTS` (barge-in) and
@@ -73,6 +74,7 @@ object LiveProtocol {
         tools: JsonArray,
         systemPrompt: String,
         sessionResumptionHandle: String? = null,
+        resumable: Boolean = false,
     ): JsonObject {
         val normalized = SettingsValidation.normalize(settings)
         val model = normalizedModel(normalized.model)
@@ -151,11 +153,11 @@ object LiveProtocol {
                     },
                 )
             }
-            if (handle.isNotEmpty()) {
+            if (handle.isNotEmpty() || resumable) {
                 put(
                     "sessionResumption",
                     buildJsonObject {
-                        put("handle", handle)
+                        if (handle.isNotEmpty()) put("handle", handle)
                     },
                 )
             }
@@ -210,6 +212,31 @@ object LiveProtocol {
                 "realtimeInput",
                 buildJsonObject {
                     put("text", text)
+                },
+            )
+        }
+
+    /**
+     * Text from the app itself as `clientContent`. Interrupts whatever the model is saying. With
+     * [answer] the model replies at once; otherwise it only knows the text from then on.
+     */
+    fun contextMessage(text: String, answer: Boolean): JsonObject =
+        buildJsonObject {
+            put(
+                "clientContent",
+                buildJsonObject {
+                    put(
+                        "turns",
+                        buildJsonArray {
+                            add(
+                                buildJsonObject {
+                                    put("role", "user")
+                                    put("parts", buildJsonArray { add(buildJsonObject { put("text", text) }) })
+                                },
+                            )
+                        },
+                    )
+                    put("turnComplete", answer)
                 },
             )
         }

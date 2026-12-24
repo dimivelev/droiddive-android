@@ -4,7 +4,9 @@ import dev.droiddive.android.capture.FrameStatus
 import dev.droiddive.android.control.ElementMatch
 import dev.droiddive.android.control.ElementMatcher
 import dev.droiddive.android.control.ElementSignature
+import dev.droiddive.android.control.ForegroundResolver
 import dev.droiddive.android.control.ForegroundState
+import dev.droiddive.android.control.Front
 import dev.droiddive.android.control.ObservationStore
 import dev.droiddive.android.control.RawUiNode
 import dev.droiddive.android.control.ScreenController
@@ -62,9 +64,13 @@ class FakePhone(var app: String = "com.shop", vararg nodes: RawUiNode) : ScreenC
         1000,
     )
 
+    private fun windows() = listOf(WindowEntry(windowId, WindowKind.APP, 1, true, true, app, 0, 0, 1000, 1000)) + extraWindows
+
+    override fun front(): Front? = ForegroundResolver.front(windows(), ForegroundState(surface ?: app, app), ownPackage)
+
     override suspend fun read() = ScreenFacts(
         foreground = ForegroundState(surface ?: app, app),
-        windows = listOf(WindowEntry(windowId, WindowKind.APP, 1, true, true, app, 0, 0, 1000, 1000)) + extraWindows,
+        windows = windows(),
         snapshot = snapshot(),
         geometry = screenGeometry(),
         tapTolerancePx = 20,

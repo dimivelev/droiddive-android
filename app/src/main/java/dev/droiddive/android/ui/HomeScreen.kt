@@ -246,8 +246,8 @@ private fun HeroSection(
             }
         }
         AgentPhase.CONNECTING -> {
-            title = "Connecting to Gemini…"
-            hint = "Setting up audio, screen and tools"
+            title = if (state.voiceLost) "Voice reconnecting…" else "Connecting to Gemini…"
+            hint = if (state.voiceLost) "Gemini cannot hear you right now" else "Setting up audio, screen and tools"
         }
         AgentPhase.LIVE -> {
             if (state.micMuted) {
@@ -255,17 +255,17 @@ private fun HeroSection(
                 hint = "Tap the mic button to unmute, or type below"
             } else {
                 title = "Live — just talk"
-                hint = listeningHint(state.framesSent)
+                hint = if (state.taskModel) "Listening… Gemini does not see your screen" else listeningHint(state.framesSent)
             }
         }
         AgentPhase.THINKING -> {
             title = "Thinking…"
-            hint = framesHint(state.framesSent)
+            hint = screenHint(state)
         }
         AgentPhase.SPEAKING -> {
             title = "Speaking…"
             hint = if (state.micMuted) {
-                framesHint(state.framesSent)
+                screenHint(state)
             } else {
                 "Tap the interrupt button to cut in and speak"
             }
@@ -305,6 +305,9 @@ private fun HeroSection(
         )
     }
 }
+
+private fun screenHint(state: AgentUiState): String =
+    if (state.taskModel) "Gemini does not see your screen" else framesHint(state.framesSent)
 
 private fun framesHint(framesSent: Int): String = when {
     framesSent <= 0 -> "Screen sharing is on"
@@ -414,7 +417,7 @@ private fun PrivacyFootnote(modifier: Modifier = Modifier) {
         Spacer(Modifier.width(8.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "While live, your microphone and screen are streamed to Google's Gemini API. During a task, the screen goes only to the task model you set up. Secure windows may appear black. Stop any time.",
+                text = "While live, your microphone is streamed to Google's Gemini API. If you set up a task model, only that model gets your screen, and only during a task. Without one, Gemini gets the screen too. Secure windows may appear black. Stop any time.",
                 style = MaterialTheme.typography.labelSmall,
                 color = cs.onSurfaceVariant,
                 lineHeight = 16.sp,

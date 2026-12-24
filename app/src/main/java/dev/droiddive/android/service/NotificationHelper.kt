@@ -87,7 +87,7 @@ class NotificationHelper(private val context: Context) {
         val muteIntent = servicePendingIntent(AgentForegroundService.ACTION_TOGGLE_MUTE, REQUEST_TOGGLE_MUTE)
         val stopIntent = servicePendingIntent(AgentForegroundService.ACTION_STOP, REQUEST_STOP)
 
-        val title = titleFor(state.phase)
+        val title = if (state.voiceLost) "DroidDive · Voice reconnecting…" else titleFor(state.phase)
         val text = contentTextFor(state)
 
         val builder =
@@ -165,6 +165,7 @@ class NotificationHelper(private val context: Context) {
         val tool = sanitizeNotificationText(state.activeTool, MAX_TOOL_CHARS)
         if (tool.isNotEmpty()) return "Using $tool…"
 
+        if (state.voiceLost) return "Voice is not connected"
         return if (state.micMuted) {
             "Microphone muted — tap to unmute"
         } else {
