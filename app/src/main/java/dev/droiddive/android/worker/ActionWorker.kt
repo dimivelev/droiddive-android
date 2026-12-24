@@ -11,6 +11,7 @@ import dev.droiddive.android.control.UiChange
 import dev.droiddive.android.control.UiChangeMark
 import dev.droiddive.android.task.PendingRequest
 import dev.droiddive.android.task.RequestKind
+import dev.droiddive.android.task.TaskMode
 import dev.droiddive.android.worker.model.ModelReply
 import dev.droiddive.android.worker.model.ModelRequest
 import dev.droiddive.android.worker.model.WorkerModel
@@ -25,17 +26,20 @@ sealed interface UserReply {
 
     data object Declined : UserReply
 
-    data class Answer(val text: String) : UserReply
+    data class Answer(val text: String, val ownWords: Boolean) : UserReply
 
     data object None : UserReply
 }
 
 /** The coordinator, as the worker sees it. */
 interface WorkerHost {
-    /** False once the task was stopped or its goal changed. Cheap and lock-free. */
+    /** False once the task was stopped or paused, or its goal changed. Cheap and lock-free. */
     fun isCurrent(): Boolean
 
     fun progress(step: Int, status: String)
+
+    /** Waits, for a limited time, while the user is speaking. */
+    suspend fun awaitRelease()
 
     /** Shows a card and waits for the user, for a limited time. */
     suspend fun ask(request: PendingRequest): UserReply
@@ -66,9 +70,10 @@ class ActionWorker(
 ) {
     private class Ended(val end: WorkerEnd) : Exception()
 
-    suspend fun run(sessionId: String, memory: TaskMemory, host: WorkerHost): WorkerEnd = Run(sessionId, memory, host).loop()
+    suspend fun run(sessionId: String, memory: TaskMemory, mode: TaskMode, host: WorkerHost): WorkerEnd =
+        Run(sessionId, memory, mode, host).loop()
 
-    private inner class Run(val sessionId: String, val memory: TaskMemory, val host: WorkerHost) {
+    private inner class Run(val sessionId: String, val memory: TaskMemory, val mode: TaskMode, val host: WorkerHost) {
         /** Start of the present stretch of work; null while the user is being asked. */
         private var workingSince: Long? = null
         private var withoutChange = 0
@@ -114,7 +119,7 @@ class ActionWorker(
             if (reply.ignoredCalls > 0) note("${reply.ignoredCalls} further tool calls were not executed. Send one at a time.")
 
             val action = try {
-                WorkerActions.parse(call, seen.observation.observationId, seen.controls).also { invalid = 0 }
+                WorkerActions.parse(call, seen.observation.observationId, seen.controls, mode).also { invalid = 0 }
             } catch (e: InvalidActionException) {
                 note("Your last tool call was invalid and not executed: ${e.message}")
                 if (++invalid >= MAX_INVALID) end(WorkerEnd.Failed("The model's answers could not be used."))
@@ -143,19 +148,40 @@ class ActionWorker(
         private suspend fun act(wanted: WorkerAction.Phone, seen: Seen): Seen {
             val action = wanted.action
             val what = describe(action, seen.controls)
+            if (seen.facts == null) {
+                note("$what: not executed. The screen could not be read.")
+                return observe(null)
+            }
             host.progress(memory.steps, status(action))
             val mark = screen.mark()
+            // Written first: if the task is changed during the action, the next request must know.
+            val interrupted = "$what: sent, but interrupted. It may have gone through; check the screen before repeating it."
+            val line = memory.log.size
+            note(interrupted)
+            memory.mayHaveActed = true
+
+            /** Waits for the user before anything is sent. If the task is changed meanwhile, nothing was done. */
+            suspend fun <T> beforeSending(wait: suspend () -> T): T {
+                memory.mayHaveActed = false
+                memory.log[line] = "$what: not done, the task was interrupted before it."
+                return wait().also {
+                    memory.log[line] = interrupted
+                    memory.mayHaveActed = true
+                }
+            }
             val permit = ActionPermit(
                 isCurrent = host::isCurrent,
-                userText = { memory.userText },
-                confirm = { request -> approve(request) },
+                typedText = { memory.typedText },
+                confirm = { request -> beforeSending { approve(request) } },
                 needsConfirmation = wanted.needsConfirmation,
                 observed = seen.facts,
+                lookOnly = mode == TaskMode.LOOK,
+                awaitTurn = {
+                    pauseClock()
+                    beforeSending { host.awaitRelease() }
+                    workingSince = nowMs()
+                },
             )
-            // Written first: if the task is changed during the action, the next request must know.
-            val line = memory.log.size
-            note("$what: sent, but interrupted. It may have gone through; check the screen before repeating it.")
-            memory.mayHaveActed = true
             val outcome = gate.perform(action, permit)
             val result = outcome.result
             val uncertain = result.data["may_have_executed"] == JsonPrimitive(true) || result.data["entered"] == JsonPrimitive(true)
@@ -255,10 +281,8 @@ class ActionWorker(
         private suspend fun approve(request: PendingRequest): Boolean {
             val key = listOf(request.prompt, request.app, request.target, request.text)
             if (key in memory.rejected) return false
-            // Nothing is on its way while the card is open.
-            memory.mayHaveActed = false
             val approved = ask(request) == UserReply.Approved
-            if (approved) memory.mayHaveActed = true else memory.rejected.add(key)
+            if (!approved) memory.rejected.add(key)
             return approved
         }
 
@@ -269,7 +293,7 @@ class ActionWorker(
                 return
             }
             when (val reply = ask(PendingRequest(UUID.randomUUID().toString(), RequestKind.QUESTION, question))) {
-                is UserReply.Answer -> memory.addAnswer(question, reply.text)
+                is UserReply.Answer -> memory.addAnswer(question, reply.text, reply.ownWords)
                 else -> note("The user did not answer ${JsonPrimitive(question)}.")
             }
         }
@@ -295,8 +319,8 @@ class ActionWorker(
 
         private fun request(seen: Seen) = ModelRequest(
             sessionId = sessionId,
-            system = WorkerPrompt.system,
-            tools = WorkerActions.specs,
+            system = WorkerPrompt.system(mode),
+            tools = WorkerActions.specs(mode),
             userText = WorkerPrompt.user(memory, seen.observation, seen.controls, hasPicture = picture(seen) != null, MAX_STEPS - memory.steps),
             imageJpeg = picture(seen),
         )
@@ -308,6 +332,9 @@ class ActionWorker(
             if (!action.done) return WorkerEnd.Failed(summary)
             return if (seen.controls.shows(action.evidence)) {
                 WorkerEnd.Completed(summary, verified = true)
+            } else if (mode == TaskMode.LOOK) {
+                // The summary is the answer itself, often about something only the picture shows.
+                WorkerEnd.Completed(summary, verified = false)
             } else {
                 WorkerEnd.Completed("Done, but I could not verify it: $summary", verified = false)
             }

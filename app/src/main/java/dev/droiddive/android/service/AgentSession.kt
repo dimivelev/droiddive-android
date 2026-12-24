@@ -25,11 +25,16 @@ import dev.droiddive.android.data.AppSettings
 import dev.droiddive.android.debug.TaskTrace
 import dev.droiddive.android.overlay.OverlayController
 import dev.droiddive.android.protocol.LiveClient
+import dev.droiddive.android.protocol.LiveConnection
 import dev.droiddive.android.protocol.LiveProtocol
 import dev.droiddive.android.protocol.ServerEvent
 import dev.droiddive.android.runtime.AgentPhase
 import dev.droiddive.android.runtime.AgentRuntime
 import dev.droiddive.android.runtime.TranscriptRole
+import dev.droiddive.android.task.RequestKind
+import dev.droiddive.android.voice.SpeechDetector
+import dev.droiddive.android.voice.VoiceLink
+import dev.droiddive.android.voice.VoiceTasks
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -43,16 +48,29 @@ import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
+/** The task model behind the voice model. */
+interface TaskTier {
+    /** Why no task can start (model not set up, no consent), or null. */
+    suspend fun problem(): String?
+
+    fun connect(scope: CoroutineScope, link: VoiceLink): VoiceTasks
+}
+
 /**
  * W14 live-session orchestrator for one Gemini Live session (alpha.2 integration).
+ *
+ * Works in one of two ways, chosen at the start. With a task model, the voice model only talks and
+ * hands work over through [VoiceTasks]; it never gets the screen. Without one, it sees the screen
+ * and uses the phone itself through [ToolCallRunner]. A session outlives its connections: see
+ * [LiveConnection].
  *
  * Owns screen capture (flicker-free accessibility window capture first, MediaProjection fallback
  * with ink-only hiding), microphone input, audio playback, the Live WebSocket client and
  * sequential tool execution. All session coroutines are children of a private SupervisorJob
  * parented to [scope], so [stop]/[finish] cancel only session work and never the service scope.
  *
- * Threading: [start]/[stop]/[toggleMute]/[sendText] are called from the main thread; [LiveClient]
- * listener callbacks arrive on OkHttp reader threads. [AgentRuntime] is thread-safe and
+ * Threading: [start]/[stop]/[toggleMute]/[sendText] are called from the main thread; [LiveConnection]
+ * callbacks arrive on OkHttp reader threads or background dispatchers, one at a time. [AgentRuntime] is thread-safe and
  * [OverlayController.render] posts to the main thread. [ToolCallRunner] runs tool calls one at a
  * time on [Dispatchers.IO]; the frame loop, echo ticker and session orchestration use background
  * dispatchers. Teardown is guarded by [ended] so cleanup and [onEnded] happen exactly once;
@@ -66,6 +84,7 @@ class AgentSession(
     private val overlay: OverlayController,
     private val screen: DeviceScreen,
     private val task: TaskLink,
+    private val taskTier: TaskTier,
     /** Removes stored keys from text shown to the user. */
     private val redact: (String) -> String,
     private val settings: AppSettings,
@@ -107,7 +126,16 @@ class AgentSession(
     private var audioOutput: AudioOutput? = null
 
     @Volatile
-    private var liveClient: LiveClient? = null
+    private var connection: LiveConnection? = null
+
+    /** Only with a task model; then [toolRunner] and [screenObserver] stay null. */
+    @Volatile
+    private var voice: VoiceTasks? = null
+
+    /** Guards the two below. */
+    private val speechLock = Any()
+    private val speechDetector = SpeechDetector(MIC_SAMPLE_RATE)
+    private var userSpeaking = false
 
     @Volatile
     private var screenObserver: ScreenObserver? = null
@@ -143,8 +171,7 @@ class AgentSession(
                 synchronized(echoLock) { echoGuard.stop() }
                 val job = SupervisorJob(scope.coroutineContext[Job])
                 sessionJob = job
-                val tools = SupervisorJob(job)
-                toolJob = tools
+                toolJob = SupervisorJob(job)
 
                 AgentRuntime.beginSession()
                 runCatching { overlay.showHud() }
@@ -153,14 +180,11 @@ class AgentSession(
 
                 audioOutput = AudioOutput()
                 trace = createTrace()
-                val observer = createObserver()
-                screenObserver = observer
-                toolRunner = createToolRunner(CoroutineScope(tools + Dispatchers.IO), observer)
                 audioInput =
                     AudioInput(
                         onChunk = { chunk ->
-                            val client = liveClient
-                            if (isActive && !muted && client != null && client.isOpen && client.isSetupComplete) {
+                            val live = connection
+                            if (isActive && !muted && live != null && live.isConnected) {
                                 val now = SystemClock.elapsedRealtime()
                                 val pending = hasPendingOutputAudio()
                                 val remaining = remainingOutputAudioMs()
@@ -168,8 +192,9 @@ class AgentSession(
                                     synchronized(echoLock) {
                                         if (isActive) echoGuard.tick(now, pending, remaining) else null
                                     }
-                                val payload = if (decision?.sendSilence == true) SILENT_CHUNK else chunk
-                                runCatching { client.sendAudio(payload) }
+                                val silent = decision?.sendSilence == true
+                                if (silent) onSpeechCut() else onMicChunk(chunk)
+                                runCatching { live.sendAudio(if (silent) SILENT_CHUNK else chunk) }
                             }
                         },
                         onError = { _ ->
@@ -177,6 +202,7 @@ class AgentSession(
                                 Log.w(TAG, "audio_input_error")
                                 muted = true
                                 runCatching { audioInput?.setMuted(true) }
+                                onSpeechCut()
                                 AgentRuntime.setMicMuted(true)
                                 publish()
                             }
@@ -212,21 +238,16 @@ class AgentSession(
                     return@launch
                 }
 
-                val tools = AgentToolCatalog.declarations(settings.thinkingLevel)
-                val prompt = SystemPrompt.build(settings)
-                val setup = LiveProtocol.buildSetup(settings, tools, prompt)
-                if (!isActive) return@launch
-
-                val listener = createListener()
-                val client = clientFactory?.invoke(listener) ?: LiveClient(apiKey, listener)
-                liveClient = client
-                if (!isActive) {
-                    runCatching { client.close(1000, "client stop") }
-                    return@launch
+                val problem = taskTier.problem()
+                val live = createConnection(withTaskModel = problem == null) ?: return@launch
+                if (problem != null) {
+                    AgentRuntime.addNote(
+                        "The task model is not in use: ${sanitize(problem).trimEnd('.')}. " +
+                            "In this session Gemini sees your screen and uses the phone itself.",
+                    )
+                    publish()
                 }
-                if (!client.connect(setup)) {
-                    finish("Could not connect to Gemini Live.")
-                }
+                live.start()
             } catch (ce: CancellationException) {
                 throw ce
             } catch (t: Throwable) {
@@ -236,6 +257,48 @@ class AgentSession(
             }
         }
     }
+
+    /** Null when the session ended meanwhile. */
+    private fun createConnection(withTaskModel: Boolean): LiveConnection? =
+        synchronized(lifecycleLock) {
+            val parent = toolJob
+            if (!isActive || parent == null) return null
+            val setup =
+                if (withTaskModel) {
+                    LiveProtocol.buildSetup(
+                        // Without the screen there is nothing to be proactive about.
+                        settings.copy(proactiveVideo = false),
+                        AgentToolCatalog.taskDeclarations(settings.thinkingLevel),
+                        SystemPrompt.buildForTasks(settings),
+                        resumable = true,
+                    )
+                } else {
+                    LiveProtocol.buildSetup(
+                        settings,
+                        AgentToolCatalog.declarations(settings.thinkingLevel),
+                        SystemPrompt.build(settings),
+                        resumable = true,
+                    )
+                }
+            if (withTaskModel) {
+                voice = taskTier.connect(CoroutineScope(SupervisorJob(parent) + Dispatchers.Default), voiceLink)
+            } else {
+                val observer = createObserver()
+                screenObserver = observer
+                toolRunner = createToolRunner(CoroutineScope(SupervisorJob(parent) + Dispatchers.IO), observer)
+            }
+            AgentRuntime.setTaskModel(withTaskModel)
+            LiveConnection(
+                scope = CoroutineScope(SupervisorJob(parent) + Dispatchers.Default),
+                openSocket = { clientFactory?.invoke(it) ?: LiveClient(apiKey, it) },
+                setup = setup,
+                allowVideo = !withTaskModel,
+                isIdle = ::isQuiet,
+                keepTrying = { task.isTaskActive },
+                listener = connectionListener,
+                nowMs = SystemClock::elapsedRealtime,
+            ).also { connection = it }
+        }
 
     fun stop() {
         terminate(null, "client stop")
@@ -275,6 +338,7 @@ class AgentSession(
             }
             if (interruptAccepted) {
                 toolRunner?.interrupt(stop = true)
+                voice?.onInterrupted()
                 AgentRuntime.sealTranscript()
                 AgentRuntime.setPhase(AgentPhase.LIVE)
                 publish()
@@ -289,7 +353,8 @@ class AgentSession(
         muted = newMuted
         runCatching { audioInput?.setMuted(newMuted) }
         if (newMuted) {
-            runCatching { liveClient?.sendAudioStreamEnd() }
+            onSpeechCut()
+            runCatching { connection?.sendAudioStreamEnd() }
         }
         AgentRuntime.setMicMuted(newMuted)
         publish()
@@ -299,48 +364,132 @@ class AgentSession(
     fun sendText(text: String) {
         val trimmed = text.trim()
         if (trimmed.isEmpty() || !isActive) return
-        val client = liveClient ?: return
-        if (!client.isSetupComplete) return
+        val live = connection ?: return
+        val connected = live.isConnected
+        if (!connected && !AgentRuntime.state.value.voiceLost) return
 
         if (AgentRuntime.state.value.transcripts.lastOrNull()?.role == TranscriptRole.USER) {
             AgentRuntime.sealTranscript()
         }
         AgentRuntime.appendTranscript(TranscriptRole.USER, trimmed)
         onUserInput()
-        if (StopPhraseDetector.isStop(trimmed)) onStopPhrase()
-        runCatching { client.sendText(trimmed) }
+        val stop = StopPhraseDetector.isStop(trimmed)
+        if (connected) {
+            voice?.onTypedText(trimmed)
+            if (stop) onStopPhrase()
+            runCatching { live.sendText(redact(trimmed)) }
+        } else if (stop) {
+            onStopPhrase()
+        } else {
+            val question = AgentRuntime.state.value.task?.pending?.takeIf { it.kind == RequestKind.QUESTION }
+            if (question != null) {
+                task.answer(question.id, trimmed)
+            } else {
+                AgentRuntime.addNote("Voice is reconnecting, so this message was not sent.")
+            }
+        }
         publish()
     }
 
-    private fun createListener(): LiveClient.Listener =
-        object : LiveClient.Listener {
-            override fun onOpen() {
-                if (!isActive || streamsStarted.get()) return
-                AgentRuntime.setPhase(AgentPhase.CONNECTING)
+    private val connectionListener =
+        object : LiveConnection.Listener {
+            override fun onConnected(kind: LiveConnection.Kind) {
+                if (!isActive) return
+                Log.i(TAG, "live_connected kind=$kind")
+                AgentRuntime.setVoiceLost(false)
+                if (kind == LiveConnection.Kind.NEW) {
+                    AgentRuntime.addNote("Voice is back in a new conversation. It does not remember what was said before.")
+                }
+                handleSetupComplete()
+                task.setVoiceDelivery(voice != null)
+                voice?.onConnected(resumed = kind == LiveConnection.Kind.RESUMED)
                 publish()
             }
 
-            override fun onSetupComplete() {
-                handleSetupComplete()
-            }
+            override fun onEvent(event: ServerEvent) = handleEvent(event)
 
-            override fun onEvent(event: ServerEvent) {
-                handleEvent(event)
-            }
-
-            override fun onClosed(code: Int, reason: String) {
+            override fun onLost() {
                 if (!isActive) return
-                Log.i(TAG, "live_closed code=$code")
-                if (code == 1000) finish(null) else finish(describeClose(code, reason))
+                Log.i(TAG, "live_lost")
+                // Whatever the model asked for can no longer be answered.
+                toolRunner?.interrupt(stop = false)
+                voice?.onDisconnected()
+                task.setVoiceDelivery(false)
+                stopPhrases.reset()
+                onSpeechCut()
+                synchronized(echoLock) {
+                    runCatching { audioOutput?.interrupt() }
+                    echoGuard.stop()
+                }
+                AgentRuntime.sealTranscript()
+                AgentRuntime.setVoiceLost(true)
+                publish()
             }
 
-            override fun onFailure(error: Throwable) {
+            override fun onAbsent() {
+                if (!isActive || !task.pauseTask()) return
+                AgentRuntime.addNote("Voice has been gone for a minute, so the task is paused. Tap Continue to go on.")
+                publish()
+            }
+
+            override fun onEnded(end: LiveConnection.End) {
                 if (!isActive) return
-                Log.w(TAG, "live_failure")
-                val detail = error.message?.takeIf { it.isNotBlank() } ?: error.javaClass.simpleName
-                finish("Network error: ${sanitize(detail)}")
+                when (end) {
+                    is LiveConnection.End.Closed -> {
+                        Log.i(TAG, "live_closed code=${end.code}")
+                        if (end.code == 1000) finish(null) else finish(describeClose(end.code, end.reason))
+                    }
+                    is LiveConnection.End.Failed -> {
+                        Log.w(TAG, "live_failure")
+                        val detail = end.error.message?.takeIf { it.isNotBlank() } ?: end.error.javaClass.simpleName
+                        finish("Network error: ${sanitize(detail)}")
+                    }
+                    LiveConnection.End.GaveUp -> finish("Connection lost. Your session ended. Tap Go Live to start again.")
+                }
             }
         }
+
+    private val voiceLink =
+        object : VoiceLink {
+            override fun sendToolResponses(responses: JsonArray): Boolean = this@AgentSession.sendToolResponses(responses)
+
+            override fun sendContext(text: String, speak: Boolean): Boolean =
+                isActive && connection?.sendContext(text, answer = speak) == true
+
+            override fun isPlaying(): Boolean = hasPendingOutputAudio() || remainingOutputAudioMs() > 0L
+
+            override fun onQuestionHeard(requestId: String) = task.requestDelivered(requestId)
+        }
+
+    /** Nobody is speaking and nothing runs, so changing the connection disturbs nobody. */
+    private fun isQuiet(): Boolean {
+        val state = AgentRuntime.state.value
+        return state.phase == AgentPhase.LIVE &&
+            state.activeTool == null &&
+            !voiceLink.isPlaying() &&
+            !synchronized(speechLock) { userSpeaking }
+    }
+
+    private fun onMicChunk(chunk: ByteArray) {
+        val tasks = voice ?: return
+        synchronized(speechLock) {
+            // Mute may have come between reading the chunk and here.
+            if (muted) return
+            userSpeaking = speechDetector.onPcm16(chunk)
+            tasks.onSpeech(userSpeaking)
+        }
+    }
+
+    /** The microphone is no longer heard, so nothing would report the end of the speech. */
+    private fun onSpeechCut() {
+        val tasks = voice ?: return
+        synchronized(speechLock) {
+            speechDetector.reset()
+            if (!userSpeaking) return
+            userSpeaking = false
+            tasks.onSpeech(false)
+        }
+    }
 
     private fun handleSetupComplete() {
         if (!isActive) return
@@ -348,7 +497,7 @@ class AgentSession(
             AgentRuntime.setPhase(AgentPhase.LIVE)
             publish()
         }
-        // LiveClient emits both onSetupComplete and a SetupComplete event; start streams once.
+        // Later connections use the streams of the first.
         if (!streamsStarted.compareAndSet(false, true)) return
 
         val parent = sessionJob ?: return
@@ -381,7 +530,7 @@ class AgentSession(
             micStarted.set(true)
             input.setMuted(muted)
             AgentRuntime.setMicMuted(muted)
-            startFrameLoop()
+            if (screenObserver != null) startFrameLoop()
             startEchoTicker()
             publish()
         }
@@ -390,18 +539,17 @@ class AgentSession(
     private fun handleEvent(event: ServerEvent) {
         if (!isActive) return
         when (event) {
-            is ServerEvent.SetupComplete -> handleSetupComplete()
+            is ServerEvent.SetupComplete -> Unit
             is ServerEvent.ServerContent -> handleServerContent(event)
             is ServerEvent.ToolCall -> {
                 synchronized(echoLock) { echoGuard.touch(SystemClock.elapsedRealtime()) }
                 stopPhrases.reset()
                 toolRunner?.submit(event.calls)
+                voice?.onToolCalls(event.calls)
             }
             is ServerEvent.ToolCallCancellation -> handleToolCallCancellation(event.ids)
-            is ServerEvent.GoAway -> {
-                Log.i(TAG, "go_away")
-                finish(GOAWAY_MESSAGE)
-            }
+            // LiveConnection handles these two.
+            is ServerEvent.GoAway -> Unit
             is ServerEvent.SessionResumptionUpdate -> Unit
             is ServerEvent.UsageMetadata -> Unit
             is ServerEvent.Unknown -> Unit
@@ -422,12 +570,15 @@ class AgentSession(
         var interruptedDecision: EchoGuard.GateDecision? = null
         if (event.interrupted) {
             toolRunner?.interrupt(stop = false)
+            voice?.onInterrupted()
             runCatching { audioOutput?.interrupt() }
             synchronized(echoLock) {
                 interruptedDecision = echoGuard.onInterrupted(now, false, 0L)
             }
         }
 
+        // Audio that is dropped was not heard, so it must not count as the model having said it.
+        var heard = event.audioChunks.isEmpty() && !synchronized(echoLock) { echoGuard.isDropServerAudio }
         if (event.audioChunks.isNotEmpty()) {
             var played = false
             var decision: EchoGuard.GateDecision? = null
@@ -457,6 +608,7 @@ class AgentSession(
                 val postRemaining = remainingOutputAudioMs()
                 decision = echoGuard.tick(now, postPending, postRemaining)
             }
+            heard = played
             val d = decision
             if ((played || d?.agentAudioActive == true) && d?.dropServerAudio != true) {
                 if (AgentRuntime.state.value.phase != AgentPhase.SPEAKING) {
@@ -474,6 +626,7 @@ class AgentSession(
         event.inputTranscript?.let { transcript ->
             AgentRuntime.appendTranscript(TranscriptRole.USER, transcript)
             onUserInput()
+            voice?.onUserTranscript(transcript)
             if (stopPhrases.onFragment(transcript)) onStopPhrase()
             if (transcript.isNotBlank()) {
                 val phase = AgentRuntime.state.value.phase
@@ -486,6 +639,9 @@ class AgentSession(
                 AgentRuntime.appendTranscript(TranscriptRole.AGENT, text)
             }
         }
+
+        val said = event.audioChunks.isNotEmpty() || !event.outputTranscript.isNullOrEmpty() || !event.modelText.isNullOrEmpty()
+        if (said && heard) voice?.onModelOutput()
 
         if (event.interrupted) {
             AgentRuntime.sealTranscript()
@@ -509,6 +665,7 @@ class AgentSession(
                 val remaining = remainingOutputAudioMs()
                 decision = echoGuard.onTurnComplete(now, interactionInProgress, pending, remaining)
             }
+            voice?.onTurnComplete(interactionInProgress)
             val d = decision
             if (interactionInProgress) {
                 if (d?.agentAudioActive == true) {
@@ -535,15 +692,18 @@ class AgentSession(
     private fun handleToolCallCancellation(ids: List<String>) {
         if (!isActive) return
         toolRunner?.cancel(ids)
+        voice?.onToolCallsCancelled(ids)
     }
 
     /** Call when a task takes over the phone: ends the action the voice model has running. */
     fun yieldPhone() {
         toolRunner?.interrupt(stop = false)
+        voice?.yieldPhone()
     }
 
     private fun onStopPhrase() {
         toolRunner?.interrupt(stop = true)
+        voice?.onStopPhrase()
         task.stopTask()
     }
 
@@ -566,7 +726,7 @@ class AgentSession(
             changes = changes,
             captureFrame = { screen.camera.take().takeIf { it.status == FrameStatus.SENT }?.frame },
             sendFrame = { jpeg ->
-                val sent = isActive && !task.isTaskActive && runCatching { liveClient?.sendVideoJpeg(jpeg) }.getOrNull() == true
+                val sent = isActive && !task.isTaskActive && runCatching { connection?.sendVideoJpeg(jpeg) }.getOrNull() == true
                 if (sent) AgentRuntime.incrementFrameCount()
                 sent
             },
@@ -628,7 +788,7 @@ class AgentSession(
 
     private fun sendToolResponses(responses: JsonArray): Boolean {
         if (!isActive) return false
-        val sent = runCatching { liveClient?.sendToolResponses(responses) }.getOrNull() == true
+        val sent = runCatching { connection?.sendToolResponses(responses) }.getOrNull() == true
         if (!sent) Log.w(TAG, "tool_response_not_sent")
         synchronized(echoLock) { echoGuard.touch(SystemClock.elapsedRealtime()) }
         return sent
@@ -717,9 +877,8 @@ class AgentSession(
         val intervalMs = frameIntervalMs()
         var lastAttemptAt = 0L
         while (isActive) {
-            val client = liveClient ?: break
-            if (!client.isOpen) break
-            if (!client.isSetupComplete) {
+            val live = connection ?: break
+            if (!live.isConnected) {
                 delay(FRAME_POLL_MS)
                 continue
             }
@@ -790,7 +949,7 @@ class AgentSession(
                         sessionJob = sessionJob,
                         audioInput = audioInput,
                         audioOutput = audioOutput,
-                        liveClient = liveClient,
+                        connection = connection,
                     )
                 frameJob = null
                 echoTickerJob = null
@@ -798,7 +957,8 @@ class AgentSession(
                 sessionJob = null
                 audioInput = null
                 audioOutput = null
-                liveClient = null
+                connection = null
+                voice = null
                 toolRunner = null
                 screenObserver = null
                 trace = null
@@ -816,7 +976,7 @@ class AgentSession(
         runCatching { snapshot.audioInput?.stop() }
         runCatching { snapshot.audioOutput?.stop() }
         screen.stop()
-        runCatching { snapshot.liveClient?.close(1000, closeReason) }
+        runCatching { snapshot.connection?.close(closeReason) }
         runCatching { overlay.hideInk() }
         runCatching { overlay.hideHud() }
         AgentRuntime.sealTranscript()
@@ -877,7 +1037,7 @@ class AgentSession(
         val sessionJob: Job?,
         val audioInput: AudioInput?,
         val audioOutput: AudioOutput?,
-        val liveClient: LiveClient?,
+        val connection: LiveConnection?,
     )
 
     private companion object {
@@ -887,7 +1047,7 @@ class AgentSession(
         const val START_MIC_ERROR = "Microphone could not start. Check microphone permission and try again."
         const val TASK_BUSY =
             "Busy: a task the user started in the app is using the phone. Do not use phone tools until it ends."
-        const val GOAWAY_MESSAGE = "Session ending soon — reconnect when ready."
+        const val MIC_SAMPLE_RATE = 16_000
         const val FRAME_POLL_MS = 100L
         const val FRAME_RETRY_MS = 250L
         const val MIN_FRAME_INTERVAL_MS = 1_000L

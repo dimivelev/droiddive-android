@@ -1,6 +1,7 @@
 package dev.droiddive.android.worker
 
 import dev.droiddive.android.control.PhoneAction
+import dev.droiddive.android.task.TaskMode
 import dev.droiddive.android.worker.model.ModelToolCall
 import dev.droiddive.android.worker.model.ToolSpec
 import kotlinx.serialization.json.JsonArray
@@ -90,8 +91,15 @@ object WorkerActions {
         ),
     )
 
+    private val lookSpecs = specs.filter { it.name in setOf("wait", "ask_user", "finish") }
+
+    fun specs(mode: TaskMode): List<ToolSpec> = if (mode == TaskMode.LOOK) lookSpecs else specs
+
     /** Throws [InvalidActionException] with a message for the model. [controls] is the latest list. */
-    fun parse(call: ModelToolCall, observationId: String?, controls: Controls): WorkerAction {
+    fun parse(call: ModelToolCall, observationId: String?, controls: Controls, mode: TaskMode = TaskMode.ACT): WorkerAction {
+        if (mode == TaskMode.LOOK && lookSpecs.none { it.name == call.name }) {
+            throw InvalidActionException("This task may only look at the screen. Use wait, ask_user or finish.")
+        }
         val args = Arguments(call.arguments)
         fun element(id: String): PhoneAction.TapElement {
             if (observationId == null || controls[id] == null) throw InvalidActionException("There is no element \"$id\" on the latest screen.")

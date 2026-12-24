@@ -6,12 +6,12 @@ import kotlinx.serialization.json.JsonPrimitive
  * What survives an update of the goal: the log, the limits and what the user said. Used only by
  * the task's own coroutine, except [mayHaveActed].
  */
-class TaskMemory(val goal: String) {
+class TaskMemory(val goal: String, ownWords: Boolean) {
     /** Instructions and answers of the user, as lines for the prompt. */
     val fromUser = ArrayList<String>()
 
-    /** Only the user's own words. An address in a question by the model must not count as named by the user. */
-    private val userWords = arrayListOf(goal)
+    /** Only what the user typed. An address that a model wrote must not count as named by the user. */
+    private val typed = ArrayList<String>().apply { if (ownWords) add(goal) }
 
     /** One line per step, written by the app. */
     val log = ArrayList<String>()
@@ -26,16 +26,16 @@ class TaskMemory(val goal: String) {
     @Volatile
     var mayHaveActed = false
 
-    val userText: String get() = userWords.joinToString("\n")
+    val typedText: String get() = typed.joinToString("\n")
 
-    fun addInstruction(text: String) {
+    fun addInstruction(text: String, ownWords: Boolean) {
         fromUser.add(text)
-        userWords.add(text)
+        if (ownWords) typed.add(text)
     }
 
-    /** [question] is the model's text, [answer] the user's. */
-    fun addAnswer(question: String, answer: String) {
+    /** [question] is the worker model's text. */
+    fun addAnswer(question: String, answer: String, ownWords: Boolean) {
         fromUser.add("Asked ${JsonPrimitive(question)}, the user answered: $answer")
-        userWords.add(answer)
+        if (ownWords) typed.add(answer)
     }
 }

@@ -115,6 +115,13 @@ fun DroidDiveApp() {
             (context as? Activity)?.moveTaskToBack(true)
         }
     }
+    // Voice started or continued a task while this screen was in front.
+    LaunchedEffect(agentState.leaveApp) {
+        if (agentState.leaveApp) {
+            AgentRuntime.setLeaveApp(false)
+            (context as? Activity)?.moveTaskToBack(true)
+        }
+    }
     // Must be in place before the user leaves, because a task can start or open Recents later.
     val hasConversation = agentState.hasConversation()
     LaunchedEffect(hasConversation) {
@@ -376,6 +383,10 @@ fun DroidDiveApp() {
                     onDraftChange = { taskDraft = it },
                     onStart = { startTask() },
                     onStop = { AgentForegroundService.stopTask(context) },
+                    onContinue = {
+                        leaveWhenRunning = true
+                        AgentForegroundService.continueTask(context)
+                    },
                     onAnswer = { id, text ->
                         leaveWhenRunning = true
                         AgentForegroundService.answerTask(context, id, text)

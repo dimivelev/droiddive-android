@@ -96,6 +96,12 @@ class AndroidScreenController(
         )
     }
 
+    override fun front(): Front? {
+        val service = connectedService() ?: return null
+        val windows = service.windowEntries()
+        return ForegroundResolver.front(windows, service.foreground(windows), ownPackage)
+    }
+
     override fun signature(observationId: String, elementId: String): ElementSignature? =
         observations.elements(observationId)?.get(elementId.trim())
 
@@ -955,7 +961,8 @@ class AndroidScreenController(
                 if (clipboard == null) {
                     false
                 } else {
-                    send { clipboard.setPrimaryClip(ClipData.newPlainText(CLIP_LABEL, text)) }
+                    // Reaches no app; the paste after it is checked.
+                    send.handOver { clipboard.setPrimaryClip(ClipData.newPlainText(CLIP_LABEL, text)) }
                     true
                 }
             } catch (c: CancellationException) {

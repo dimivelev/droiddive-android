@@ -7,6 +7,18 @@ exercise the real client: setup validation, setupComplete, serverContent audio
 (24 kHz PCM16LE base64), transcriptions, toolCall/toolResponse, interruption,
 goAway-free idle sessions and auth/config close codes.
 
+Optional behaviour, all off by default:
+
+    --resume-reject [--resume-reject-code 1008]  refuse every reconnect that carries a handle
+    --goaway-after S [--goaway-time-left 10s]    send goAway after S seconds, then close 1011
+    --drop-after S                               abort the TCP connection after S seconds (no close frame)
+    --context-no-answer                          clientContent with turnComplete:false is kept, not answered
+
+A client that sends ``sessionResumption`` gets ``sessionResumptionUpdate`` messages
+(newHandle after setupComplete and after each turn, resumable false while a turn runs).
+A reconnect with a handle the server issued is accepted unless that handle is in use by a
+live connection, which is refused with 1008.
+
 Requires Python 3.9+ and the ``websockets`` package (>= 12):
 
     python3 -m pip install websockets
@@ -72,6 +84,17 @@ DEMO_KEY = "test-api-key-not-real"
 
 _SCENARIO = DEFAULT_SCENARIO
 _VERBOSE = True
+
+# Optional behaviour (see the module docstring). Defaults keep the original behaviour.
+_RESUME_REJECT = False
+_RESUME_REJECT_CODE = 1008
+_GOAWAY_AFTER_S = 0.0
+_GOAWAY_TIME_LEFT = "10s"
+_DROP_AFTER_S = 0.0
+_CONTEXT_NO_ANSWER = False
+_HANDLE_COUNTER = 0
+# handle -> True while a live connection holds it.
+_HANDLES: Dict[str, bool] = {}
 
 
 # --------------------------------------------------------------------------- #
@@ -167,6 +190,64 @@ async def safe_close(ws: Any, code: int, reason: str) -> None:
             pass
 
 
+def seconds_of(time_left: str) -> float:
+    try:
+        return max(0.0, float(str(time_left).rstrip("s")))
+    except ValueError:
+        return 10.0
+
+
+def issue_handle() -> str:
+    global _HANDLE_COUNTER
+    _HANDLE_COUNTER += 1
+    handle = f"mock-handle-{_HANDLE_COUNTER}"
+    _HANDLES[handle] = False
+    return handle
+
+
+async def send_resumption(session: "Session", **fields: Any) -> None:
+    """Sends sessionResumptionUpdate, only for a client that asked for resumption."""
+    if not session.resumption:
+        return
+    try:
+        await send_json(session.ws, {"sessionResumptionUpdate": fields})
+    except ConnectionClosed:
+        return
+    log_event("resumptionUpdate", remote=session.remote, **fields)
+
+
+async def issue_new_handle(session: "Session") -> None:
+    """Gives this connection a new handle and tells the client; the old one is released."""
+    if session.owned_handle is not None:
+        _HANDLES[session.owned_handle] = False
+    handle = issue_handle()
+    _HANDLES[handle] = True
+    session.owned_handle = handle
+    await send_resumption(session, newHandle=handle, resumable=True)
+
+
+async def goaway_script(session: "Session") -> None:
+    await asyncio.sleep(_GOAWAY_AFTER_S)
+    try:
+        await send_json(session.ws, {"goAway": {"timeLeft": _GOAWAY_TIME_LEFT}})
+    except ConnectionClosed:
+        return
+    log_event("goAway", remote=session.remote, timeLeft=_GOAWAY_TIME_LEFT)
+    await asyncio.sleep(seconds_of(_GOAWAY_TIME_LEFT))
+    log_event("goAwayExpired", remote=session.remote)
+    await safe_close(session.ws, 1011, "goAway time left elapsed")
+
+
+async def drop_script(session: "Session") -> None:
+    await asyncio.sleep(_DROP_AFTER_S)
+    log_event("connectionDropped", remote=session.remote, afterSeconds=_DROP_AFTER_S)
+    transport = getattr(session.ws, "transport", None)
+    if transport is not None:
+        transport.abort()  # no close frame, like a lost network
+    else:  # pragma: no cover - websockets without a transport attribute
+        await safe_close(session.ws, 1006, "dropped")
+
+
 def decode_b64_len(data: Any) -> int:
     """Best-effort decoded byte length of a base64 blob."""
     if not isinstance(data, str) or not data:
@@ -235,8 +316,17 @@ class Session:
         self.tool_response_ids: set[str] = set()
         self.tool_expected_ids: set[str] = set()
         self.tool_wait_event: asyncio.Event = asyncio.Event()
+        self.resumption = False
+        self.owned_handle: Optional[str] = None
+        self.timers: List[asyncio.Task[Any]] = []
 
     async def cleanup(self) -> None:
+        for timer in self.timers:
+            timer.cancel()
+        self.timers = []
+        if self.owned_handle is not None:
+            _HANDLES[self.owned_handle] = False
+            self.owned_handle = None
         task = self.turn_task
         if task is not None and not task.done():
             task.cancel()
@@ -353,8 +443,35 @@ async def perform_setup(session: Session) -> bool:
         await safe_close(ws, 1008, "Invalid API key")
         return False
 
+    resumption = setup.get("sessionResumption")
+    session.resumption = isinstance(resumption, dict)
+    handle = resumption.get("handle") if session.resumption else None
+    if handle is not None:
+        if _RESUME_REJECT:
+            reason_text = "Session handle rejected"
+        elif handle not in _HANDLES:
+            reason_text = "Unknown session handle"
+        elif _HANDLES[handle]:
+            reason_text = "Session handle already in use"
+        else:
+            reason_text = None
+        if reason_text is not None:
+            log_event("resumeRejected", remote=session.remote, code=_RESUME_REJECT_CODE if _RESUME_REJECT else 1008, reason=reason_text)
+            code = _RESUME_REJECT_CODE if _RESUME_REJECT else 1008
+            await safe_close(ws, code, reason_text)
+            return False
+        _HANDLES[handle] = True
+        session.owned_handle = handle
+        log_event("resumed", remote=session.remote, handle=handle)
+
     await send_json(ws, {"setupComplete": {}})
     log_event("setupComplete", remote=session.remote, scenario=session.scenario)
+    if session.resumption:
+        await issue_new_handle(session)
+    if _GOAWAY_AFTER_S > 0:
+        session.timers.append(asyncio.create_task(goaway_script(session)))
+    if _DROP_AFTER_S > 0:
+        session.timers.append(asyncio.create_task(drop_script(session)))
     return True
 
 
@@ -393,7 +510,9 @@ def start_turn_if_idle(session: Session, source: str, prompt: Optional[str] = No
 
 
 async def run_turn(session: Session, turn_no: int, source: str, prompt: Optional[str]) -> None:
+    completed = False
     try:
+        await send_resumption(session, resumable=False)
         if session.scenario == "smoke":
             await turn_smoke(session, turn_no)
         elif session.scenario == "tool_call":
@@ -404,6 +523,7 @@ async def run_turn(session: Session, turn_no: int, source: str, prompt: Optional
             await turn_slow(session, turn_no)
         else:
             log_event("turnSkipped", turn=turn_no, reason="scenario has no turn script", scenario=session.scenario)
+        completed = True
     except ConnectionClosed:
         log_event("turnAborted", turn=turn_no, reason="connection closed")
     except asyncio.CancelledError:
@@ -412,6 +532,8 @@ async def run_turn(session: Session, turn_no: int, source: str, prompt: Optional
         log_event("turnError", turn=turn_no, error=repr(exc))
     finally:
         session.turn_active = False
+    if completed and session.resumption:
+        await issue_new_handle(session)
 
 
 # --------------------------------------------------------------------------- #
@@ -634,6 +756,9 @@ async def handle_client_message(session: Session, message: Dict[str, Any]) -> No
         prompt = " ".join(texts)
         session.text_inputs.append(prompt)
         log_event("text", source="clientContent", text=prompt, length=len(prompt))
+        if _CONTEXT_NO_ANSWER and content.get("turnComplete") is False:
+            log_event("contextAccepted", remote=session.remote, length=len(prompt))
+            return
         if prompt:
             start_turn_if_idle(session, "text", prompt)
         return
@@ -864,9 +989,17 @@ async def connection_handler(ws: Any, *args: Any) -> None:
 
 
 async def amain(args: argparse.Namespace) -> None:
-    global _SCENARIO, _VERBOSE
+    global _SCENARIO, _VERBOSE, _RESUME_REJECT, _RESUME_REJECT_CODE, _GOAWAY_AFTER_S
+    global _GOAWAY_TIME_LEFT, _DROP_AFTER_S, _CONTEXT_NO_ANSWER
     _SCENARIO = args.scenario
     _VERBOSE = not args.quiet
+    _RESUME_REJECT = args.resume_reject
+    _RESUME_REJECT_CODE = args.resume_reject_code
+    _GOAWAY_AFTER_S = args.goaway_after
+    _GOAWAY_TIME_LEFT = args.goaway_time_left
+    _DROP_AFTER_S = args.drop_after
+    _CONTEXT_NO_ANSWER = args.context_no_answer
+    _HANDLES.clear()
 
     stop_event = asyncio.Event()
     loop = asyncio.get_running_loop()
@@ -926,6 +1059,37 @@ def build_arg_parser() -> argparse.ArgumentParser:
         help=f"Server behaviour script. Default {DEFAULT_SCENARIO}.",
     )
     parser.add_argument("--quiet", action="store_true", help="Suppress JSON event logs (startup banner still prints).")
+    parser.add_argument(
+        "--resume-reject",
+        action="store_true",
+        help="Refuse every reconnect that carries a session handle.",
+    )
+    parser.add_argument(
+        "--resume-reject-code",
+        type=int,
+        default=1008,
+        help="Close code for a refused reconnect, before setupComplete. Default 1008.",
+    )
+    parser.add_argument(
+        "--goaway-after",
+        type=float,
+        default=0.0,
+        metavar="SECONDS",
+        help="Send goAway this many seconds after setupComplete, then close 1011 when timeLeft is over. 0 = off.",
+    )
+    parser.add_argument("--goaway-time-left", default="10s", help="timeLeft sent in goAway. Default 10s.")
+    parser.add_argument(
+        "--drop-after",
+        type=float,
+        default=0.0,
+        metavar="SECONDS",
+        help="Abort the TCP connection this many seconds after setupComplete, without a close frame. 0 = off.",
+    )
+    parser.add_argument(
+        "--context-no-answer",
+        action="store_true",
+        help="clientContent with turnComplete:false is recorded but does not start a turn.",
+    )
     return parser
 
 

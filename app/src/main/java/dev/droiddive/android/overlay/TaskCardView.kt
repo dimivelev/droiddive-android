@@ -15,6 +15,7 @@ import android.widget.TextView
 import dev.droiddive.android.runtime.AgentUiState
 import dev.droiddive.android.runtime.headline
 import dev.droiddive.android.runtime.isActive
+import dev.droiddive.android.task.TaskPhase
 
 /**
  * The part of the HUD that belongs to a task: one line with "Stop task", and below it a card when
@@ -25,6 +26,7 @@ internal class TaskCardView(
     private val callbacks: OverlayController.Callbacks,
 ) : LinearLayout(context) {
     private val guard = CardPressGuard(SystemClock::uptimeMillis)
+    private val continueGuard = CardPressGuard(SystemClock::uptimeMillis)
     private var card: TaskCard? = null
     private var hiddenTaskId: String? = null
     private val hideResult = Runnable {
@@ -35,10 +37,16 @@ internal class TaskCardView(
 
     private val line = text(13f, COLOR_TEXT, lines = 2)
     private val stopButton = button("Stop task", COLOR_STOP) { callbacks.onStopTask() }
+    private val continueButton =
+        button("Continue", COLOR_ACCENT) {
+            val id = lastState?.task?.taskId
+            if (id != null && continueGuard.accepts(id)) callbacks.onContinueTask()
+        }
     private val strip =
         LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
             addView(line, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+            addView(continueButton)
             addView(stopButton)
         }
     private val cardBox =
@@ -69,6 +77,9 @@ internal class TaskCardView(
 
         strip.visibility = if (task == null) GONE else VISIBLE
         stopButton.visibility = if (task.isActive()) VISIBLE else GONE
+        val pausedId = task?.takeIf { it.phase == TaskPhase.PAUSED }?.taskId
+        continueGuard.onShown(pausedId)
+        continueButton.visibility = if (pausedId != null) VISIBLE else GONE
         if (task != null) {
             line.text = listOf(task.headline(), task.status.trim()).filter { it.isNotEmpty() }.joinToString("\n")
         }

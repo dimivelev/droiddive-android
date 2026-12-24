@@ -115,13 +115,14 @@ class AgentForegroundService : Service() {
                 }
             }
 
-            ACTION_START_TASK, ACTION_STOP_TASK, ACTION_ANSWER_TASK -> {
+            ACTION_START_TASK, ACTION_STOP_TASK, ACTION_CONTINUE_TASK, ACTION_ANSWER_TASK -> {
                 val host = workerTask?.host
                 val text = intent.getStringExtra(EXTRA_TEXT).orEmpty()
                 when {
                     host == null -> if (agentSession == null) stopSelfSafely()
                     intent.action == ACTION_START_TASK -> host.start(text)
                     intent.action == ACTION_STOP_TASK -> host.stopTask()
+                    intent.action == ACTION_CONTINUE_TASK -> host.continueTask()
                     else -> host.answer(intent.getStringExtra(EXTRA_REQUEST_ID).orEmpty(), text)
                 }
             }
@@ -205,6 +206,10 @@ class AgentForegroundService : Service() {
                             workerTask?.host?.stopTask()
                         }
 
+                        override fun onContinueTask() {
+                            workerTask?.host?.continueTask()
+                        }
+
                         override fun onCardAction(requestId: String, action: CardAction) {
                             when (action) {
                                 CardAction.OPEN_APP -> openMainActivity()
@@ -272,6 +277,7 @@ class AgentForegroundService : Service() {
                     overlay = overlay,
                     screen = screen,
                     task = task.host,
+                    taskTier = task,
                     redact = worker::redact,
                     settings = settings,
                     apiKey = apiKey,
@@ -570,6 +576,7 @@ class AgentForegroundService : Service() {
         const val EXTRA_RESULT_DATA = "extra_result_data"
         const val ACTION_START_TASK = "dev.droiddive.android.action.START_TASK"
         const val ACTION_STOP_TASK = "dev.droiddive.android.action.STOP_TASK"
+        const val ACTION_CONTINUE_TASK = "dev.droiddive.android.action.CONTINUE_TASK"
         const val ACTION_ANSWER_TASK = "dev.droiddive.android.action.ANSWER_TASK"
         const val EXTRA_TEXT = "extra_text"
         const val EXTRA_REQUEST_ID = "extra_request_id"
@@ -642,6 +649,10 @@ class AgentForegroundService : Service() {
 
         fun stopTask(context: Context) {
             startServiceSafely(context, taskIntent(context, ACTION_STOP_TASK))
+        }
+
+        fun continueTask(context: Context) {
+            startServiceSafely(context, taskIntent(context, ACTION_CONTINUE_TASK))
         }
 
         fun answerTask(context: Context, requestId: String, text: String) {

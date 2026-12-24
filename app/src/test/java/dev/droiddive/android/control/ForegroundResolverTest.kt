@@ -126,4 +126,22 @@ class ForegroundResolverTest {
         assertFalse(at(WindowKind.APP, "own.app", 300))
         assertFalse(at(WindowKind.SYSTEM, "com.android.systemui", 300))
     }
+
+    @Test
+    fun frontIsTheAppWindowAndAnOpenShade() {
+        fun front(vararg windows: WindowEntry, last: String? = null) =
+            ForegroundResolver.front(windows.toList(), resolve(*windows, last = last), own)
+        val notes = window(1, WindowKind.APP, "com.notes", 1, active = true)
+        val seen = front(notes)
+        assertTrue(seen.isSame(front(notes, window(2, WindowKind.KEYBOARD, "com.keyboard", 5, active = true))))
+        assertTrue(seen.isSame(front(notes, window(3, WindowKind.SYSTEM, own, 6, active = true))))
+        assertTrue(seen.isSame(front(notes, window(4, WindowKind.SYSTEM, systemUi, 7))))
+        assertTrue(seen.isSame(front(notes.copy(packageName = null), last = "com.toast")))
+        assertFalse(seen.isSame(front(notes, window(4, WindowKind.SYSTEM, systemUi, 7, active = true))))
+        assertFalse(seen.isSame(front(notes.copy(id = 9))))
+        // Without a window list only a known package counts.
+        assertFalse(seen.isSame(front(last = "com.notes")))
+        assertTrue(front(last = "com.notes").isSame(front(last = "com.notes")))
+        assertFalse(front().isSame(front()))
+    }
 }

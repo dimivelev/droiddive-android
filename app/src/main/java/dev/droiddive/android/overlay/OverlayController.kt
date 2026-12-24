@@ -67,6 +67,9 @@ class OverlayController(
         /** Must work without any model or network. */
         fun onStopTask()
 
+        /** Goes on with a paused task. */
+        fun onContinueTask()
+
         /** The user pressed a button of the card for [requestId]. */
         fun onCardAction(requestId: String, action: CardAction)
     }
@@ -142,6 +145,8 @@ class OverlayController(
         override fun onOpenApp() = invokeCallback { callbacks.onOpenApp() }
 
         override fun onStopTask() = invokeCallback { callbacks.onStopTask() }
+
+        override fun onContinueTask() = invokeCallback { callbacks.onContinueTask() }
 
         override fun onCardAction(requestId: String, action: CardAction) =
             invokeCallback { callbacks.onCardAction(requestId, action) }

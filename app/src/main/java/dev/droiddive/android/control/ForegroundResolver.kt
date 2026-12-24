@@ -27,6 +27,19 @@ data class ForegroundState(val surfacePackage: String?, val appPackage: String?)
     val packages: List<String> = listOfNotNull(surfacePackage, appPackage).distinct()
 }
 
+/**
+ * Where text, keys and scrolling go: the app window in front and a system window over it, such as
+ * the open notification shade. The keyboard, the status bar and our own panels do not count.
+ */
+data class Front(val appWindow: Int?, val systemWindow: Int?, val packageName: String?) {
+    /** Without a window id only a known, equal package is good enough. */
+    fun isSame(other: Front): Boolean = when {
+        appWindow != other.appWindow || systemWindow != other.systemWindow -> false
+        appWindow == null -> packageName != null && packageName == other.packageName
+        else -> packageName == null || other.packageName == null || packageName == other.packageName
+    }
+}
+
 /** Pure window rules, kept free of Android types so they can be tested on the JVM. */
 object ForegroundResolver {
     /**
@@ -35,17 +48,31 @@ object ForegroundResolver {
      */
     fun resolve(windows: List<WindowEntry>, ownPackage: String, lastEventPackage: String?): ForegroundState {
         val fallback = lastEventPackage?.takeIf { it.isNotBlank() }
-        val apps = windows.filter { it.kind == WindowKind.APP }
-        val topApp = apps.filter { it.active || it.focused }.maxByOrNull { it.layer } ?: apps.maxByOrNull { it.layer }
-        // Our own HUD and ink are system-level windows and never count as the surface.
-        val systemInFront = windows
-            .filter { it.kind == WindowKind.SYSTEM && (it.active || it.focused) && it.packageName != ownPackage }
-            .maxByOrNull { it.layer }
+        val topApp = topApp(windows)
+        val systemInFront = systemInFront(windows, ownPackage)
         val surfaceWindow = systemInFront ?: topApp
         val surface = if (surfaceWindow == null) fallback else surfaceWindow.packageName.orNull() ?: fallback
         val app = if (topApp == null) null else topApp.packageName.orNull() ?: fallback
         return ForegroundState(surface, app)
     }
+
+    /** [state] names the app when there is no window list. */
+    fun front(windows: List<WindowEntry>, state: ForegroundState, ownPackage: String): Front {
+        val app = topApp(windows)
+        val packageName = if (app == null) state.surfacePackage else app.packageName.orNull()
+        return Front(app?.id, systemInFront(windows, ownPackage)?.id, packageName)
+    }
+
+    fun topApp(windows: List<WindowEntry>): WindowEntry? {
+        val apps = windows.filter { it.kind == WindowKind.APP }
+        return apps.filter { it.active || it.focused }.maxByOrNull { it.layer } ?: apps.maxByOrNull { it.layer }
+    }
+
+    /** Our own HUD and ink are system-level windows and never count as the surface. */
+    private fun systemInFront(windows: List<WindowEntry>, ownPackage: String): WindowEntry? =
+        windows
+            .filter { it.kind == WindowKind.SYSTEM && (it.active || it.focused) && it.packageName != ownPackage }
+            .maxByOrNull { it.layer }
 
     /** Top application or keyboard window at a point; other kinds do not take part. */
     fun windowAt(windows: List<WindowEntry>, x: Int, y: Int): WindowEntry? =

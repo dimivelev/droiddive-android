@@ -388,4 +388,27 @@ class AgentRuntimeTest {
             assertFalse(task.headline().contains("SECRET"))
         }
     }
+
+    @Test
+    fun aLostVoiceNeverLooksLive() {
+        AgentRuntime.beginSession()
+        AgentRuntime.setPhase(AgentPhase.SPEAKING)
+        AgentRuntime.setActiveTool("tap")
+        AgentRuntime.setVoiceLost(true)
+        AgentRuntime.setPhase(AgentPhase.LIVE)
+        AgentRuntime.setPhase(AgentPhase.THINKING)
+        with(AgentRuntime.state.value) {
+            assertTrue(voiceLost)
+            assertEquals(AgentPhase.CONNECTING, phase)
+            assertNull(activeTool)
+        }
+        AgentRuntime.setVoiceLost(false)
+        assertEquals(AgentPhase.LIVE, AgentRuntime.state.value.phase)
+
+        // A connection that breaks after the end must not bring the session back.
+        AgentRuntime.endSession()
+        AgentRuntime.setVoiceLost(true)
+        assertEquals(AgentPhase.IDLE, AgentRuntime.state.value.phase)
+        assertFalse(AgentRuntime.state.value.voiceLost)
+    }
 }

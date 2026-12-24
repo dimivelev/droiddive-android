@@ -1,14 +1,14 @@
 # DroidDive — Privacy Policy
 
-**Last updated:** 2026-12-23 · **Applies to:** DroidDive (`dev.droiddive.android`, preview `v0.1.0-alpha.3`, debug build `dev.droiddive.android.debug`)
+**Last updated:** 2026-12-24 · **Applies to:** DroidDive (`dev.droiddive.android`, preview `v0.1.0-alpha.3`, debug build `dev.droiddive.android.debug`)
 
 This is a plain-language description of what the app does with your data. It describes the app's actual behaviour and design. Where a feature is planned or must be confirmed in a release build, we say so. DroidDive was formerly Skydive for Android; `v0.1.0-alpha.3` is a full rename with a **new Android package** (`dev.droiddive.android`, debug `dev.droiddive.android.debug`), preferences file (`droiddive_prefs`, stored as `droiddive_prefs.xml`), and Keystore alias (`droiddive_api_key_v1`). Because the package ID changed, alpha.3 installs as a **fresh app** and does not inherit API keys, settings, or transcripts from the earlier alpha.2 app. The rename and fresh install do not change what data the app processes or where it goes.
 
 ## The short version
 
 - **DroidDive has no developer server and no analytics.** Nobody on the project receives your screen, audio, API key, or transcripts.
-- **While you are live**, your microphone audio, screenshots of your screen, typed text, and screen-control results are sent **directly from your phone to Google's Gemini API** so the model can see, hear, answer, and act. That is how the app works.
-- **While a task runs**, screenshots, the text and controls on your screen, and your task are sent to the **task model** you set up in Settings, which operates the phone. Screen frames to Google pause until the task ends; your microphone audio continues. By default that is DeepSeek-V4.1-Flash at `opencode.ai`. Nothing goes there until you add a key and agree. See [section 4a](#4a-the-task-model).
+- **While you are live without a task model** (normal mode), your microphone audio, screenshots of your screen, typed text, and screen-control results are sent **directly from your phone to Google's Gemini API** so the model can see, hear, answer, and act. **In task mode** (section 4b), Gemini gets audio, typed text, task events and results, but **no screen pictures and no list of on-screen controls**. Questions, approvals and task results can still quote what is on your screen, so Gemini can read that text.
+- **While a task runs**, screenshots, the text and controls on your screen, and your task are sent to the **task model** you set up in Settings, which operates the phone. When voice starts a task, the voice model does not see the screen; section 4b lists what each party receives. Screen frames to Google pause until the task ends; your microphone audio continues. By default that is DeepSeek-V4.1-Flash at `opencode.ai`. Nothing goes there until you add a key and agree. See [section 4a](#4a-the-task-model).
 - **Your API keys** (Gemini and task model) are stored on your phone, encrypted with Android Keystore, and never written to logs or backups.
 - **Nothing is recorded or saved** by the app: no audio files, no screenshots, no transcript history on disk.
 - **Google's terms govern the Gemini API**, including free-tier data use (which may include human review). Read the section ["Google's role and free-tier data use"](#4-googles-role-and-free-tier-data-use).
@@ -85,6 +85,40 @@ During a task a second model operates the phone. You choose its provider, addres
 - **Custom address:** DroidDive knows nothing about how it handles your data.
 
 DroidDive cannot see where a provider forwards your data. The provider's terms apply, not this document.
+
+---
+
+## 4b. Voice-started tasks
+
+This section applies when a session runs in task mode (section 4a). In task mode the live voice model starts and follows tasks, and the task model does the phone work.
+
+**What Google (Gemini Live API) receives:**
+
+- **Microphone audio**, as in section 1. While DroidDive speaks, the uplink carries silence. While muted, no microphone sound is sent. If nothing has been sent for a minute, for example while muted, DroidDive sends a short chunk of silence to keep the session open. It contains no microphone sound.
+- **Your typed text**, while voice is connected. Text sent to Google has any task-model key you saved in Settings replaced with `[removed]`. Your Gemini key and other secrets are not searched for and not removed.
+- **Questions, approvals and do-it-yourself steps.** For each one, Google receives the prompt and the **app, target and content** from your screen. For example, that may be the name of a contact, or the text of a message that is about to be sent. The voice model is then told to ask it, or to say what the step is about.
+- **Results of the seven voice tools**: whether the call succeeded, a short message, an error code, and whether an action may already have run.
+- **Task status notes from the app**, for example that a task started, is still running, has paused, or that voice is back. These notes do not quote the screen. A note that starts a task can quote the goal.
+- **The final result of a task**, written by the task model. This text **can quote what was on the screen**. The voice model is told to treat it as data, not as instructions.
+- **Not sent:** screen pictures and the list of on-screen controls. The voice model gets no video. Screen capture still runs during the session, so that the task model can receive pictures, but those pictures go only to the task model.
+- The status tool answers only with words the app wrote itself, never with the task's result or its question.
+
+**What the task model receives** (only while a task runs, at each step):
+
+- The **goal**, as the voice model wrote it from your words, plus any limits the app appends to it.
+- **Your later instructions**, your answers to its questions, and the outcome of each confirmation card.
+- The **action log**, the text and controls on the screen, and one screenshot per step. With "Controls only" on, no screenshot is sent.
+
+**What stays on the phone:**
+
+- The detection of when you are speaking. Nothing from it is sent.
+- Matching your spoken "yes" or "no" against a short list of words.
+- The timers: the 60-second pause, the 10-minute stop, and the 60-second answer time for each card.
+- Nothing from this mode is written to disk (section 3).
+
+**Web addresses:** an address that the voice model wrote, in a goal, an update or an answer, opens only after a confirmation card. An address you said or typed counts as mentioned by you for the whole session, so it opens without a card. Google transcribes your speech, so an address may come out wrong, and then a card is shown.
+
+**Fallback:** if the task model is not ready when the session starts, the session runs as in section 4, and Gemini receives the screen as before.
 
 ---
 

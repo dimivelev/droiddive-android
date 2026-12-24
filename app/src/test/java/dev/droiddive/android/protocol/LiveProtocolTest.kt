@@ -278,6 +278,12 @@ class LiveProtocolTest {
                 .buildSetup(AppSettings(), noTools(), "sys", sessionResumptionHandle = " handle-123 ")
                 .obj("setup")
         assertEquals("handle-123", present.obj("sessionResumption").str("handle"))
+
+        val first =
+            LiveProtocol
+                .buildSetup(AppSettings(), noTools(), "sys", resumable = true)
+                .obj("setup")
+        assertEquals(JsonObject(emptyMap()), first.obj("sessionResumption"))
     }
 
     // ----- client input messages -----------------------------------------------------------
@@ -506,6 +512,16 @@ class LiveProtocolTest {
         assertEquals(
             ServerEvent.GoAway(null),
             LiveProtocol.parseServerMessage("""{"goAway":{}}""").single(),
+        )
+    }
+
+    @Test
+    fun contextMessage_isUserContentThatMayWaitForAnAnswer() {
+        val content = LiveProtocol.contextMessage("Task running", answer = false).obj("clientContent")
+        assertEquals("false", content["turnComplete"].toString())
+        assertEquals(
+            """[{"role":"user","parts":[{"text":"Task running"}]}]""",
+            content["turns"].toString(),
         )
     }
 

@@ -3,6 +3,8 @@ package dev.droiddive.android.service
 import android.app.KeyguardManager
 import android.content.Context
 import android.os.PowerManager
+import android.os.SystemClock
+import dev.droiddive.android.agent.AgentToolExecutor
 import dev.droiddive.android.capture.DeviceScreen
 import dev.droiddive.android.capture.WorkerScreenReader
 import dev.droiddive.android.control.ActionGate
@@ -13,8 +15,12 @@ import dev.droiddive.android.overlay.OverlayController
 import dev.droiddive.android.runtime.AgentRuntime
 import dev.droiddive.android.runtime.TranscriptRole
 import dev.droiddive.android.runtime.isActive
+import dev.droiddive.android.task.StartResult
+import dev.droiddive.android.task.TaskControls
 import dev.droiddive.android.task.TaskCoordinator
 import dev.droiddive.android.task.TaskState
+import dev.droiddive.android.voice.VoiceLink
+import dev.droiddive.android.voice.VoiceTasks
 import dev.droiddive.android.worker.model.WorkerReadiness
 import dev.droiddive.android.worker.model.WorkerSettings
 import kotlinx.coroutines.CoroutineScope
@@ -37,7 +43,7 @@ class WorkerTask(
     parentScope: CoroutineScope,
     /** Stops the voice model's running action. */
     yieldPhone: () -> Unit,
-) {
+) : TaskTier {
     private val scope = CoroutineScope(SupervisorJob(parentScope.coroutineContext[Job]) + Dispatchers.Default)
 
     private val confirmations =
@@ -77,6 +83,12 @@ class WorkerTask(
             },
         )
 
+    /** What voice may do: the same as the app, with the same checks before the phone is used. */
+    private val voiceControls =
+        object : TaskControls by coordinator {
+            override fun resume(taskId: String): Boolean = host.resumeTask(taskId).also { if (it) uncoverPhone() }
+        }
+
     init {
         scope.launch {
             coordinator.state.collect { state ->
@@ -90,6 +102,27 @@ class WorkerTask(
     /** Resolves the open card, whichever model caused it. Ignores a request that is no longer open. */
     fun respond(requestId: String, approved: Boolean) {
         if (!confirmations.respond(requestId, approved)) host.respond(requestId, approved)
+    }
+
+    override suspend fun problem(): String? = startProblem()
+
+    override fun connect(scope: CoroutineScope, link: VoiceLink): VoiceTasks =
+        VoiceTasks(
+            scope = scope,
+            controls = voiceControls,
+            start = { goal, mode ->
+                host.startTask(goal, mode).also { if (it is StartResult.Accepted) uncoverPhone() }
+            },
+            phone = AgentToolExecutor(gate)::execute,
+            link = link,
+            redact = worker::redact,
+            nowMs = SystemClock::elapsedRealtime,
+            ended = coordinator.ended,
+        )
+
+    /** This app's own screen is hidden from the worker, which would wait behind it. */
+    private fun uncoverPhone() {
+        if (isOwnAppInFront()) AgentRuntime.setLeaveApp(true)
     }
 
     fun close() {

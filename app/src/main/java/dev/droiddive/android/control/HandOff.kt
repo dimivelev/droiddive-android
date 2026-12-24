@@ -53,6 +53,7 @@ class HandOff(
     private val lock: HandOffLock,
     private val check: () -> Unit,
     private val checkTarget: (TouchTarget) -> Unit = {},
+    private val checkScreen: () -> Unit = {},
 ) : AbstractCoroutineContextElement(HandOff) {
     companion object Key : CoroutineContext.Key<HandOff>
 
@@ -67,14 +68,28 @@ class HandOff(
     }
 
     internal fun touching(target: TouchTarget) = checkTarget(target)
+
+    /** Asks Android, so it is not done under the lock, where it could delay a stop. */
+    internal fun onScreen() = checkScreen()
 }
 
-/** Sends effects to Android for one call. Every effect goes through [invoke]. */
+/** Sends effects to Android for one call. Every effect goes through [invoke], or [onScreen] and [handOver]. */
 class EffectSender internal constructor(private val context: CoroutineContext) {
     private val handOff = context[HandOff]
 
     /** Runs [effect], or throws a CancellationException if the call was cancelled or withdrawn. */
     operator fun <T> invoke(effect: () -> T): T {
+        onScreen()
+        return handOver(effect)
+    }
+
+    /** Throws if another app came to the front, for actions that go to whatever is there. */
+    fun onScreen() {
+        handOff?.onScreen()
+    }
+
+    /** [invoke] without [onScreen], for the main thread, which must not wait for other apps. */
+    fun <T> handOver(effect: () -> T): T {
         val checked = {
             context.ensureActive()
             effect()
