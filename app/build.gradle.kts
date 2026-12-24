@@ -6,6 +6,13 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+// The release workflow sets these from the version tag; other builds use the defaults.
+val releaseVersionName = providers.gradleProperty("droiddive.versionName")
+val releaseVersionCode = providers.gradleProperty("droiddive.versionCode")
+
+// Release signing comes from the environment (docs/BUILD.md). Without it the release APK is unsigned.
+val releaseKeystore = providers.environmentVariable("ANDROID_KEYSTORE_FILE").orNull?.takeIf { it.isNotBlank() }
+
 android {
     namespace = "dev.droiddive.android"
     compileSdk {
@@ -19,8 +26,19 @@ android {
         applicationId = "dev.droiddive.android"
         minSdk = 26
         targetSdk = 37
-        versionCode = 3
-        versionName = "0.1.0-alpha.3"
+        versionCode = releaseVersionCode.orNull?.toInt() ?: 3
+        versionName = releaseVersionName.orNull ?: "0.1.0-alpha.3"
+    }
+
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = providers.environmentVariable("ANDROID_KEYSTORE_PASSWORD").orNull
+                keyAlias = providers.environmentVariable("ANDROID_KEY_ALIAS").orNull
+                keyPassword = providers.environmentVariable("ANDROID_KEY_PASSWORD").orNull
+            }
+        }
     }
 
     buildTypes {
@@ -29,6 +47,7 @@ android {
             versionNameSuffix = "-debug"
         }
         release {
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = false
             isShrinkResources = false
             proguardFiles(
