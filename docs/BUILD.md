@@ -85,7 +85,7 @@ then prints the debug APK path, size and SHA-256. This mirrors the CI `build` jo
 # Debug APK (applicationId dev.droiddive.android.debug)
 ./gradlew :app:assembleDebug --stacktrace
 
-# Release APK (unsigned until release signing is wired up)
+# Release APK (unsigned unless the signing variables below are set)
 ./gradlew :app:assembleRelease --stacktrace
 
 # Everything CI runs
@@ -189,23 +189,40 @@ sandbox (no KVM).
 | Lint report | `app/build/reports/lint-results-debug.html` |
 | Distribution copies | `dist/droiddive-debug.apk`, `dist/droiddive-release.apk` + `.sha256` |
 
-## Release signing (placeholder — to be finalized)
+## Publishing a release
 
-Release signing is not yet wired into `app/build.gradle.kts`. The planned contract
-uses environment variables (never commit keystores or passwords; `*.jks`, `*.keystore`,
-`keystore.properties` and `.env*` are git-ignored):
+Push a version tag that points at a commit on `main`:
+
+```bash
+git switch main && git pull
+git tag v0.1.0-alpha.4
+git push origin v0.1.0-alpha.4
+```
+
+`.github/workflows/release.yml` then runs the unit tests and lint, builds the signed release APK and
+publishes a GitHub release with the APK and its checksum. A failed step publishes nothing.
+
+- The version name is the tag without the `v`. The version code is 100 plus the workflow's run number.
+- Tags containing `preview`, `beta` or `rc` become pre-releases. Other tags become "Latest".
+- To check the build and signing without publishing, start the "Release" workflow by hand from `main`.
+- The release app (`dev.droiddive.android`) installs next to the debug app
+  (`dev.droiddive.android.debug`). They do not share settings, so keep only one of them.
+
+## Release signing
+
+`app/build.gradle.kts` reads the key from environment variables. Never commit keystores or passwords
+(`*.jks`, `*.keystore`, `keystore.properties` and `.env*` are git-ignored).
 
 | Variable | Meaning |
 | --- | --- |
-| `ANDROID_KEYSTORE_FILE` | Path to the release keystore (`.jks` / `.keystore`) |
+| `ANDROID_KEYSTORE_FILE` | Path to the release keystore |
 | `ANDROID_KEYSTORE_PASSWORD` | Keystore password |
 | `ANDROID_KEY_ALIAS` | Key alias |
 | `ANDROID_KEY_PASSWORD` | Key password |
 
-`tools/build_apk.sh --release` validates that these variables are set (and that the
-keystore file exists) before running `:app:assembleRelease`. Once signing is configured
-in `app/build.gradle.kts`, CI can consume them from GitHub Actions secrets; until then
-the release APK is unsigned and the script prints a warning.
+On GitHub these come from the `release` environment, which only `main` and `v*` tags can use. There the
+keystore itself is stored as `ANDROID_KEYSTORE_BASE64`. Keep a backup of the keystore and its password:
+GitHub does not show secrets again, and without the key, new versions cannot update an installed app.
 
 ## Troubleshooting
 

@@ -4,7 +4,7 @@
 #   tools/build_apk.sh              # debug APK only
 #   tools/build_apk.sh --release    # debug + release APK (requires signing env vars)
 #
-# Release signing environment variables (placeholder contract, finalized later):
+# Release signing environment variables:
 #   ANDROID_KEYSTORE_FILE      path to the keystore (.jks/.keystore)
 #   ANDROID_KEYSTORE_PASSWORD  keystore password
 #   ANDROID_KEY_ALIAS          key alias
@@ -105,7 +105,7 @@ if [[ "$BUILD_RELEASE" -eq 1 ]]; then
     exit 1
   fi
   if [[ "$RELEASE_APK" == *unsigned* ]]; then
-    echo "WARNING: release APK is unsigned (release signing is not wired in app/build.gradle.kts yet)."
+    echo "WARNING: release APK is unsigned."
   fi
   cp -f "$RELEASE_APK" "dist/droiddive-release.apk"
   (
