@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import android.net.Uri
 import android.os.Build
+import kotlinx.coroutines.CancellationException
 import java.util.Locale
 
 /**
@@ -116,8 +117,8 @@ class AppLauncher(context: Context) {
         return AppMatch(label = best.label, packageName = best.packageName, intent = intent)
     }
 
-    /** Opens the installed app matching [query]. */
-    fun openApp(query: String): AppLaunchOutcome {
+    /** Opens the installed app matching [query]. [send] may refuse by throwing. */
+    fun openApp(query: String, send: EffectSender): AppLaunchOutcome {
         val cleaned = normalizeWhitespace(query)
         if (cleaned.isEmpty()) {
             return AppLaunchOutcome.failure("No app name was provided.")
@@ -129,8 +130,10 @@ class AppLauncher(context: Context) {
         } ?: return AppLaunchOutcome.failure("No installed app matches \"$cleaned\".")
 
         return try {
-            appContext.startActivity(match.intent)
+            send { appContext.startActivity(match.intent) }
             AppLaunchOutcome.success("Opened ${match.label}.", match.packageName)
+        } catch (c: CancellationException) {
+            throw c
         } catch (_: ActivityNotFoundException) {
             AppLaunchOutcome.failure(
                 "Could not open ${match.label}: no launchable activity was found.",
@@ -150,7 +153,7 @@ class AppLauncher(context: Context) {
     }
 
     /** Opens an http/https [url] with ACTION_VIEW. Other schemes are rejected. */
-    fun openUrl(url: String): AppLaunchOutcome {
+    fun openUrl(url: String, send: EffectSender): AppLaunchOutcome {
         val trimmed = url.trim()
         if (trimmed.isEmpty()) {
             return AppLaunchOutcome.failure("No URL was provided.")
@@ -173,7 +176,7 @@ class AppLauncher(context: Context) {
 
         val intent = Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         return try {
-            appContext.startActivity(intent)
+            send { appContext.startActivity(intent) }
             val handlerPackage = try {
                 @Suppress("DEPRECATION")
                 intent.resolveActivity(packageManager)?.packageName
@@ -181,6 +184,8 @@ class AppLauncher(context: Context) {
                 null
             }
             AppLaunchOutcome.success("Opened URL.", handlerPackage)
+        } catch (c: CancellationException) {
+            throw c
         } catch (_: ActivityNotFoundException) {
             AppLaunchOutcome.failure("No app is available to open this URL.")
         } catch (_: SecurityException) {

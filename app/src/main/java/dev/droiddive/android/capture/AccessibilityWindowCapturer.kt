@@ -105,6 +105,46 @@ class AccessibilityWindowCapturer(
         }
     }
 
+    /**
+     * The windows on the default display except this app's own, or null when they cannot be listed.
+     * Works on every supported API level, unlike [captureFrame].
+     */
+    @SuppressLint("NewApi") // displayId needs API 30; older versions fall back to the default display.
+    fun visibleWindows(): List<VisibleWindow>? {
+        val raw =
+            try {
+                serviceProviderSafely()?.windows
+            } catch (_: Throwable) {
+                null
+            } ?: return null
+        val ownPackage = context.packageName
+        val result = ArrayList<VisibleWindow>(raw.size)
+        for (window in raw) {
+            try {
+                val kind =
+                    when (window.type) {
+                        AccessibilityWindowInfo.TYPE_APPLICATION -> VisibleWindow.Kind.APPLICATION
+                        AccessibilityWindowInfo.TYPE_INPUT_METHOD -> VisibleWindow.Kind.INPUT_METHOD
+                        AccessibilityWindowInfo.TYPE_SYSTEM -> VisibleWindow.Kind.SYSTEM
+                        else -> continue
+                    }
+                val displayId =
+                    try {
+                        window.displayId
+                    } catch (_: Throwable) {
+                        Display.DEFAULT_DISPLAY
+                    }
+                if (displayId != Display.DEFAULT_DISPLAY || isOwnWindow(window, ownPackage)) continue
+                result.add(VisibleWindow(kind, windowPackageName(window), window.isActive || window.isFocused))
+            } catch (t: Throwable) {
+                Log.d(TAG, "window_skip_failed ${t.javaClass.simpleName}")
+            } finally {
+                recycleWindowQuietly(window)
+            }
+        }
+        return result
+    }
+
     // ---------------------------------------------------------------------------------------------
     // Capture pipeline
     // ---------------------------------------------------------------------------------------------

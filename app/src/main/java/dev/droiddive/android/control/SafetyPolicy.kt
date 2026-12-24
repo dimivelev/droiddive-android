@@ -28,6 +28,12 @@ class SafetyPolicy(val strict: Boolean = true) {
     sealed interface Decision {
         data object Allow : Decision
         data class Deny(val reason: String) : Decision
+
+        /** Allowed only after the user approved this one action. Independent of [strict]. */
+        data class Confirm(val reason: String) : Decision
+
+        /** Involves a secret, so only the user may do it. */
+        data class DoItYourself(val reason: String) : Decision
     }
 
     /**
@@ -72,6 +78,43 @@ class SafetyPolicy(val strict: Boolean = true) {
         return Decision.Allow
     }
 
+    /**
+     * Allows or denies [action] for what is really in front. Both the window taking input and the
+     * app below it must pass, so neither a banking app under the notification shade nor the shade
+     * over a normal app can be operated. In strict mode an unknown foreground is denied.
+     */
+    fun checkForeground(foreground: ForegroundState, action: String): Decision {
+        if (strict && foreground.surfacePackage.isNullOrBlank()) {
+            return Decision.Deny(
+                "DroidDive couldn't verify which app is on screen, so it won't $action. " +
+                    "Bring the app to the foreground and try again.",
+            )
+        }
+        for (pkg in foreground.packages) {
+            val decision = checkAction(pkg, action)
+            if (decision is Decision.Deny) return decision
+        }
+        return Decision.Allow
+    }
+
+    /**
+     * Like [checkForeground] for system keys. Back and Home are always allowed: they enter
+     * nothing, and without them the agent could not leave a protected screen.
+     */
+    fun checkKey(foreground: ForegroundState, key: String): Decision =
+        if (key in ALWAYS_ALLOWED_KEYS) Decision.Allow else checkForeground(foreground, "pressKey")
+
+    /**
+     * Checks text added to a field that already holds [existing], so a card number cannot be
+     * entered in pieces. A number the user already had in the field does not count.
+     */
+    fun checkCombinedText(existing: String, combined: String): Decision =
+        if (strict && containsPaymentCardNumber(combined) && !containsPaymentCardNumber(existing)) {
+            Decision.Deny("That looks like a payment card number. DroidDive won't type card numbers.")
+        } else {
+            Decision.Allow
+        }
+
     /** Allows or denies typing [text] inside [packageName]. */
     fun checkTextInput(packageName: String?, text: String, isPasswordField: Boolean): Decision {
         // Password fields are NEVER typed into, regardless of strict mode or package.
@@ -94,6 +137,49 @@ class SafetyPolicy(val strict: Boolean = true) {
         }
         return Decision.Allow
     }
+
+    /**
+     * Whether tapping [target] needs approval, by its label, view id and app. Null means that no
+     * control is known at that place. Call after the deny rules; this one never denies.
+     */
+    fun checkTap(target: TapSubject?, packageName: String?): Decision {
+        val messaging = ActionRisk.isMessagingApp(packageName)
+        if (target == null) return if (messaging) Decision.Confirm(ActionRisk.UNLABELLED) else Decision.Allow
+        if (target.editable) return Decision.Allow
+        if (messaging && target.keyboard && ActionRisk.isEnterKey(target.label)) {
+            return Decision.Confirm(ActionRisk.MESSAGE_ENTER)
+        }
+        ActionRisk.reason(target)?.let { return Decision.Confirm(it) }
+        if (messaging && target.label.isNullOrBlank()) return Decision.Confirm(ActionRisk.UNLABELLED)
+        return Decision.Allow
+    }
+
+    /** Enter usually sends in a messaging app. */
+    fun checkEnter(packageName: String?): Decision =
+        if (ActionRisk.isMessagingApp(packageName)) Decision.Confirm(ActionRisk.MESSAGE_ENTER) else Decision.Allow
+
+    /** An address can carry data out, so only addresses the user named open without approval. */
+    fun checkUrl(url: String, userText: String): Decision =
+        if (ActionRisk.isMentioned(url, userText)) {
+            Decision.Allow
+        } else {
+            Decision.Confirm(ActionRisk.UNKNOWN_ADDRESS)
+        }
+
+    /**
+     * Like [checkUrl] for Enter in a field: a browser opens an address typed there. Any app counts,
+     * because no list of browsers is complete.
+     */
+    fun checkSubmittedText(fieldText: String?, viewId: String?, userText: String): Decision =
+        if (fieldText != null && ActionRisk.looksLikeAddress(fieldText, viewId)) checkUrl(fieldText, userText) else Decision.Allow
+
+    /** Secrets are never typed by DroidDive, whatever the field claims to be. */
+    fun checkSecretField(label: String?, viewId: String?, isPassword: Boolean): Decision =
+        if (isPassword || ActionRisk.isSecretField(label, viewId)) {
+            Decision.DoItYourself("This field asks for a password or code. Please fill it in yourself.")
+        } else {
+            Decision.Allow
+        }
 
     /** Caps tool calls per user turn: 24 in strict mode, 40 otherwise (the limit itself is allowed). */
     fun checkToolCallCount(countInTurn: Int): Decision {
@@ -161,6 +247,8 @@ class SafetyPolicy(val strict: Boolean = true) {
         const val MAX_TEXT_LENGTH = 4000
         const val STRICT_TOOL_CALL_LIMIT = 24
         const val RELAXED_TOOL_CALL_LIMIT = 40
+
+        private val ALWAYS_ALLOWED_KEYS = setOf("back", "home")
 
         private const val MIN_CARD_DIGITS = 13
         private const val MAX_CARD_DIGITS = 19

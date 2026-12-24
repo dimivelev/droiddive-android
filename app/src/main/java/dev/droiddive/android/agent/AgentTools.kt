@@ -29,6 +29,7 @@ object AgentToolCatalog {
             "wait",
             "get_ui_tree",
             "tap_text",
+            "tap_element",
             "draw_annotation",
             "clear_annotations",
         )
@@ -42,9 +43,9 @@ object AgentToolCatalog {
                 declaration(
                     name = "tap",
                     description =
-                        "Tap once at normalized coordinates (0-1000) on the screen. Prefer tap_text for " +
-                            "visible labels, or call get_ui_tree and pass the exact center of the matching " +
-                            "node. Automatically snaps to the nearest accessible control within about 28dp " +
+                        "Tap once at normalized coordinates (0-1000) on the screen. Use only when no listed " +
+                            "control fits: prefer tap_element with an id from get_ui_tree, or tap_text for a " +
+                            "visible label. Otherwise pass the exact center of the target. Automatically snaps to the nearest accessible control within about 28dp " +
                             "and reports the actual hit target and coordinates (snapped, actual_x, actual_y, " +
                             "target); trust those. Raw image-coordinate estimates are a last resort. Verify the " +
                             "resulting screen before assuming it worked.",
@@ -151,7 +152,7 @@ object AgentToolCatalog {
                     name = "type_text",
                     description =
                         "Type text into the currently focused text field; call this after tapping the field. " +
-                            "Set clear_existing to replace existing text and submit to press Enter or the IME " +
+                            "By default the text is added to what is there; set clear_existing to replace it. Set submit to press Enter or the IME " +
                             "action after typing. Never use for passwords, PINs, card numbers, or other secrets.",
                     behavior = behavior,
                     properties =
@@ -224,8 +225,8 @@ object AgentToolCatalog {
                 declaration(
                     name = "wait",
                     description =
-                        "Wait for the screen or UI to settle, then inspect the next screen frame or UI tree. " +
-                            "Use after navigation, loading, or screen changes; typically 500-1500 ms.",
+                        "Wait longer for slow loading, then return a new observation. Every action already " +
+                            "waits for the screen to settle, so use this only when content is still loading.",
                     behavior = behavior,
                     properties =
                         buildJsonObject {
@@ -238,9 +239,10 @@ object AgentToolCatalog {
                 declaration(
                     name = "get_ui_tree",
                     description =
-                        "Return visible text and controls with normalized bounds and center coordinates. Call " +
-                            "this before tapping icons or unlabeled elements, then pass a matching node's " +
-                            "center to tap. Use when text is small or unclear, or before tap_text. Default " +
+                        "Return an observation_id and the visible text and controls, each with an id such as " +
+                            "e5, normalized bounds, center coordinates and state. Call this before tapping " +
+                            "icons or unlabeled elements, then use tap_element. If truncated is true, some " +
+                            "controls are missing: scroll or raise max_elements. Use when text is small or unclear, or before tap_text. Default " +
                             "interactive_only is true; set it to false to include non-interactive text.",
                     behavior = behavior,
                     properties =
@@ -289,6 +291,26 @@ object AgentToolCatalog {
                             )
                         },
                     required = listOf("text"),
+                ),
+            )
+            add(
+                declaration(
+                    name = "tap_element",
+                    description =
+                        "Tap a control by its id from the latest observation. This is the most reliable way " +
+                            "to tap. Ids are valid only with the observation_id they came with. If the control " +
+                            "is gone or ambiguous the tap is refused; use the new observation instead.",
+                    behavior = behavior,
+                    properties =
+                        buildJsonObject {
+                            put(
+                                "observation_id",
+                                stringProperty("observation_id returned with the control list."),
+                            )
+                            put("element_id", stringProperty("Id of the control in that list, for example e5."))
+                            put("long_press", boolProperty("Press and hold instead of tapping. Default false."))
+                        },
+                    required = listOf("observation_id", "element_id"),
                 ),
             )
             add(

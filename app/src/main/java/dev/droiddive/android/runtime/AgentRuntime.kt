@@ -1,5 +1,7 @@
 package dev.droiddive.android.runtime
 
+import dev.droiddive.android.task.PendingRequest
+import dev.droiddive.android.task.TaskState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,6 +40,10 @@ data class AgentUiState(
     val lastError: String? = null,
     val framesSent: Int = 0,
     val sessionStartedAtMs: Long? = null,
+    /** The worker's task, for the user's eyes only; never sent to the voice model. */
+    val task: TaskState? = null,
+    /** An action of the voice model that waits for the user's approval. */
+    val directRequest: PendingRequest? = null,
 )
 
 /**
@@ -77,6 +83,8 @@ object AgentRuntime {
                 lastError = error,
                 screenSharing = false,
                 activeTool = null,
+                task = it.task?.takeIf { task -> task.phase.isTerminal },
+                directRequest = null,
                 captions = if (error == null) "" else it.captions,
             )
         }
@@ -90,6 +98,24 @@ object AgentRuntime {
     @Synchronized
     fun setActiveTool(name: String?) {
         _state.update { it.copy(activeTool = name) }
+    }
+
+    @Synchronized
+    fun setTask(task: TaskState?) {
+        _state.update { it.copy(task = task) }
+    }
+
+    @Synchronized
+    fun setDirectRequest(request: PendingRequest?) {
+        _state.update { it.copy(directRequest = request) }
+    }
+
+    /** Adds a complete line from the app itself to the timeline. */
+    @Synchronized
+    fun addNote(text: String) {
+        sealTranscript()
+        appendTranscript(TranscriptRole.SYSTEM, text)
+        sealTranscript()
     }
 
     @Synchronized

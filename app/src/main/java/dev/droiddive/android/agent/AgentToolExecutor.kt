@@ -124,6 +124,12 @@ class AgentToolExecutor(private val screen: ScreenController) {
                 screen.tapText(text, exact, index)
             }
 
+            "tap_element" -> {
+                val observationId = args.requiredText("observation_id")
+                val elementId = args.requiredText("element_id")
+                screen.tapElement(observationId, elementId, args.optionalBoolean("long_press") ?: false)
+            }
+
             "draw_annotation" -> executeDrawAnnotation(args)
 
             "clear_annotations" -> screen.clearAnnotations()

@@ -9,6 +9,7 @@ import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -18,6 +19,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
@@ -28,7 +30,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.droiddive.android.data.SettingsStore
 import dev.droiddive.android.data.SettingsValidation
 import dev.droiddive.android.runtime.AgentRuntime
+import dev.droiddive.android.runtime.hasConversation
+import dev.droiddive.android.runtime.isActive
 import dev.droiddive.android.service.AgentForegroundService
+import dev.droiddive.android.worker.model.WorkerConsent
+import dev.droiddive.android.worker.model.WorkerReadiness
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Root composable for the single-activity app.
@@ -69,6 +78,48 @@ fun DroidDiveApp() {
     var guidance by remember { mutableStateOf<String?>(null) }
 
     val agentState by AgentRuntime.state.collectAsStateWithLifecycle()
+
+    val scope = rememberCoroutineScope()
+    var taskDraft by rememberSaveable { mutableStateOf("") }
+    var consent by remember { mutableStateOf<WorkerConsent?>(null) }
+    /** Set when the user started a task or answered it here, so the phone should go back to work. */
+    var leaveWhenRunning by remember { mutableStateOf(false) }
+
+    fun startTask() {
+        val goal = taskDraft.trim()
+        if (goal.isEmpty()) return
+        scope.launch {
+            val worker = store.worker
+            val (problem, ask) = withContext(Dispatchers.IO) {
+                val message = if (worker.readiness() == WorkerReadiness.READY) null else worker.readinessMessage()
+                message to if (message == null && !worker.hasConsent()) worker.consent() else null
+            }
+            when {
+                problem != null -> guidance = problem
+                ask != null -> consent = ask
+                else -> {
+                    guidance = null
+                    leaveWhenRunning = true
+                    AgentForegroundService.startTask(context, goal)
+                }
+            }
+        }
+    }
+
+    // DroidDive's own screen is hidden from the worker, so uncover the app the task is about.
+    val task = agentState.task
+    LaunchedEffect(task?.taskId, task?.phase, leaveWhenRunning) {
+        if (leaveWhenRunning && task.isActive() && task?.pending == null) {
+            leaveWhenRunning = false
+            taskDraft = ""
+            (context as? Activity)?.moveTaskToBack(true)
+        }
+    }
+    // Must be in place before the user leaves, because a task can start or open Recents later.
+    val hasConversation = agentState.hasConversation()
+    LaunchedEffect(hasConversation) {
+        (context as? Activity)?.let { hideFromRecents(it, hasConversation) }
+    }
 
     fun refreshPermissions() {
         hasMic = hasMicPermission(context)
@@ -257,6 +308,23 @@ fun DroidDiveApp() {
         }
     }
 
+    consent?.let { asked ->
+        TaskConsentDialog(
+            title = asked.title,
+            text = asked.text,
+            onAgree = {
+                consent = null
+                scope.launch {
+                    val given = withContext(Dispatchers.IO) { store.worker.giveConsent(asked.token) }
+                    // If the settings changed meanwhile, startTask asks again with the new text.
+                    if (!given) guidance = "The task model changed. Please read the new notice."
+                    startTask()
+                }
+            },
+            onDismiss = { consent = null },
+        )
+    }
+
     if (showSettings) {
         BackHandler { showSettings = false }
         SettingsScreen(
@@ -301,7 +369,35 @@ fun DroidDiveApp() {
             onOpenAccessibilitySettings = { openAccessibilitySettings() },
             onOpenOverlaySettings = { openOverlaySettings() },
             onDismissError = { AgentRuntime.dismissError() },
+            taskPanel = {
+                TaskPanel(
+                    task = task,
+                    draft = taskDraft,
+                    onDraftChange = { taskDraft = it },
+                    onStart = { startTask() },
+                    onStop = { AgentForegroundService.stopTask(context) },
+                    onAnswer = { id, text ->
+                        leaveWhenRunning = true
+                        AgentForegroundService.answerTask(context, id, text)
+                    },
+                )
+            },
         )
+    }
+}
+
+/**
+ * The Recents screen shows a picture of this app, with the conversation in it. A task may open
+ * Recents, and its model must not see that. From Android 13 the picture is always off; before, the
+ * only way also blocks screenshots of the app, so it is limited to when there is a conversation.
+ */
+private fun hideFromRecents(activity: Activity, hasConversation: Boolean) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        activity.setRecentsScreenshotEnabled(false)
+    } else if (hasConversation) {
+        activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    } else {
+        activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
 }
 

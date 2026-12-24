@@ -79,4 +79,7 @@ interface ScreenController {
     ): ToolResult
 
     suspend fun clearAnnotations(): ToolResult
+
+    suspend fun tapElement(observationId: String, elementId: String, longPress: Boolean = false): ToolResult =
+        ToolResult.failure("Tapping by element id is not supported.")
 }

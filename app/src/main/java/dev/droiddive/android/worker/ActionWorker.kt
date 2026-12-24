@@ -1,0 +1,382 @@
+package dev.droiddive.android.worker
+
+import dev.droiddive.android.capture.FrameStatus
+import dev.droiddive.android.control.ActionGate
+import dev.droiddive.android.control.ActionPermit
+import dev.droiddive.android.control.ActionRisk
+import dev.droiddive.android.control.GateStatus
+import dev.droiddive.android.control.PhoneAction
+import dev.droiddive.android.control.ScreenFacts
+import dev.droiddive.android.control.UiChange
+import dev.droiddive.android.control.UiChangeMark
+import dev.droiddive.android.task.PendingRequest
+import dev.droiddive.android.task.RequestKind
+import dev.droiddive.android.worker.model.ModelReply
+import dev.droiddive.android.worker.model.ModelRequest
+import dev.droiddive.android.worker.model.WorkerModel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonPrimitive
+import java.util.UUID
+
+/** What the user did with a card. */
+sealed interface UserReply {
+    data object Approved : UserReply
+
+    data object Declined : UserReply
+
+    data class Answer(val text: String) : UserReply
+
+    data object None : UserReply
+}
+
+/** The coordinator, as the worker sees it. */
+interface WorkerHost {
+    /** False once the task was stopped or its goal changed. Cheap and lock-free. */
+    fun isCurrent(): Boolean
+
+    fun progress(step: Int, status: String)
+
+    /** Shows a card and waits for the user, for a limited time. */
+    suspend fun ask(request: PendingRequest): UserReply
+}
+
+sealed interface WorkerEnd {
+    val message: String
+
+    data class Completed(override val message: String, val verified: Boolean) : WorkerEnd
+
+    data class Failed(override val message: String) : WorkerEnd
+
+    data class Stopped(override val message: String) : WorkerEnd
+}
+
+/**
+ * Observe, decide, gate, act, observe again, until the goal is reached or a limit is hit.
+ *
+ * With [allowControlsOnly] the user chose to work without pictures: none is ever sent, even if the
+ * screen could be captured.
+ */
+class ActionWorker(
+    private val model: WorkerModel,
+    private val screen: WorkerScreen,
+    private val gate: ActionGate,
+    private val allowControlsOnly: Boolean,
+    private val nowMs: () -> Long,
+) {
+    private class Ended(val end: WorkerEnd) : Exception()
+
+    suspend fun run(sessionId: String, memory: TaskMemory, host: WorkerHost): WorkerEnd = Run(sessionId, memory, host).loop()
+
+    private inner class Run(val sessionId: String, val memory: TaskMemory, val host: WorkerHost) {
+        /** Start of the present stretch of work; null while the user is being asked. */
+        private var workingSince: Long? = null
+        private var withoutChange = 0
+        private var invalid = 0
+        private var replanned = false
+        private val repeats = HashMap<String, Int>()
+        private val knownScreens = HashSet<String>()
+
+        suspend fun loop(): WorkerEnd {
+            workingSince = nowMs()
+            try {
+                var seen = observe(null)
+                while (true) seen = step(seen)
+            } catch (ended: Ended) {
+                return ended.end
+            } finally {
+                pauseClock()
+            }
+        }
+
+        private suspend fun step(seen: Seen): Seen {
+            if (seen.observation.frame == FrameStatus.BLOCKED) {
+                handOver("A protected screen is open. Please finish or close it yourself, then tap Done.", seen)
+                return observe(null)
+            }
+            if (seen.observation.jpeg == null && !allowControlsOnly) {
+                delay(RETRY_CAPTURE_MS)
+                val again = observe(null)
+                if (again.observation.jpeg == null && again.observation.frame != FrameStatus.BLOCKED) {
+                    end(WorkerEnd.Failed("DroidDive could not take a picture of the screen."))
+                }
+                return again
+            }
+            if (memory.steps >= MAX_STEPS) end(WorkerEnd.Failed("The limit of $MAX_STEPS steps was reached.${progressNote()}"))
+            memory.steps++
+            host.progress(memory.steps, "Deciding what to do")
+
+            val reply = withTimeoutOrNull(timeLeft()) { model.decide(request(seen)) } ?: outOfTime()
+            val call = when (reply) {
+                is ModelReply.Failed -> end(WorkerEnd.Failed(reply.userMessage))
+                is ModelReply.Action -> reply.call
+            }
+            if (reply.ignoredCalls > 0) note("${reply.ignoredCalls} further tool calls were not executed. Send one at a time.")
+
+            val action = try {
+                WorkerActions.parse(call, seen.observation.observationId, seen.controls).also { invalid = 0 }
+            } catch (e: InvalidActionException) {
+                note("Your last tool call was invalid and not executed: ${e.message}")
+                if (++invalid >= MAX_INVALID) end(WorkerEnd.Failed("The model's answers could not be used."))
+                return seen
+            }
+            return when (action) {
+                is WorkerAction.Finish -> end(finish(action, seen))
+                is WorkerAction.AskUser -> {
+                    question(action.question)
+                    observe(null)
+                }
+                is WorkerAction.Wait -> {
+                    if (isStuck(action.toString(), seen)) return unstick()
+                    val mark = screen.mark()
+                    host.progress(memory.steps, "Waiting")
+                    delay(action.ms)
+                    observe(mark).also { note("Waited ${action.ms} ms: ${it.change()}.") }
+                }
+                is WorkerAction.Phone -> {
+                    if (isStuck(describe(action.action, null), seen)) return unstick()
+                    act(action, seen)
+                }
+            }
+        }
+
+        private suspend fun act(wanted: WorkerAction.Phone, seen: Seen): Seen {
+            val action = wanted.action
+            val what = describe(action, seen.controls)
+            host.progress(memory.steps, status(action))
+            val mark = screen.mark()
+            val permit = ActionPermit(
+                isCurrent = host::isCurrent,
+                userText = { memory.userText },
+                confirm = { request -> approve(request) },
+                needsConfirmation = wanted.needsConfirmation,
+                observed = seen.facts,
+            )
+            // Written first: if the task is changed during the action, the next request must know.
+            val line = memory.log.size
+            note("$what: sent, but interrupted. It may have gone through; check the screen before repeating it.")
+            memory.mayHaveActed = true
+            val outcome = gate.perform(action, permit)
+            val result = outcome.result
+            val uncertain = result.data["may_have_executed"] == JsonPrimitive(true) || result.data["entered"] == JsonPrimitive(true)
+            memory.mayHaveActed = outcome.status == GateStatus.EXECUTED && uncertain
+
+            when (outcome.status) {
+                GateStatus.DO_IT_YOURSELF -> {
+                    memory.log[line] = "$what: not done, this is a step for the user."
+                    handOver(result.message, seen)
+                    return observe(null)
+                }
+                GateStatus.REJECTED -> {
+                    memory.log[line] = "$what: the user did not approve this. Do not try it again in any way."
+                    return observe(null)
+                }
+                GateStatus.REFUSED, GateStatus.STALE -> {
+                    memory.log[line] = "$what: not executed. ${result.message}"
+                    return observe(null)
+                }
+                GateStatus.EXECUTED -> Unit
+            }
+            val next = observe(mark)
+            val how = when {
+                result.ok -> "done"
+                uncertain -> "unclear. ${result.message}"
+                else -> "failed. ${result.message}"
+            }
+            memory.log[line] = "$what: $how; ${next.change()}."
+            when (next.observation.change) {
+                UiChange.NO_CHANGE -> withoutChange++
+                UiChange.CHANGED, UiChange.NEW_WINDOW -> {
+                    withoutChange = 0
+                    // Going back and forth between known screens is not progress.
+                    if (next.fingerprint !in knownScreens) replanned = false
+                }
+                UiChange.UNKNOWN -> Unit
+            }
+            knownScreens.add(next.fingerprint)
+            return if (withoutChange >= MAX_WITHOUT_CHANGE) unstick(next) else next
+        }
+
+        // ---- Limits ----------------------------------------------------------------------------
+
+        /** Counts the same action on the same screen; true when it must not be tried once more. */
+        private fun isStuck(action: String, seen: Seen): Boolean {
+            val count = repeats.merge("$action\n${seen.fingerprint}", 1, Int::plus) ?: 1
+            return count >= MAX_REPEATS
+        }
+
+        /** First a hint to plan again; if that does not help, the user decides. */
+        private suspend fun unstick(seen: Seen? = null): Seen {
+            withoutChange = 0
+            repeats.clear()
+            if (!replanned) {
+                replanned = true
+                note("You are not making progress. Do not repeat these actions. Choose a different way.")
+                return seen ?: observe(null)
+            }
+            replanned = false
+            question("I am stuck and nothing changes on the screen. What should I do?")
+            return observe(null)
+        }
+
+        private fun timeLeft(): Long {
+            val since = workingSince
+            val worked = memory.workedMs + if (since == null) 0L else nowMs() - since
+            return (MAX_WORK_MS - worked).also { if (it <= 0L) outOfTime() }
+        }
+
+        private fun outOfTime(): Nothing = end(WorkerEnd.Failed("The time limit of ${MAX_WORK_MS / 60_000} minutes was reached.${progressNote()}"))
+
+        private fun progressNote(): String = " ${memory.steps} steps were done; the task may be partly finished."
+
+        private fun pauseClock() {
+            workingSince?.let { memory.workedMs += nowMs() - it }
+            workingSince = null
+        }
+
+        private fun end(end: WorkerEnd): Nothing = throw Ended(end)
+
+        // ---- The user --------------------------------------------------------------------------
+
+        private suspend fun ask(request: PendingRequest): UserReply {
+            pauseClock()
+            try {
+                val reply = host.ask(request)
+                if (reply == UserReply.None) {
+                    memory.mayHaveActed = false
+                    end(WorkerEnd.Stopped("There was no answer, so the task was stopped. The step was not done."))
+                }
+                return reply
+            } finally {
+                workingSince = nowMs()
+            }
+        }
+
+        private suspend fun approve(request: PendingRequest): Boolean {
+            val key = listOf(request.prompt, request.app, request.target, request.text)
+            if (key in memory.rejected) return false
+            // Nothing is on its way while the card is open.
+            memory.mayHaveActed = false
+            val approved = ask(request) == UserReply.Approved
+            if (approved) memory.mayHaveActed = true else memory.rejected.add(key)
+            return approved
+        }
+
+        private suspend fun question(text: String) {
+            val question = text.trim().take(MAX_QUESTION_CHARS)
+            if (ActionRisk.asksForSecret(question)) {
+                handOver("This step needs a password or code. Please do it yourself, then tap Done.", null)
+                return
+            }
+            when (val reply = ask(PendingRequest(UUID.randomUUID().toString(), RequestKind.QUESTION, question))) {
+                is UserReply.Answer -> memory.addAnswer(question, reply.text)
+                else -> note("The user did not answer ${JsonPrimitive(question)}.")
+            }
+        }
+
+        /** The user does this step; only the fact that it is done comes back. */
+        private suspend fun handOver(prompt: String, seen: Seen?) {
+            val app = seen?.controls?.app
+            val reply = ask(PendingRequest(UUID.randomUUID().toString(), RequestKind.DO_IT_YOURSELF, prompt, app))
+            if (reply != UserReply.Approved) end(WorkerEnd.Stopped("The task was stopped because this step was not done."))
+            note("The user did a step by hand and says it is done.")
+        }
+
+        // ---- Screen and texts ------------------------------------------------------------------
+
+        private suspend fun observe(since: UiChangeMark?): Seen {
+            timeLeft()
+            // The facts anchor coordinate taps. After an action they are read last, because the
+            // screen settles inside observe(); a change in that short gap goes unnoticed.
+            val before = if (since == null) gate.look() else null
+            val observation = screen.observe(since)
+            return Seen(observation, Controls(observation.controls), before ?: gate.look())
+        }
+
+        private fun request(seen: Seen) = ModelRequest(
+            sessionId = sessionId,
+            system = WorkerPrompt.system,
+            tools = WorkerActions.specs,
+            userText = WorkerPrompt.user(memory, seen.observation, seen.controls, hasPicture = picture(seen) != null, MAX_STEPS - memory.steps),
+            imageJpeg = picture(seen),
+        )
+
+        private fun picture(seen: Seen): ByteArray? = if (allowControlsOnly) null else seen.observation.jpeg
+
+        private fun finish(action: WorkerAction.Finish, seen: Seen): WorkerEnd {
+            val summary = action.summary.trim().take(MAX_SUMMARY_CHARS)
+            if (!action.done) return WorkerEnd.Failed(summary)
+            return if (seen.controls.shows(action.evidence)) {
+                WorkerEnd.Completed(summary, verified = true)
+            } else {
+                WorkerEnd.Completed("Done, but I could not verify it: $summary", verified = false)
+            }
+        }
+
+        private fun note(line: String) {
+            memory.log.add(line.replace('\n', ' '))
+        }
+    }
+
+    private class Seen(val observation: WorkerObservation, val controls: Controls, val facts: ScreenFacts?) {
+        val fingerprint: String =
+            if (controls.items.isNotEmpty()) {
+                controls.items.joinToString("\n") { it.line }
+            } else {
+                observation.jpeg?.contentHashCode().toString()
+            }
+
+        fun change(): String = when (observation.change) {
+            UiChange.NO_CHANGE -> "no_change"
+            UiChange.CHANGED -> "changed"
+            UiChange.NEW_WINDOW -> "new_screen"
+            UiChange.UNKNOWN -> "unknown whether the screen changed"
+        }
+    }
+
+    /** One log line. Labels come from the screen and are quoted. Null [controls] keeps the ids. */
+    private fun describe(action: PhoneAction, controls: Controls?): String {
+        fun element(ref: PhoneAction.TapElement): String =
+            controls?.get(ref.elementId)?.texts?.firstOrNull()?.let { JsonPrimitive(it).toString() }
+                ?: if (controls == null) ref.elementId else "an unlabelled control"
+        return when (action) {
+            is PhoneAction.Tap -> "Tap at ${action.x},${action.y}"
+            is PhoneAction.LongPress -> "Long press at ${action.x},${action.y}"
+            is PhoneAction.TapElement -> "${if (action.longPress) "Long press on" else "Tap on"} ${element(action)}"
+            is PhoneAction.TapText -> "Tap on ${JsonPrimitive(action.text)}"
+            is PhoneAction.Swipe -> "Swipe ${action.x1},${action.y1} to ${action.x2},${action.y2}"
+            is PhoneAction.Scroll -> "Scroll, finger ${action.direction}${action.x?.let { " at $it,${action.y}" }.orEmpty()}"
+            is PhoneAction.Type -> {
+                val mode = if (action.replace) "Replace" else "Add"
+                val field = action.field?.let { " in ${element(it)}" }.orEmpty()
+                "$mode text ${JsonPrimitive(action.text)}$field${if (action.submit) " and submit" else ""}"
+            }
+            is PhoneAction.PressKey -> "Press ${action.key}"
+            is PhoneAction.OpenApp -> "Open app ${JsonPrimitive(action.query)}"
+            is PhoneAction.OpenUrl -> "Open address ${JsonPrimitive(action.url)}"
+        }
+    }
+
+    /** For the HUD: fixed words only, because it is also visible in recordings. */
+    private fun status(action: PhoneAction): String = when (action) {
+        is PhoneAction.Tap, is PhoneAction.TapElement, is PhoneAction.TapText -> "Tapping"
+        is PhoneAction.LongPress -> "Pressing and holding"
+        is PhoneAction.Swipe -> "Swiping"
+        is PhoneAction.Scroll -> "Scrolling"
+        is PhoneAction.Type -> "Typing"
+        is PhoneAction.PressKey -> "Pressing ${action.key}"
+        is PhoneAction.OpenApp -> "Opening an app"
+        is PhoneAction.OpenUrl -> "Opening a web page"
+    }
+
+    companion object {
+        const val MAX_STEPS = 30
+        const val MAX_WORK_MS = 180_000L
+        const val MAX_WITHOUT_CHANGE = 3
+        const val MAX_REPEATS = 3
+        private const val MAX_INVALID = 3
+        private const val RETRY_CAPTURE_MS = 1_000L
+        private const val MAX_QUESTION_CHARS = 300
+        private const val MAX_SUMMARY_CHARS = 300
+    }
+}

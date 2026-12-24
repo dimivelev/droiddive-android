@@ -98,7 +98,8 @@ private val FRAME_SIZE_OPTIONS = listOf(768, 1024, 1280)
  *   state, never logged, and is cleared after a successful save or after removing the saved key.
  * - The unexposed `hapticFeedback` (and any other field) is preserved via `settings.copy(...)`
  *   followed by [SettingsValidation.normalize].
- * - Save is disabled only while a non-blank key fails [SettingsValidation.isValidApiKeyFormat].
+ * - Save is disabled while a non-blank key fails [SettingsValidation.isValidApiKeyFormat] or a
+ *   connection test runs. It also saves the worker section, and stops if that has an error.
  *   A blank key keeps the saved key (`apiKey = null`), including when [hasApiKey] is true.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -151,6 +152,7 @@ fun SettingsScreen(
     var showKey by rememberSaveable { mutableStateOf(false) }
     var showRemoveKeyDialog by rememberSaveable { mutableStateOf(false) }
     var voiceMenuExpanded by remember { mutableStateOf(false) }
+    val worker = rememberWorkerSettingsState()
 
     val thinkingLevel =
         ThinkingLevel.entries.firstOrNull { it.name == thinkingLevelName } ?: ThinkingLevel.MINIMAL
@@ -159,7 +161,7 @@ fun SettingsScreen(
         trimmedKey.isNotEmpty() && !SettingsValidation.isValidApiKeyFormat(trimmedKey)
 
     val saveSettings: () -> Unit = {
-        if (!keyFormatInvalid) {
+        if (!keyFormatInvalid && worker.save()) {
             val updatedSettings =
                 SettingsValidation.normalize(
                     settings.copy(
@@ -451,6 +453,10 @@ fun SettingsScreen(
                 }
             }
 
+            SectionCard(title = "Task model") {
+                WorkerSettingsSection(worker)
+            }
+
             // 2) Vision & screen
             SectionCard(title = "Vision & screen") {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -606,7 +612,7 @@ fun SettingsScreen(
                     color = MaterialTheme.colorScheme.surfaceContainerHighest,
                 ) {
                     Text(
-                        text = "DroidDive still sends screen/audio to Google while live.",
+                        text = "DroidDive still sends screen/audio to Google while live. During a task, your screen goes to the task model instead.",
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -667,12 +673,12 @@ fun SettingsScreen(
                     )
                 }
                 Text(
-                    text = "DroidDive Android is open source. It runs Gemini 4 Live directly on your phone.",
+                    text = "DroidDive Android is open source. It connects your phone directly to Gemini 4 Live and to the task model you choose.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    text = "Not affiliated with OpenAI or Google. Gemini is a trademark of Google LLC.",
+                    text = "Not affiliated with OpenAI, Google or any task model provider. Gemini is a trademark of Google LLC.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -696,9 +702,16 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
+                worker.error?.let { error ->
+                    Text(
+                        text = "Task model: $error",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
                 Button(
                     onClick = saveSettings,
-                    enabled = !keyFormatInvalid,
+                    enabled = !keyFormatInvalid && !worker.testing,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp),
@@ -834,7 +847,7 @@ private fun SelectableChip(
 }
 
 @Composable
-private fun SwitchSettingRow(
+internal fun SwitchSettingRow(
     title: String,
     helper: String,
     checked: Boolean,

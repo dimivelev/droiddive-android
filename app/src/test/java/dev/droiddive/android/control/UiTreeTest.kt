@@ -15,7 +15,7 @@ import org.junit.Test
  * Pure JVM unit tests for the Android-free parts of [UiTree]: [UiTree.normalizeBounds],
  * [UiTree.matches], [UiTree.capLabel], [UiNode.bounds] and [UiTree.toJson]/[UiTree.describe].
  *
- * [UiTree.collect] touches [android.view.accessibility.AccessibilityNodeInfo] and is intentionally
+ * [UiTree.capture] touches [android.view.accessibility.AccessibilityNodeInfo] and is intentionally
  * not exercised on the JVM.
  */
 class UiTreeTest {
@@ -211,6 +211,10 @@ class UiTreeTest {
         assertTrue(obj["clickable"]!!.jsonPrimitive.boolean)
         assertFalse(obj["editable"]!!.jsonPrimitive.boolean)
         assertTrue(obj["focused"]!!.jsonPrimitive.boolean)
+        assertEquals("app", obj["window"]!!.jsonPrimitive.content)
+        assertFalse(obj["checked"]!!.jsonPrimitive.boolean)
+        assertTrue(obj["enabled"]!!.jsonPrimitive.boolean)
+        assertFalse(obj["scrollable"]!!.jsonPrimitive.boolean)
         assertJsonInts(listOf(100, 200, 400, 300), obj["bounds"]!!.jsonArray)
         assertJsonInts(listOf(250, 250), obj["center"]!!.jsonArray)
     }

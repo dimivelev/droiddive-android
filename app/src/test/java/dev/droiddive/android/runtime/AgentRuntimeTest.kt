@@ -1,5 +1,9 @@
 package dev.droiddive.android.runtime
 
+import dev.droiddive.android.task.PendingRequest
+import dev.droiddive.android.task.RequestKind
+import dev.droiddive.android.task.TaskPhase
+import dev.droiddive.android.task.TaskState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -346,5 +350,42 @@ class AgentRuntimeTest {
         assertEquals(TranscriptRole.USER, entry.role)
         assertEquals("hello", entry.text)
         assertTrue(entry.timestampMs in before..after)
+    }
+
+    // ---------------------------------------------------------------- worker task
+
+    @Test
+    fun endingASessionDropsAnUnfinishedTaskAndItsCards() {
+        val running = TaskState("t", 0, "goal", TaskPhase.RUNNING)
+        AgentRuntime.beginSession()
+        AgentRuntime.setTask(running)
+        AgentRuntime.setDirectRequest(PendingRequest("r", RequestKind.CONFIRMATION, "?"))
+        AgentRuntime.endSession()
+        assertNull(state.task)
+        assertNull(state.directRequest)
+
+        AgentRuntime.setTask(running.copy(phase = TaskPhase.COMPLETED))
+        AgentRuntime.endSession()
+        assertEquals(TaskPhase.COMPLETED, state.task?.phase)
+    }
+
+    @Test
+    fun theConversationCountsFromTheStartOfASessionUntilItsTextIsGone() {
+        assertFalse(state.hasConversation())
+        AgentRuntime.beginSession()
+        assertTrue(state.hasConversation())
+        AgentRuntime.appendTranscript(TranscriptRole.USER, "hello")
+        AgentRuntime.endSession()
+        assertEquals(AgentPhase.IDLE, state.phase)
+        assertTrue(state.hasConversation())
+    }
+
+    @Test
+    fun theHeadlineNeverQuotesTheScreen() {
+        val pending = PendingRequest("r", RequestKind.CONFIRMATION, "Send SECRET?", text = "SECRET")
+        for (phase in TaskPhase.entries) {
+            val task = TaskState("t", 0, "SECRET", phase, step = 2, status = "SECRET", pending = pending)
+            assertFalse(task.headline().contains("SECRET"))
+        }
     }
 }

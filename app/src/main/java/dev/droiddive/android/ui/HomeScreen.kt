@@ -74,6 +74,7 @@ fun HomeScreen(
     onOpenAccessibilitySettings: () -> Unit,
     onOpenOverlaySettings: () -> Unit,
     onDismissError: () -> Unit,
+    taskPanel: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val cs = MaterialTheme.colorScheme
@@ -161,6 +162,8 @@ fun HomeScreen(
                 if (active) {
                     Spacer(Modifier.height(10.dp))
                     PromptInput(onSend = onSendText)
+                    Spacer(Modifier.height(16.dp))
+                    taskPanel()
                 }
 
                 Spacer(Modifier.height(16.dp))
@@ -411,7 +414,7 @@ private fun PrivacyFootnote(modifier: Modifier = Modifier) {
         Spacer(Modifier.width(8.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "While live, your microphone and screen are streamed to Google's Gemini API. Secure windows may appear black. Stop any time.",
+                text = "While live, your microphone and screen are streamed to Google's Gemini API. During a task, the screen goes only to the task model you set up. Secure windows may appear black. Stop any time.",
                 style = MaterialTheme.typography.labelSmall,
                 color = cs.onSurfaceVariant,
                 lineHeight = 16.sp,

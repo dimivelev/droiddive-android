@@ -1,17 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
-    <!-- TLS only by default; trust only system CAs (no user-installed certificates). -->
+    <!-- TLS only; trust only system CAs (no user-installed certificates).
+         src/debug has its own copy, which also allows a local mock server. -->
     <base-config cleartextTrafficPermitted="false">
         <trust-anchors>
             <certificates src="system" />
         </trust-anchors>
     </base-config>
-
-    <!-- Cleartext is permitted only for loopback and the Android emulator host,
-         so the local mock Live server can be used in debug/model testing. -->
-    <domain-config cleartextTrafficPermitted="true">
-        <domain includeSubdomains="false">localhost</domain>
-        <domain includeSubdomains="false">127.0.0.1</domain>
-        <domain includeSubdomains="false">10.0.2.2</domain>
-    </domain-config>
 </network-security-config>

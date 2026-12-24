@@ -12,7 +12,7 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * Small Android Keystore wrapper used to encrypt the Gemini API key at rest.
+ * Small Android Keystore wrapper used to encrypt the Gemini and worker API keys at rest.
  *
  * - Key: AES-256 in `AndroidKeyStore`, alias [ALIAS], purposes encrypt/decrypt, GCM, no padding,
  *   randomized encryption required (so every call gets a fresh 12-byte IV from Keystore).
