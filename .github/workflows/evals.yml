@@ -1,0 +1,160 @@
+name: Evals
+
+# Lets the real task model do about 20 phone tasks in an emulator and reports how many worked.
+# It costs a part of the plan, so it never runs for pull requests. See docs/EVALS.md.
+on:
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+    inputs:
+      trials:
+        description: How often to do each task
+        default: '3'
+      tasks:
+        description: Only these tasks, separated by commas
+        default: all
+      model:
+        description: Model name at OpenCode Go
+        default: deepseek-v4.1-flash
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: evals
+  cancel-in-progress: false
+
+jobs:
+  # A night without a change on main would only measure the same thing again.
+  needed:
+    name: Is there something new?
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - id: decide
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          RUN=true
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            LAST="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow evals.yml --branch main --status success \
+              --limit 1 --json headSha --jq '.[0].headSha // ""')"
+            if [ "$LAST" = "$GITHUB_SHA" ]; then RUN=false; fi
+          fi
+          echo "run=$RUN" >> "$GITHUB_OUTPUT"
+
+  evals:
+    name: Phone tasks
+    needs: needed
+    if: needs.needed.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    # Holds the key. Only main may use it.
+    environment: evals
+    env:
+      EVAL_TRIALS: ${{ inputs.trials || '3' }}
+      EVAL_TASKS: ${{ inputs.tasks || 'all' }}
+      EVAL_MODEL: ${{ inputs.model || 'deepseek-v4.1-flash' }}
+    steps:
+      - name: Look for the key
+        id: key
+        shell: bash
+        env:
+          KEY: ${{ secrets.OPENCODE_API_KEY }}
+        run: |
+          if [ -n "$KEY" ]; then echo "found=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          echo "There is no OPENCODE_API_KEY in the environment \"evals\", so nothing was measured." >> "$GITHUB_STEP_SUMMARY"
+          # A nightly run must not send an error mail every day until the key is there.
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then exit 0; fi
+          echo "::error::Add OPENCODE_API_KEY to the environment \"evals\" (docs/EVALS.md)"
+          exit 1
+
+      - name: Checkout
+        if: steps.key.outputs.found
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 21
+        if: steps.key.outputs.found
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install Android SDK packages
+        if: steps.key.outputs.found
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-37.1" "build-tools;37.0.0"
+
+      - name: Set up Gradle
+        if: steps.key.outputs.found
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build the app and the evals
+        if: steps.key.outputs.found
+        run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest -Pdroiddive.evals --stacktrace
+
+      - name: Enable KVM
+        if: steps.key.outputs.found
+        shell: bash
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # The only step that sees the key. The app in the emulator gets a made-up one.
+      - name: Start the relay
+        if: steps.key.outputs.found
+        shell: bash
+        env:
+          EVAL_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+        run: |
+          set -euo pipefail
+          nohup python3 tools/evals/relay.py --log eval-requests.jsonl > relay.txt 2>&1 &
+          for _ in $(seq 20); do grep -q Listening relay.txt && exit 0; sleep 0.5; done
+          cat relay.txt
+          exit 1
+
+      - name: Do the tasks
+        if: steps.key.outputs.found
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: |
+            adb shell settings put global hide_error_dialogs 1
+            ./gradlew :app:connectedDebugAndroidTest -Pdroiddive.evals -Pandroid.testInstrumentationRunnerArguments.class=dev.droiddive.android.evals.ModelEvalTest -Pandroid.testInstrumentationRunnerArguments.evalRelay=http://10.0.2.2:8787/v1 "-Pandroid.testInstrumentationRunnerArguments.evalModel=$EVAL_MODEL" "-Pandroid.testInstrumentationRunnerArguments.evalTrials=$EVAL_TRIALS" "-Pandroid.testInstrumentationRunnerArguments.evalTasks=$EVAL_TASKS"
+
+      - name: Report
+        if: always() && steps.key.outputs.found
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/evals/report.py app/build/outputs/connected_android_test_additional_output eval-requests.jsonl \
+            --model "$EVAL_MODEL" --json eval-results.json | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the results
+        if: always() && steps.key.outputs.found
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-results
+          # The requests hold only the made-up data of the practice apps.
+          path: |
+            eval-results.json
+            eval-requests.jsonl
+            relay.txt
+            app/build/reports/androidTests
+            app/build/outputs/connected_android_test_additional_output
+          if-no-files-found: ignore

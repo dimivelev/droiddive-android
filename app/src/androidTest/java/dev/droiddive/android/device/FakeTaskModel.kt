@@ -27,9 +27,9 @@ class ModelView(val text: String, val jpeg: ByteArray?) {
 
     fun shows(label: String): Boolean = "\"$label\"" in screen
 
-    /** The id of the control with exactly this text, or null. */
+    /** The id of the control with exactly this text or description, or null. */
     fun id(label: String): String? =
-        Regex("(?m)^(e\\d+) \\S+ ${Regex.escape("\"$label\"")}").find(screen)?.groupValues?.get(1)
+        Regex("(?m)^(e\\d+) \\S+ (?:desc=)?${Regex.escape("\"$label\"")}").find(screen)?.groupValues?.get(1)
 
     fun textField(): String? = Regex("(?m)^(e\\d+) .* editable").find(screen)?.groupValues?.get(1)
 }

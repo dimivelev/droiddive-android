@@ -29,6 +29,10 @@ android {
         versionCode = releaseVersionCode.orNull?.toInt() ?: 3
         versionName = releaseVersionName.orNull ?: "0.1.0-alpha.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Needs a real task model, so it runs only on request (docs/EVALS.md).
+        if (!providers.gradleProperty("droiddive.evals").isPresent) {
+            testInstrumentationRunnerArguments["notClass"] = "dev.droiddive.android.evals.ModelEvalTest"
+        }
     }
 
     signingConfigs {

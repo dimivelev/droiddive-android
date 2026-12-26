@@ -170,6 +170,8 @@ Dive Lab's screen, not from what DroidDive reports.
 - Gemini and the task model are replaced by local servers with fixed answers (`FakeGemini`,
   `FakeTaskModel`), so the job needs no key and a failure points at the app. It does **not** measure how
   good the real models are.
+- On API 35 it also runs `EvalReferenceTest`, which checks the tasks and the scoring of the
+  [evals](EVALS.md) with scripted solutions. The evals themselves have their own workflow.
 - Not covered: speech and sound, phones of other makers, and other Android versions.
 - There are no automatic retries. A test that fails only sometimes has to be fixed.
 - For a failed test, the `emulator-test-reports-*` artifact has a picture, the controls, the requests to
