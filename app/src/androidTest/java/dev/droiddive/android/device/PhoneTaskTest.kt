@@ -137,6 +137,8 @@ class PhoneTaskTest {
         phone.goLive()
         phone.startTask("Send the report in Dive Lab")
         waitForCard()
+        // It leaves the screen after a few seconds, too early for the picture of a failed test.
+        phone.savePicture("approval-notification")
         assertFalse("The bar is not hidden, so this tests nothing", phone.device.hasObject(By.text("Stop task").pkg(phone.context.packageName)))
         phone.find(By.text("Allow")).click()
 

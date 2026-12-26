@@ -131,13 +131,19 @@ class PhoneRule : TestWatcher() {
 
     fun shell(command: String): String = device.executeShellCommand(command)
 
+    /** Saves the screen as a picture and as a list of controls with the test results. */
+    fun savePicture(name: String) {
+        val folder = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let(::File) ?: return
+        folder.mkdirs()
+        device.takeScreenshot(File(folder, "$name.png"))
+        device.dumpWindowHierarchy(File(folder, "$name.xml"))
+    }
+
     override fun failed(e: Throwable, description: Description) {
         val folder = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir") ?: return
         val name = "${description.testClass.simpleName}-${description.methodName}".replace(Regex("[^A-Za-z0-9.-]+"), "-")
         try {
-            File(folder).mkdirs()
-            device.takeScreenshot(File(folder, "$name.png"))
-            device.dumpWindowHierarchy(File(folder, "$name.xml"))
+            savePicture(name)
             File(folder, "$name.txt").writeText(
                 buildString {
                     appendLine(e)
