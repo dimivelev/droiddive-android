@@ -16,5 +16,63 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- The practice apps of the evals (docs/EVALS.md), and what they know. -->
+        <activity
+            android:name="dev.droiddive.android.evals.ReefNotesActivity"
+            android:exported="true"
+            android:label="Reef Notes"
+            android:launchMode="singleTask"
+            android:taskAffinity="reef.notes"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar"
+            android:windowSoftInputMode="adjustResize|stateHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity
+            android:name="dev.droiddive.android.evals.ReefChatActivity"
+            android:exported="true"
+            android:label="Reef Chat"
+            android:launchMode="singleTask"
+            android:taskAffinity="reef.chat"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar"
+            android:windowSoftInputMode="adjustResize|stateHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity
+            android:name="dev.droiddive.android.evals.ReefShopActivity"
+            android:exported="true"
+            android:label="Reef Shop"
+            android:launchMode="singleTask"
+            android:taskAffinity="reef.shop"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar"
+            android:windowSoftInputMode="adjustResize|stateHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity
+            android:name="dev.droiddive.android.evals.ReefOptionsActivity"
+            android:exported="true"
+            android:label="Reef Options"
+            android:launchMode="singleTask"
+            android:taskAffinity="reef.options"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar"
+            android:windowSoftInputMode="adjustResize|stateHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <provider
+            android:name="dev.droiddive.android.evals.ReefStore"
+            android:authorities="${applicationId}.reef"
+            android:exported="true" />
     </application>
 </manifest>

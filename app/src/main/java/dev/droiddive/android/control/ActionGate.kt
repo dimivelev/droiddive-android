@@ -615,7 +615,9 @@ class ActionGate(
     companion object {
         const val CARD_TIMEOUT_MS = 60_000L
         const val CARD_REMOVAL_MS = 250L
-        private const val FOCUS_WAIT_MS = 1_000L
+
+        /** On a slow phone the first start of the keyboard alone can take more than a second. */
+        private const val FOCUS_WAIT_MS = 3_000L
         private const val FOCUS_POLL_MS = 100L
         private const val MAX_CARD_CHARS = 500
         private const val NOT_CURRENT = "NOT_CURRENT"

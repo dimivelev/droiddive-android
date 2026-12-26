@@ -19,3 +19,4 @@ captures/
 !dist/*.apk
 !dist/*.aab
 !dist/*.apk.sha256
+__pycache__/

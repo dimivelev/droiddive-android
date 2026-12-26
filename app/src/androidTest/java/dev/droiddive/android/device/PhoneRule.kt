@@ -72,9 +72,13 @@ class PhoneRule : TestWatcher() {
         device.pressHome()
     }
 
-    fun setUpTaskModel() {
+    /** Uses the fake task model unless another [form] is given. */
+    fun setUpTaskModel(
+        form: EndpointForm = EndpointForm(EndpointPreset.CUSTOM, customUrl = model.address, model = "fake-model"),
+        key: String = "fake-key",
+    ) {
         val worker = SettingsStore(context).worker
-        assertNull(worker.save(EndpointForm(EndpointPreset.CUSTOM, customUrl = model.address, model = "fake-model"), "fake-key"))
+        assertNull(worker.save(form, key))
         assertTrue(worker.giveConsent(worker.consent().token))
     }
 
@@ -129,7 +133,7 @@ class PhoneRule : TestWatcher() {
 
     override fun failed(e: Throwable, description: Description) {
         val folder = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir") ?: return
-        val name = "${description.testClass.simpleName}-${description.methodName}"
+        val name = "${description.testClass.simpleName}-${description.methodName}".replace(Regex("[^A-Za-z0-9.-]+"), "-")
         try {
             File(folder).mkdirs()
             device.takeScreenshot(File(folder, "$name.png"))
