@@ -320,11 +320,21 @@ class AndroidScreenController(
         if (denied != null) return@guard denied
 
         val geometry = screenGeometry()
+        val end = toPixel(endX, geometry.widthPx) to toPixel(endY, geometry.heightPx)
+        // Scrolling up in the middle of the screen would otherwise start on the HUD.
+        val start = ForegroundResolver.freeStart(
+            service.windowEntries(),
+            context.packageName,
+            toPixel(startX, geometry.widthPx) to toPixel(startY, geometry.heightPx),
+            end,
+            geometry.widthPx,
+            geometry.heightPx,
+        ) ?: return@guard ToolResult.failure("DroidDive's own panel covers that place. Scroll somewhere else.")
         val gesture = service.swipe(
-            toPixel(startX, geometry.widthPx).toFloat(),
-            toPixel(startY, geometry.heightPx).toFloat(),
-            toPixel(endX, geometry.widthPx).toFloat(),
-            toPixel(endY, geometry.heightPx).toFloat(),
+            start.first.toFloat(),
+            start.second.toFloat(),
+            end.first.toFloat(),
+            end.second.toFloat(),
             SCROLL_DURATION_MS,
         )
         if (gesture != GestureResult.DONE) {

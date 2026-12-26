@@ -2,6 +2,7 @@ package dev.droiddive.android.device
 
 import android.graphics.BitmapFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import androidx.test.uiautomator.By
 import dev.droiddive.android.overlay.CardPressGuard
 import dev.droiddive.android.service.AgentForegroundService
@@ -117,6 +118,56 @@ class PhoneTaskTest {
         val end = phone.waitForEnd()
         assertEquals(end.toString(), TaskPhase.COMPLETED, end.phase)
         assertTrue(phone.labShows("Reports sent: 1"))
+    }
+
+    /** Dive Lab then hides DroidDive's bar and its card, so the question must come another way. */
+    @Test
+    @SdkSuppress(minSdkVersion = 31)
+    fun asksInANotificationWhereTheAppHidesTheFloatingBar() {
+        phone.setUpTaskModel()
+        var hidden = false
+        script { view ->
+            if (hidden) {
+                sendReport(view)
+            } else {
+                hidden = true
+                call("tap", "element" to view.id("Hide panels")!!)
+            }
+        }
+        phone.goLive()
+        phone.startTask("Send the report in Dive Lab")
+        waitForCard()
+        assertFalse("The bar is not hidden, so this tests nothing", phone.device.hasObject(By.text("Stop task").pkg(phone.context.packageName)))
+        phone.find(By.text("Allow")).click()
+
+        val end = phone.waitForEnd()
+        assertEquals(end.toString(), TaskPhase.COMPLETED, end.phase)
+        assertTrue(phone.labShows("Reports sent: 1"))
+        assertFalse("The notification stayed", phone.device.hasObject(By.text("Allow this action?")))
+    }
+
+    @Test
+    fun scrollsBackUpFromTheMiddleOfTheScreen() {
+        phone.setUpTaskModel()
+        var wasDown = false
+        script { view ->
+            when {
+                view.shows("Chosen: Fish 1") -> done("Chosen: Fish 1")
+                view.shows("Fish list") -> call("tap", "element" to view.id("Fish list")!!)
+                view.shows("Fish 1") && wasDown -> call("tap", "element" to view.id("Fish 1")!!)
+                view.shows("Fish 1") -> call("scroll", "direction" to "down")
+                else -> {
+                    wasDown = true
+                    call("scroll", "direction" to "up")
+                }
+            }
+        }
+        phone.goLive()
+        phone.startTask("Look at the end of the list in Dive Lab, then choose fish 1")
+
+        val end = phone.waitForEnd()
+        assertEquals(end.toString(), TaskPhase.COMPLETED, end.phase)
+        assertTrue(phone.labShows("Chosen: Fish 1"))
     }
 
     @Test

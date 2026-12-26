@@ -128,6 +128,29 @@ class ForegroundResolverTest {
     }
 
     @Test
+    fun scrollStartsBelowOurOwnPanel() {
+        val panel = listOf(WindowEntry(1, WindowKind.SYSTEM, 5, false, false, "own.app", 0, 100, 1000, 600))
+        fun start(windows: List<WindowEntry>, from: Int, to: Int) =
+            ForegroundResolver.freeStart(windows, "own.app", 500 to from, 500 to to, 1000, 2000)
+        assertEquals(500 to 500, start(emptyList(), 500, 1500))
+        val (x, y) = start(panel, 500, 1500)!!
+        assertEquals(500, x)
+        assertTrue("$y", y in 600..700)
+        // Upwards the finger starts in a free place and may end on the panel.
+        assertEquals(500 to 1500, start(panel, 1500, 500))
+        assertNull(start(panel, 150, 700))
+    }
+
+    @Test
+    fun ownPanelIsMissingWhenAnAppHidesIt() {
+        val app = WindowEntry(1, WindowKind.APP, 1, true, true, "own.app", 0, 0, 1000, 2000)
+        val panel = WindowEntry(2, WindowKind.SYSTEM, 5, false, false, "own.app", 0, 0, 1000, 300)
+        assertTrue(ForegroundResolver.ownPanelShown(listOf(app, panel), "own.app"))
+        assertFalse(ForegroundResolver.ownPanelShown(listOf(app), "own.app"))
+        assertFalse(ForegroundResolver.ownPanelShown(listOf(app, panel), "other.app"))
+    }
+
+    @Test
     fun frontIsTheAppWindowAndAnOpenShade() {
         fun front(vararg windows: WindowEntry, last: String? = null) =
             ForegroundResolver.front(windows.toList(), resolve(*windows, last = last), own)

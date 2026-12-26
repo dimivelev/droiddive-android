@@ -10,6 +10,7 @@ import dev.droiddive.android.capture.WorkerScreenReader
 import dev.droiddive.android.control.ActionGate
 import dev.droiddive.android.control.AgentAccessibilityService
 import dev.droiddive.android.control.AndroidScreenController
+import dev.droiddive.android.control.ForegroundResolver
 import dev.droiddive.android.control.SafetyPolicy
 import dev.droiddive.android.overlay.OverlayController
 import dev.droiddive.android.runtime.AgentRuntime
@@ -58,6 +59,9 @@ class WorkerTask(
     /** The voice model's phone tools go through this; the worker uses the same one. */
     val gate = ActionGate(controller, controller, safety, confirmations::ask, ::userText)
 
+    /** Asks in a notification where the HUD with its card is hidden. */
+    private val notice = ApprovalNotice(context, ::isPanelHidden)
+
     private val coordinator =
         TaskCoordinator(
             scope = scope,
@@ -90,6 +94,8 @@ class WorkerTask(
         }
 
     init {
+        gate.cardRemovalMs = notice::removalMs
+        scope.launch { notice.follow(AgentRuntime.state) }
         scope.launch {
             coordinator.state.collect { state ->
                 AgentRuntime.setTask(state?.let { redacted(it) })
@@ -97,6 +103,15 @@ class WorkerTask(
                 if (!state.isActive()) overlay.makeHudRecordable()
             }
         }
+    }
+
+    /** An answer from the notification. A press that came too early, or for an old request, does nothing. */
+    fun respondFromNotice(requestId: String, approved: Boolean) {
+        if (!notice.accepts(requestId)) return
+        notice.hide()
+        // Otherwise an open notification shade would be in front of the app that the action is for.
+        AgentAccessibilityService.instance()?.closeNotificationShade()
+        respond(requestId, approved)
     }
 
     /** Resolves the open card, whichever model caused it. Ignores a request that is no longer open. */
@@ -128,6 +143,7 @@ class WorkerTask(
     fun close() {
         host.close()
         scope.cancel()
+        notice.hide()
         AgentRuntime.setDirectRequest(null)
     }
 
@@ -135,6 +151,12 @@ class WorkerTask(
 
     private fun isOwnAppInFront(): Boolean =
         AgentAccessibilityService.instance()?.foregroundPackage == context.packageName
+
+    /** Some screens, such as the contact editor of Android, hide the panels of all other apps. */
+    private fun isPanelHidden(): Boolean {
+        val service = AgentAccessibilityService.instance() ?: return false
+        return !isOwnAppInFront() && !ForegroundResolver.ownPanelShown(service.windowEntries(), context.packageName)
+    }
 
     private suspend fun startProblem(): String? =
         withContext(Dispatchers.IO) {

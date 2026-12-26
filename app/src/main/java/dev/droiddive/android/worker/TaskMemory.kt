@@ -16,6 +16,9 @@ class TaskMemory(val goal: String, ownWords: Boolean) {
     /** One line per step, written by the app. */
     val log = ArrayList<String>()
 
+    /** What the model wrote down for its later steps. It sees no earlier screen, only this. */
+    val notes = ArrayList<String>()
+
     var steps = 0
     var workedMs = 0L
 
@@ -28,6 +31,15 @@ class TaskMemory(val goal: String, ownWords: Boolean) {
 
     val typedText: String get() = typed.joinToString("\n")
 
+    fun addNote(text: String) {
+        val note = text.replace(SPACES, " ").trim().take(MAX_NOTE_CHARS)
+        if (note.isEmpty()) return
+        // Written again means still important, so it moves to the end.
+        notes.remove(note)
+        notes.add(note)
+        if (notes.size > MAX_NOTES) notes.removeAt(0)
+    }
+
     fun addInstruction(text: String, ownWords: Boolean) {
         fromUser.add(text)
         if (ownWords) typed.add(text)
@@ -37,5 +49,11 @@ class TaskMemory(val goal: String, ownWords: Boolean) {
     fun addAnswer(question: String, answer: String, ownWords: Boolean) {
         fromUser.add("Asked ${JsonPrimitive(question)}, the user answered: $answer")
         if (ownWords) typed.add(answer)
+    }
+
+    companion object {
+        const val MAX_NOTES = 15
+        const val MAX_NOTE_CHARS = 200
+        private val SPACES = Regex("\\s+")
     }
 }

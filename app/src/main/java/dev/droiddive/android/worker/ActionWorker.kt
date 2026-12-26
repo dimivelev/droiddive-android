@@ -125,6 +125,7 @@ class ActionWorker(
                 if (++invalid >= MAX_INVALID) end(WorkerEnd.Failed("The model's answers could not be used."))
                 return seen
             }
+            WorkerActions.note(call)?.let(memory::addNote)
             return when (action) {
                 is WorkerAction.Finish -> end(finish(action, seen))
                 is WorkerAction.AskUser -> {

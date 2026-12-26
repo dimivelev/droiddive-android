@@ -129,6 +129,16 @@ class AgentForegroundService : Service() {
                 }
             }
 
+            ACTION_RESPOND ->
+                when (val task = workerTask) {
+                    null -> if (agentSession == null) stopSelfSafely()
+                    else ->
+                        task.respondFromNotice(
+                            intent.getStringExtra(EXTRA_REQUEST_ID).orEmpty(),
+                            intent.getBooleanExtra(EXTRA_APPROVED, false),
+                        )
+                }
+
             else -> if (agentSession == null) stopSelfSafely()
         }
         return START_NOT_STICKY
@@ -581,7 +591,9 @@ class AgentForegroundService : Service() {
         const val ACTION_STOP_TASK = "dev.droiddive.android.action.STOP_TASK"
         const val ACTION_CONTINUE_TASK = "dev.droiddive.android.action.CONTINUE_TASK"
         const val ACTION_ANSWER_TASK = "dev.droiddive.android.action.ANSWER_TASK"
+        const val ACTION_RESPOND = "dev.droiddive.android.action.RESPOND"
         const val EXTRA_TEXT = "extra_text"
+        const val EXTRA_APPROVED = "extra_approved"
         const val EXTRA_REQUEST_ID = "extra_request_id"
 
         /** Lets the emulator tests replace Gemini with a local server. Always null in the app. */

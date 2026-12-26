@@ -1,0 +1,135 @@
+package dev.droiddive.android.service
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.os.SystemClock
+import androidx.core.app.NotificationCompat
+import dev.droiddive.android.MainActivity
+import dev.droiddive.android.R
+import dev.droiddive.android.control.ActionGate
+import dev.droiddive.android.overlay.CardAction
+import dev.droiddive.android.overlay.CardPressGuard
+import dev.droiddive.android.overlay.TaskCard
+import dev.droiddive.android.runtime.AgentUiState
+import dev.droiddive.android.runtime.isActive
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+
+/**
+ * Shows the card of a task as a notification while the app in front hides DroidDive's own panels.
+ * An app does that to protect its screen, so nothing is drawn over it by another way.
+ */
+internal class ApprovalNotice(private val context: Context, private val isPanelHidden: () -> Boolean) {
+    private val manager = context.getSystemService(NotificationManager::class.java)
+    private val guard = CardPressGuard(SystemClock::uptimeMillis)
+    private var shown = false
+    private var hiddenAtMs: Long? = null
+
+    /** Runs until it is cancelled. */
+    suspend fun follow(states: Flow<AgentUiState>) {
+        states
+            .map { state -> state.task?.takeIf { it.isActive() }?.pending ?: state.directRequest }
+            .distinctUntilChanged()
+            .collectLatest { request ->
+                hide()
+                if (request == null) return@collectLatest
+                // The panel can also disappear later, when the user goes to another screen.
+                do delay(CHECK_MS) while (!isPanelHidden())
+                show(TaskCard.of(request))
+            }
+    }
+
+    @Synchronized
+    fun accepts(requestId: String): Boolean = shown && guard.accepts(requestId)
+
+    /** A notification leaves more slowly than the card, and must not take the tap that was approved. */
+    @Synchronized
+    fun removalMs(): Long {
+        val hidden = hiddenAtMs
+        val justHidden = hidden != null && SystemClock.uptimeMillis() - hidden < REMOVAL_MS
+        return if (shown || justHidden) REMOVAL_MS else ActionGate.CARD_REMOVAL_MS
+    }
+
+    @Synchronized
+    fun hide() {
+        if (!shown) return
+        shown = false
+        hiddenAtMs = SystemClock.uptimeMillis()
+        guard.onShown(null)
+        manager.cancel(NOTIFICATION_ID)
+    }
+
+    @Synchronized
+    private fun show(card: TaskCard) {
+        manager.createNotificationChannel(
+            NotificationChannel(CHANNEL_ID, "Questions from a task", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "Asks for your approval where DroidDive's floating bar is hidden."
+                lockscreenVisibility = Notification.VISIBILITY_SECRET
+            },
+        )
+        val text = (listOf(card.prompt) + card.facts.map { (label, value) -> "$label: $value" }).filter { it.isNotEmpty() }.joinToString("\n")
+        val builder =
+            NotificationCompat.Builder(context, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_stat_droiddive)
+                .setContentTitle(card.title)
+                .setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                .setVisibility(NotificationCompat.VISIBILITY_SECRET)
+                .setOngoing(true)
+        for (action in card.actions) {
+            when (action) {
+                CardAction.REJECT -> builder.addAction(0, "Don't allow", respond(card.requestId, REQUEST_NO, approved = false))
+                CardAction.APPROVE -> builder.addAction(0, "Allow", respond(card.requestId, REQUEST_YES, approved = true))
+                CardAction.DONE -> builder.addAction(0, "Done", respond(card.requestId, REQUEST_YES, approved = true))
+                CardAction.OPEN_APP -> builder.addAction(0, "Open app to answer", openApp())
+            }
+        }
+        shown = true
+        guard.onShown(card.requestId)
+        try {
+            manager.notify(NOTIFICATION_ID, builder.build())
+        } catch (_: SecurityException) {
+            // Notifications are not allowed. The user can still answer by voice.
+        }
+    }
+
+    private fun respond(requestId: String, code: Int, approved: Boolean): PendingIntent =
+        PendingIntent.getService(
+            context,
+            code,
+            Intent(context, AgentForegroundService::class.java)
+                .setAction(AgentForegroundService.ACTION_RESPOND)
+                .putExtra(AgentForegroundService.EXTRA_REQUEST_ID, requestId)
+                .putExtra(AgentForegroundService.EXTRA_APPROVED, approved),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+    private fun openApp(): PendingIntent =
+        PendingIntent.getActivity(
+            context,
+            REQUEST_OPEN,
+            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+    private companion object {
+        const val CHANNEL_ID = "droiddive_questions"
+        const val NOTIFICATION_ID = 4202
+        const val CHECK_MS = 700L
+        const val REMOVAL_MS = 1_200L
+
+        // Two different codes: the extras alone do not make two PendingIntents different.
+        const val REQUEST_YES = 110
+        const val REQUEST_NO = 111
+        const val REQUEST_OPEN = 112
+    }
+}

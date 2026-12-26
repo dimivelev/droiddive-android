@@ -79,6 +79,10 @@ class ActionGate(
     /** Set by the task coordinator: a card of the task is waiting for the user. */
     @Volatile
     var isTaskCardOpen: () -> Boolean = { false }
+
+    /** How long the request to the user needs to leave the screen after the answer. */
+    @Volatile
+    var cardRemovalMs: () -> Long = { CARD_REMOVAL_MS }
     private val openCards = AtomicInteger(0)
 
     /** The screen as it is now, to be passed back as [ActionPermit.observed]. */
@@ -106,7 +110,7 @@ class ActionGate(
                     return GateResult(GateStatus.REJECTED, failure("NOT_APPROVED", "The user did not approve this. It was not done."))
                 }
                 // Give the card time to disappear, so that it cannot take the tap.
-                delay(CARD_REMOVAL_MS)
+                delay(cardRemovalMs())
                 permit.awaitTurn()
                 true
             }

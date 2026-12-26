@@ -659,6 +659,11 @@ class AgentAccessibilityService : AccessibilityService() {
     }
 
     /** What is in front right now, from the live window list. */
+    /** Before Android 12 there is no such action; Back could reach the app instead. */
+    fun closeNotificationShade() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
+    }
+
     fun foreground(): ForegroundState = foreground(windowEntries())
 
     fun foreground(entries: List<WindowEntry>): ForegroundState {

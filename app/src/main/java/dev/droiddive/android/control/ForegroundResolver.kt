@@ -94,5 +94,31 @@ object ForegroundResolver {
                 area * 10 < screenWidth.toLong() * screenHeight * 9
         }
 
+    /** True when Android lists a panel of ours. It does not while the app in front hides other apps' panels. */
+    fun ownPanelShown(windows: List<WindowEntry>, ownPackage: String): Boolean =
+        windows.any { it.packageName == ownPackage && it.kind != WindowKind.APP && it.right > it.left && it.bottom > it.top }
+
+    /**
+     * Where a finger that moves from [start] to [end] can touch down without touching a panel of ours:
+     * the first free place on its way. Null if less than a third of the way would be left.
+     */
+    fun freeStart(
+        windows: List<WindowEntry>,
+        ownPackage: String,
+        start: Pair<Int, Int>,
+        end: Pair<Int, Int>,
+        screenWidth: Int,
+        screenHeight: Int,
+    ): Pair<Int, Int>? =
+        (0..START_STEPS * 2 / 3)
+            .map { step ->
+                val x = start.first + (end.first - start.first) * step / START_STEPS
+                val y = start.second + (end.second - start.second) * step / START_STEPS
+                x to y
+            }
+            .firstOrNull { (x, y) -> !ownPanelAt(windows, ownPackage, x, y, screenWidth, screenHeight) }
+
+    private const val START_STEPS = 30
+
     private fun String?.orNull(): String? = this?.takeIf { it.isNotBlank() }
 }

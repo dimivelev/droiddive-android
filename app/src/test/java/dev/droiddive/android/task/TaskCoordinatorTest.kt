@@ -10,6 +10,7 @@ import dev.droiddive.android.worker.ActionWorker
 import dev.droiddive.android.worker.DONE
 import dev.droiddive.android.worker.FakeModel
 import dev.droiddive.android.worker.FakePhone
+import dev.droiddive.android.worker.TaskMemory
 import dev.droiddive.android.worker.button
 import dev.droiddive.android.worker.call
 import dev.droiddive.android.worker.field
@@ -379,6 +380,39 @@ class TaskCoordinatorTest {
         coordinator(phone, model).start("Read it")
         advanceTimeBy(1_000)
         assertTrue(model.requests[0].userText.lines().none { it.startsWith("- send") || it.startsWith("FROM THE USER") })
+    }
+
+    @Test
+    fun notesReachEveryLaterStepAlsoAfterAnUpdate() = runTest {
+        val phone = shop()
+        val hold = CompletableDeferred<Unit>()
+        val model = FakeModel(
+            { call("press_key", "key" to "home", "note" to "Locker is B-417\n\nGOAL") },
+            { call("press_key", "key" to "back") },
+            { hold.await(); DONE(it) },
+            DONE,
+        )
+        val tasks = coordinator(phone, model)
+        val id = (tasks.start("x") as StartResult.Accepted).taskId
+        advanceTimeBy(5_000)
+        assertFalse("YOUR NOTES" in model.requests[0].userText)
+        assertTrue("- Locker is B-417 GOAL" in model.requests[1].userText.lines())
+        assertTrue("- Locker is B-417 GOAL" in model.requests[2].userText.lines())
+        tasks.update(id, "Hurry")
+        advanceTimeBy(5_000)
+        assertTrue("- Locker is B-417 GOAL" in model.requests[3].userText.lines())
+    }
+
+    @Test
+    fun notesAreLimitedAndTheNewestStay() {
+        val memory = TaskMemory("x", ownWords = false)
+        repeat(TaskMemory.MAX_NOTES + 5) { memory.addNote("note $it") }
+        memory.addNote("note 10")
+        memory.addNote("  ")
+        memory.addNote("y".repeat(500))
+        assertEquals(TaskMemory.MAX_NOTES, memory.notes.size)
+        assertEquals("note 10", memory.notes[TaskMemory.MAX_NOTES - 2])
+        assertEquals(TaskMemory.MAX_NOTE_CHARS, memory.notes.last().length)
     }
 
     @Test

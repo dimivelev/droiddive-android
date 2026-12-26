@@ -1,6 +1,7 @@
 package dev.droiddive.android.device;
 
 import android.app.Activity;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.ArrayAdapter;
@@ -39,6 +40,9 @@ public class DiveLabActivity extends Activity {
         page.addView(button("Send report", v -> reports.setText("Reports sent: " + ++sent)));
         page.addView(reports);
         page.addView(button("Fish list", v -> showFish()));
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            page.addView(button("Hide panels", v -> getWindow().setHideOverlayWindows(true)));
+        }
         setContentView(page);
     }
 

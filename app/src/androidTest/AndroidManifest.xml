@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Lets Dive Lab hide the panels of other apps, as Android's contact editor does. -->
+    <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
+
     <!-- The app that the tests let the task model operate. It belongs to the test APK, so it runs in
          its own process and package, like any other app on the phone. -->
     <application android:label="Dive Lab">

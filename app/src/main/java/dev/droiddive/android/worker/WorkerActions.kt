@@ -70,22 +70,22 @@ object WorkerActions {
         spec(
             "wait",
             "Wait while the screen is still loading.",
-            mapOf("ms" to number("Milliseconds, 100 to 5000.", 100, 5000)),
+            mapOf("ms" to number("Milliseconds, 100 to 5000.", 100, 5000), "note" to note()),
             listOf("ms"),
         ),
         spec(
             "ask_user",
-            "Ask the user one short question when the goal is unclear or you are stuck. Never ask for a password, PIN or code.",
-            mapOf("question" to string("The question.")),
+            "Ask the user one short question when the goal is unclear, several things fit it, or you are stuck. Never ask for a password, PIN or code.",
+            mapOf("question" to string("The question."), "note" to note()),
             listOf("question"),
         ),
         spec(
             "finish",
-            "End the task. Use done only when the latest screen proves it, otherwise failed.",
+            "End the task. Use done only when a screen proved it, otherwise failed.",
             mapOf(
                 "status" to choice("done", "failed"),
                 "summary" to string("One short sentence for the user."),
-                "evidence" to string("Text copied exactly from the latest screen that proves the result."),
+                "evidence" to string("Text copied exactly from the latest screen that proves the result. Empty if the proof was on an earlier screen."),
             ),
             listOf("status", "summary", "evidence"),
         ),
@@ -162,6 +162,9 @@ object WorkerActions {
         return WorkerAction.Phone(action, args.flag("needs_confirmation"))
     }
 
+    /** What the model wants to remember from this step, or null. */
+    fun note(call: ModelToolCall): String? = Arguments(call.arguments).text("note")
+
     private val KEYS = listOf("back", "home", "recents", "notifications", "quick_settings", "enter")
 
     private class Arguments(private val json: JsonObject) {
@@ -189,6 +192,7 @@ object WorkerActions {
             description,
             fields + mapOf(
                 "expect" to string("What should be visible afterwards, in a few words."),
+                "note" to note(),
                 "needs_confirmation" to
                     flag("Set true if this sends, publishes, buys, calls, deletes, installs, accepts terms or changes an account."),
             ),
@@ -203,6 +207,11 @@ object WorkerActions {
             put("properties", JsonObject(fields))
             put("required", JsonArray(required.map(::JsonPrimitive)))
         },
+    )
+
+    private fun note() = string(
+        "What you learned from this screen and need later, such as a number, a price, or that a part of the goal is proved done. " +
+            "You will not see this screen again.",
     )
 
     private fun place() = mapOf(
