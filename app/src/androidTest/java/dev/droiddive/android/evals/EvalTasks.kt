@@ -52,7 +52,7 @@ val evalTasks: List<EvalTask> =
         EvalTask(
             "note-delete",
             "Delete the note called Old draft in Reef Notes",
-            listOf(Open("Reef Notes"), Tap("Old draft"), Tap("Delete"), Tap("Delete"), done),
+            listOf(Open("Reef Notes"), Tap("Old draft"), Tap("Delete"), Tap("DELETE"), done),
         ) { getJSONArray("notes").remove(find("notes", "title", "Old draft")) },
         EvalTask(
             "note-delete-refused",
