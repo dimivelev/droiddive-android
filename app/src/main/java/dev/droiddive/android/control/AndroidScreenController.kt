@@ -285,7 +285,8 @@ class AndroidScreenController(
         val dist = distance.coerceIn(MIN_SCROLL_DISTANCE, MAX_SCROLL_DISTANCE)
         val half = dist / 2
         val anchorX = (x ?: 500).coerceIn(0, 1000)
-        val anchorY = (y ?: 500).coerceIn(0, 1000)
+        // The HUD is at the top, and under it are often headings. A finger that moves down must start below them.
+        val anchorY = (y ?: if (dir == "down") 650 else 500).coerceIn(0, 1000)
         var startX = anchorX
         var startY = anchorY
         var endX = anchorX
@@ -321,7 +322,7 @@ class AndroidScreenController(
 
         val geometry = screenGeometry()
         val end = toPixel(endX, geometry.widthPx) to toPixel(endY, geometry.heightPx)
-        // Scrolling up in the middle of the screen would otherwise start on the HUD.
+        // A long scroll, or one in a list near the top, could otherwise start on the HUD and be refused.
         val start = ForegroundResolver.freeStart(
             service.windowEntries(),
             context.packageName,

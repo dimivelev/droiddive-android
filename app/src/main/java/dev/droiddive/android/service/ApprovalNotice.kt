@@ -1,6 +1,6 @@
 package dev.droiddive.android.service
 
-import android.app.Notification
+import android.app.KeyguardManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.map
  */
 internal class ApprovalNotice(private val context: Context, private val isPanelHidden: () -> Boolean) {
     private val manager = context.getSystemService(NotificationManager::class.java)
+    private val keyguard = context.getSystemService(KeyguardManager::class.java)
     private val guard = CardPressGuard(SystemClock::uptimeMillis)
     private var shown = false
     private var hiddenAtMs: Long? = null
@@ -43,6 +44,8 @@ internal class ApprovalNotice(private val context: Context, private val isPanelH
                 // The panel can also disappear later, when the user goes to another screen.
                 do delay(CHECK_MS) while (!isPanelHidden())
                 show(TaskCard.of(request))
+                while (keyguard?.isKeyguardLocked != true) delay(LOCK_CHECK_MS)
+                hide()
             }
     }
 
@@ -71,7 +74,6 @@ internal class ApprovalNotice(private val context: Context, private val isPanelH
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL_ID, "Questions from a task", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "Asks for your approval where DroidDive's floating bar is hidden."
-                lockscreenVisibility = Notification.VISIBILITY_SECRET
             },
         )
         val text = (listOf(card.prompt) + card.facts.map { (label, value) -> "$label: $value" }).filter { it.isNotEmpty() }.joinToString("\n")
@@ -83,7 +85,9 @@ internal class ApprovalNotice(private val context: Context, private val isPanelH
                 .setStyle(NotificationCompat.BigTextStyle().bigText(text))
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setCategory(NotificationCompat.CATEGORY_REMINDER)
-                .setVisibility(NotificationCompat.VISIBILITY_SECRET)
+                // While the screen is shared, as in every live session, Android 15 hides the text of all others.
+                // [follow] takes it away when the phone is locked.
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setOngoing(true)
         for (action in card.actions) {
             when (action) {
@@ -125,6 +129,7 @@ internal class ApprovalNotice(private val context: Context, private val isPanelH
         const val CHANNEL_ID = "droiddive_questions"
         const val NOTIFICATION_ID = 4202
         const val CHECK_MS = 700L
+        const val LOCK_CHECK_MS = 500L
         const val REMOVAL_MS = 1_200L
 
         // Two different codes: the extras alone do not make two PendingIntents different.
