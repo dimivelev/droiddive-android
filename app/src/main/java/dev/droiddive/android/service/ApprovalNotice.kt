@@ -77,11 +77,13 @@ internal class ApprovalNotice(private val context: Context, private val isPanelH
             },
         )
         val text = (listOf(card.prompt) + card.facts.map { (label, value) -> "$label: $value" }).filter { it.isNotEmpty() }.joinToString("\n")
+        // One line is all that is visible at first, so it starts with what matters most: the text, then the button.
+        val short = card.facts.reversed().joinToString(" · ") { (_, value) -> value.replace('\n', ' ') }.ifEmpty { card.prompt }
         val builder =
             NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_droiddive)
                 .setContentTitle(card.title)
-                .setContentText(text)
+                .setContentText(short)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(text))
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setCategory(NotificationCompat.CATEGORY_REMINDER)

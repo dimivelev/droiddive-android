@@ -1,6 +1,5 @@
 package dev.droiddive.android.evals
 
-import androidx.test.uiautomator.By
 import dev.droiddive.android.device.PhoneRule
 import dev.droiddive.android.overlay.CardPressGuard
 import dev.droiddive.android.service.AgentForegroundService
@@ -30,7 +29,7 @@ fun play(phone: PhoneRule, task: EvalTask): Ending {
                     approvals++
                     // Earlier presses are ignored on purpose.
                     Thread.sleep(CardPressGuard.ARM_DELAY_MS + 300)
-                    phone.find(By.text(if (task.approves) "Allow" else "Don't allow")).click()
+                    phone.press(if (task.approves) "Allow" else "Don't allow")
                 }
                 RequestKind.QUESTION -> {
                     questions++

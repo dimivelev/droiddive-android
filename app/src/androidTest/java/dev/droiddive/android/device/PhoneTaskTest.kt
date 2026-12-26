@@ -113,7 +113,7 @@ class PhoneTaskTest {
         phone.goLive()
         phone.startTask("Send the report in Dive Lab")
         waitForCard()
-        phone.find(By.text("Allow")).click()
+        phone.press("Allow")
 
         val end = phone.waitForEnd()
         assertEquals(end.toString(), TaskPhase.COMPLETED, end.phase)
@@ -140,7 +140,7 @@ class PhoneTaskTest {
         // It leaves the screen after a few seconds, too early for the picture of a failed test.
         phone.savePicture("approval-notification")
         assertFalse("The bar is not hidden, so this tests nothing", phone.device.hasObject(By.text("Stop task").pkg(phone.context.packageName)))
-        phone.find(By.text("Allow")).click()
+        phone.press("Allow")
 
         val end = phone.waitForEnd()
         assertEquals(end.toString(), TaskPhase.COMPLETED, end.phase)
@@ -179,7 +179,7 @@ class PhoneTaskTest {
         phone.goLive()
         phone.startTask("Send the report in Dive Lab")
         waitForCard()
-        phone.find(By.text("Don't allow")).click()
+        phone.press("Don't allow")
 
         assertEquals(TaskPhase.FAILED, phone.waitForEnd().phase)
         assertTrue(phone.labShows("Reports sent: 0"))
