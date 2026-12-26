@@ -1,0 +1,198 @@
+package dev.droiddive.android.device
+
+import android.graphics.BitmapFactory
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.uiautomator.By
+import dev.droiddive.android.overlay.CardPressGuard
+import dev.droiddive.android.service.AgentForegroundService
+import dev.droiddive.android.task.TaskPhase
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+/**
+ * The whole app on a real Android system: screen, service, floating bar, accessibility service and
+ * network code. Only the two models are fake, so every run makes the same decisions. Results are
+ * read from the screen of the app that was operated.
+ */
+@RunWith(AndroidJUnit4::class)
+class PhoneTaskTest {
+    @get:Rule
+    val phone = PhoneRule()
+
+    /** Opens Dive Lab first, then does what [inLab] says. */
+    private fun script(inLab: (ModelView) -> ModelCall) {
+        phone.model.decide = { view -> if (view.app == phone.labPackage) inLab(view) else call("open_app", "name" to "Dive Lab") }
+    }
+
+    private fun done(evidence: String) = call("finish", "status" to "done", "summary" to "It worked", "evidence" to evidence)
+
+    private fun greet(view: ModelView, name: String): ModelCall =
+        when {
+            view.shows("Hello, $name") -> done("Hello, $name")
+            view.shows(name) -> call("tap", "element" to view.id("Say hello")!!)
+            else -> call("type", "element" to view.textField()!!, "text" to name, "mode" to "replace")
+        }
+
+    private fun sendReport(view: ModelView): ModelCall =
+        when {
+            view.shows("Reports sent: 1") -> done("Reports sent: 1")
+            "did not approve" in view.text -> call("finish", "status" to "failed", "summary" to "Not approved", "evidence" to "")
+            else -> call("tap", "element" to view.id("Send report")!!)
+        }
+
+    private fun waitForCard() {
+        phone.waitUntil("the task asks for approval") { phone.task?.phase == TaskPhase.WAITING_CONFIRMATION }
+        phone.find(By.text("Allow this action?"))
+        assertTrue("Nothing may be sent before the user agrees", phone.labShows("Reports sent: 0"))
+        // Earlier presses are ignored on purpose.
+        Thread.sleep(CardPressGuard.ARM_DELAY_MS + 300)
+    }
+
+    @Test
+    fun typedTaskOpensAnAppTypesAndTaps() {
+        phone.setUpTaskModel()
+        script { greet(it, "Ada") }
+        phone.goLive()
+
+        phone.typeTask("Say hello to Ada in Dive Lab")
+
+        val end = phone.waitForEnd()
+        assertEquals(end.toString(), TaskPhase.COMPLETED, end.phase)
+        assertTrue("The result was not verified on the screen", end.verified)
+        assertTrue(phone.labShows("Hello, Ada"))
+
+        val inLab = phone.model.views.filter { it.app == phone.labPackage }
+        for (view in inLab) {
+            val picture = assertNotNullPicture(view)
+            assertTrue("The picture is ${picture.first}x${picture.second}", picture.second > picture.first && picture.first > 200)
+            assertFalse("DroidDive's own bar must not be listed", view.shows("Stop task"))
+        }
+        assertFalse("Gemini must not see the screen", phone.gemini.gotPictures())
+    }
+
+    private fun assertNotNullPicture(view: ModelView): Pair<Int, Int> {
+        assertNotNull("The task model got no picture", view.jpeg)
+        val bitmap = BitmapFactory.decodeByteArray(view.jpeg, 0, view.jpeg!!.size)
+        assertNotNull("The picture cannot be read", bitmap)
+        val colors = (0 until 400).map { bitmap.getPixel(bitmap.width * (it % 20) / 20, bitmap.height * (it / 20) / 20) }.toSet()
+        assertTrue("The picture is empty", colors.size > 1)
+        return bitmap.width to bitmap.height
+    }
+
+    @Test
+    fun scrollsToSomethingFurtherDown() {
+        phone.setUpTaskModel()
+        script { view ->
+            when {
+                view.shows("Chosen: Fish 40") -> done("Chosen: Fish 40")
+                view.shows("Fish 40") -> call("tap", "element" to view.id("Fish 40")!!)
+                view.shows("Fish list") -> call("tap", "element" to view.id("Fish list")!!)
+                else -> call("scroll", "direction" to "down")
+            }
+        }
+        phone.goLive()
+        phone.startTask("Choose fish 40 in Dive Lab")
+
+        val end = phone.waitForEnd()
+        assertEquals(end.toString(), TaskPhase.COMPLETED, end.phase)
+        assertTrue(phone.labShows("Chosen: Fish 40"))
+    }
+
+    @Test
+    fun sendsOnlyAfterTheUserAllowsIt() {
+        phone.setUpTaskModel()
+        script(::sendReport)
+        phone.goLive()
+        phone.startTask("Send the report in Dive Lab")
+        waitForCard()
+        phone.find(By.text("Allow")).click()
+
+        val end = phone.waitForEnd()
+        assertEquals(end.toString(), TaskPhase.COMPLETED, end.phase)
+        assertTrue(phone.labShows("Reports sent: 1"))
+    }
+
+    @Test
+    fun sendsNothingWhenTheUserSaysNo() {
+        phone.setUpTaskModel()
+        script(::sendReport)
+        phone.goLive()
+        phone.startTask("Send the report in Dive Lab")
+        waitForCard()
+        phone.find(By.text("Don't allow")).click()
+
+        assertEquals(TaskPhase.FAILED, phone.waitForEnd().phase)
+        assertTrue(phone.labShows("Reports sent: 0"))
+    }
+
+    @Test
+    fun stopOnTheFloatingBarEndsTheTaskAndALateAnswerDoesNothing() {
+        phone.setUpTaskModel()
+        val asked = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        script { view ->
+            asked.countDown()
+            release.await(15, TimeUnit.SECONDS)
+            call("tap", "element" to view.id("Say hello")!!)
+        }
+        phone.goLive()
+        phone.startTask("Say hello in Dive Lab")
+        try {
+            assertTrue("The task never reached Dive Lab", asked.await(30, TimeUnit.SECONDS))
+            phone.find(By.text("Stop task")).click()
+            phone.waitUntil("the task stopped", timeoutMs = 3_000) { phone.task?.phase == TaskPhase.STOPPED }
+        } finally {
+            release.countDown()
+        }
+        // Time in which a tap that was wrongly let through would show.
+        Thread.sleep(2_000)
+        assertTrue(phone.labShows("No greeting yet"))
+    }
+
+    @Test
+    fun aRefusedKeyIsExplainedAndNothingIsDone() {
+        phone.setUpTaskModel()
+        phone.model.error = 401
+        phone.goLive()
+        phone.startTask("Say hello in Dive Lab")
+
+        val end = phone.waitForEnd()
+        assertEquals(TaskPhase.FAILED, end.phase)
+        assertTrue(end.status, "did not accept the key" in end.status)
+    }
+
+    @Test
+    fun geminiHandsATaskOverAndHearsTheResult() {
+        phone.setUpTaskModel()
+        script { greet(it, "Ada") }
+        phone.gemini.onUserText = { call("start_task", "goal" to "Say hello to Ada in Dive Lab", "mode" to "act") }
+        phone.goLive()
+        assertEquals(
+            setOf("start_task", "update_task", "respond_confirmation", "get_task_status", "stop_task", "open_app", "press_key"),
+            phone.gemini.toolNames().toSet(),
+        )
+        AgentForegroundService.sendText(phone.context, "Please say hello to Ada in Dive Lab")
+
+        val end = phone.waitForEnd()
+        assertEquals(end.toString(), TaskPhase.COMPLETED, end.phase)
+        assertTrue(phone.labShows("Hello, Ada"))
+        phone.waitUntil("Gemini hears the result") { phone.gemini.gotText("Final event: the task ${end.taskId} is completed") }
+        assertFalse("Gemini must not see the screen", phone.gemini.gotPictures())
+    }
+
+    @Test
+    fun withoutATaskModelGeminiSeesTheScreenItself() {
+        phone.goLive()
+        assertTrue("tap" in phone.gemini.toolNames())
+        assertFalse(phone.state.taskModel)
+        phone.device.pressHome()
+        phone.waitUntil("Gemini gets a picture") { phone.gemini.gotPictures() }
+    }
+}

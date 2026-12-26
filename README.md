@@ -184,7 +184,7 @@ app/src/main/
 app/src/test/java/dev/droiddive/android/   JVM JUnit4 tests (13 suites, 257 tests: protocol, tools, prompt,
                                            safety, settings, EchoGuard, TapSnapper, CaptureGeometry, runtime, ink, …)
 docs/                                      product, technical, architecture, brand, security, quality, team
-tools/                                     mock_live_server.py, fixtures/, verify.sh, build_apk.sh, emulator_smoke.sh
+tools/                                     mock_live_server.py, fixtures/, verify.sh, build_apk.sh
 ```
 
 Common commands:
