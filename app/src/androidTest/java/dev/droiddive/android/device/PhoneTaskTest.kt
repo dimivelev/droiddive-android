@@ -1,5 +1,6 @@
 package dev.droiddive.android.device
 
+import android.content.Intent
 import android.graphics.BitmapFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
@@ -50,7 +51,7 @@ class PhoneTaskTest {
 
     private fun waitForCard() {
         phone.waitUntil("the task asks for approval") { phone.task?.phase == TaskPhase.WAITING_CONFIRMATION }
-        phone.find(By.text("Allow this action?"))
+        phone.find(By.text(QUESTION))
         assertTrue("Nothing may be sent before the user agrees", phone.labShows("Reports sent: 0"))
         // Earlier presses are ignored on purpose.
         Thread.sleep(CardPressGuard.ARM_DELAY_MS + 300)
@@ -113,7 +114,7 @@ class PhoneTaskTest {
         phone.goLive()
         phone.startTask("Send the report in Dive Lab")
         waitForCard()
-        phone.press("Allow")
+        phone.answerCard(yes = true)
 
         val end = phone.waitForEnd()
         assertEquals(end.toString(), TaskPhase.COMPLETED, end.phase)
@@ -140,12 +141,12 @@ class PhoneTaskTest {
         // It leaves the screen after a few seconds, too early for the picture of a failed test.
         phone.savePicture("approval-notification")
         assertFalse("The bar is not hidden, so this tests nothing", phone.device.hasObject(By.text("Stop task").pkg(phone.context.packageName)))
-        phone.press("Allow")
+        phone.answerCard(yes = true)
 
         val end = phone.waitForEnd()
         assertEquals(end.toString(), TaskPhase.COMPLETED, end.phase)
         assertTrue(phone.labShows("Reports sent: 1"))
-        assertFalse("The notification stayed", phone.device.hasObject(By.text("Allow this action?")))
+        assertFalse("The notification stayed", phone.device.hasObject(By.text(QUESTION)))
     }
 
     @Test
@@ -179,7 +180,7 @@ class PhoneTaskTest {
         phone.goLive()
         phone.startTask("Send the report in Dive Lab")
         waitForCard()
-        phone.press("Don't allow")
+        phone.answerCard(yes = false)
 
         assertEquals(TaskPhase.FAILED, phone.waitForEnd().phase)
         assertTrue(phone.labShows("Reports sent: 0"))
@@ -247,5 +248,52 @@ class PhoneTaskTest {
         assertFalse(phone.state.taskModel)
         phone.device.pressHome()
         phone.waitUntil("Gemini gets a picture") { phone.gemini.gotPictures() }
+    }
+
+    /** The other tests run without animations. Here the card has to grow, turn with the phone and still take the answer. */
+    @Test
+    fun theCardStaysUsableWithAnimationsAndAfterTurningThePhone() {
+        val before = phone.shell("settings get global animator_duration_scale").trim()
+        phone.shell("settings put global animator_duration_scale 1")
+        try {
+            phone.setUpTaskModel()
+            script(::sendReport)
+            phone.goLive()
+            phone.startTask("Send the report in Dive Lab")
+            waitForCard()
+            phone.savePicture("card-over-app")
+
+            phone.device.setOrientationLeft()
+            phone.find(By.text(QUESTION))
+            Thread.sleep(CardPressGuard.ARM_DELAY_MS + 1_000)
+            phone.savePicture("card-over-app-sideways")
+            phone.answerCard(yes = false)
+
+            assertEquals(TaskPhase.FAILED, phone.waitForEnd().phase)
+        } finally {
+            phone.device.setOrientationNatural()
+            phone.device.unfreezeRotation()
+            if (before == "null") phone.shell("settings delete global animator_duration_scale") else phone.shell("settings put global animator_duration_scale $before")
+        }
+    }
+
+    @Test
+    fun theAppBelowTheBarStillTakesTheUsersTaps() {
+        phone.setUpTaskModel()
+        phone.goLive()
+        phone.context.startActivity(
+            Intent().setClassName(phone.labPackage, DiveLabActivity::class.java.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        phone.find(By.pkg(phone.labPackage).text("Send report"))
+        // The bar moves into place first.
+        Thread.sleep(1_000)
+        phone.savePicture("bar-over-app")
+        phone.find(By.pkg(phone.labPackage).text("Send report")).click()
+        phone.waitUntil("Dive Lab got the tap") { phone.labShows("Reports sent: 1") }
+    }
+
+    private companion object {
+        /** The names of the button and the app, as Dive Lab shows them. */
+        const val QUESTION = "Tap Send report in Dive Lab?"
     }
 }

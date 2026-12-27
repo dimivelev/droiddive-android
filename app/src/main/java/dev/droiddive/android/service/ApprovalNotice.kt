@@ -14,12 +14,13 @@ import dev.droiddive.android.control.ActionGate
 import dev.droiddive.android.overlay.CardAction
 import dev.droiddive.android.overlay.CardPressGuard
 import dev.droiddive.android.overlay.TaskCard
+import dev.droiddive.android.overlay.timeText
 import dev.droiddive.android.runtime.AgentUiState
 import dev.droiddive.android.runtime.isActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.map
 
 /**
@@ -37,7 +38,8 @@ internal class ApprovalNotice(private val context: Context, private val isPanelH
     suspend fun follow(states: Flow<AgentUiState>) {
         states
             .map { state -> state.task?.takeIf { it.isActive() }?.pending ?: state.directRequest }
-            .distinctUntilChanged()
+            // The start of the time to answer changes the request, but not what is shown here.
+            .distinctUntilChangedBy { it?.id }
             .collectLatest { request ->
                 hide()
                 if (request == null) return@collectLatest
@@ -76,13 +78,19 @@ internal class ApprovalNotice(private val context: Context, private val isPanelH
                 description = "Asks for your approval where DroidDive's floating bar is hidden."
             },
         )
-        val text = (listOf(card.prompt) + card.facts.map { (label, value) -> "$label: $value" }).filter { it.isNotEmpty() }.joinToString("\n")
+        val lines = listOfNotNull(card.source?.let { card.title }) + card.facts.map { (label, value) -> "$label: $value" }
+        val text = (lines + card.explanation + timeText(null, card.silence)).filter { it.isNotEmpty() }.joinToString("\n")
         // One line is all that is visible at first, so it starts with what matters most: the text, then the button.
-        val short = card.facts.reversed().joinToString(" · ") { (_, value) -> value.replace('\n', ' ') }.ifEmpty { card.prompt }
+        val short =
+            if (card.source != null) {
+                card.title
+            } else {
+                card.facts.reversed().joinToString(" · ") { (_, value) -> value.replace('\n', ' ') }.ifEmpty { card.explanation }
+            }
         val builder =
             NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_droiddive)
-                .setContentTitle(card.title)
+                .setContentTitle(card.source ?: card.title)
                 .setContentText(short)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(text))
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -92,12 +100,13 @@ internal class ApprovalNotice(private val context: Context, private val isPanelH
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setOngoing(true)
         for (action in card.actions) {
-            when (action) {
-                CardAction.REJECT -> builder.addAction(0, "Don't allow", respond(card.requestId, REQUEST_NO, approved = false))
-                CardAction.APPROVE -> builder.addAction(0, "Allow", respond(card.requestId, REQUEST_YES, approved = true))
-                CardAction.DONE -> builder.addAction(0, "Done", respond(card.requestId, REQUEST_YES, approved = true))
-                CardAction.OPEN_APP -> builder.addAction(0, "Open app to answer", openApp())
-            }
+            val intent =
+                when (action) {
+                    CardAction.REJECT -> respond(card.requestId, REQUEST_NO, approved = false)
+                    CardAction.APPROVE, CardAction.DONE -> respond(card.requestId, REQUEST_YES, approved = true)
+                    CardAction.OPEN_APP -> openApp()
+                }
+            builder.addAction(0, card.label(action), intent)
         }
         shown = true
         guard.onShown(card.requestId)

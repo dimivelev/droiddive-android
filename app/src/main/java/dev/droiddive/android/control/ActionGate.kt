@@ -3,6 +3,7 @@ package dev.droiddive.android.control
 import dev.droiddive.android.control.SafetyPolicy.Decision
 import dev.droiddive.android.task.PendingRequest
 import dev.droiddive.android.task.RequestKind
+import dev.droiddive.android.task.RequestedAction
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -68,6 +69,7 @@ class ActionGate(
     private val confirmDirect: suspend (PendingRequest) -> Boolean,
     /** The user's own words in the voice session, spoken or typed; never a model's. */
     private val userText: () -> String = { "" },
+    private val nowMs: () -> Long = { System.nanoTime() / 1_000_000L },
 ) : ScreenController {
     private val handOffLock = HandOffLock()
     private val oneAtATime = Mutex()
@@ -179,9 +181,9 @@ class ActionGate(
 
     private suspend fun decide(action: PhoneAction, permit: ActionPermit): Verdict {
         when (action) {
-            is PhoneAction.OpenApp -> return verdict(Decision.Allow, permit, null, target = action.query, text = null)
+            is PhoneAction.OpenApp -> return verdict(action, Decision.Allow, permit, null, target = action.query, text = null)
             is PhoneAction.OpenUrl ->
-                return verdict(safety.checkUrl(action.url, ownWords(permit)), permit, null, target = action.url, text = null)
+                return verdict(action, safety.checkUrl(action.url, ownWords(permit)), permit, null, target = action.url, text = null)
             else -> Unit
         }
         val facts = reader.read() ?: refuse("ACCESSIBILITY_OFF", AndroidScreenController.MSG_ACCESSIBILITY_DISABLED)
@@ -216,7 +218,7 @@ class ActionGate(
             fun Basis.place() = copy(text = null, context = null)
             if (then?.place() != target.basis.place()) throw Refusal(changed())
         }
-        return verdict(rule(action, facts, target, ownWords(permit)), permit, target, target.label, target.basis.text)
+        return verdict(action, rule(action, facts, target, ownWords(permit)), permit, target, target.label, target.basis.text)
     }
 
     private fun rule(action: PhoneAction, facts: ScreenFacts, target: Target, userText: String): Decision {
@@ -273,7 +275,14 @@ class ActionGate(
         context = target.basis.context,
     )
 
-    private fun verdict(decision: Decision, permit: ActionPermit, about: Target?, target: String?, text: String?): Verdict {
+    private fun verdict(
+        action: PhoneAction,
+        decision: Decision,
+        permit: ActionPermit,
+        about: Target?,
+        target: String?,
+        text: String?,
+    ): Verdict {
         val reason = when (decision) {
             is Decision.Confirm -> decision.reason
             is Decision.Allow -> if (permit.needsConfirmation) "DroidDive wants your approval for this step." else return Verdict.Go(about)
@@ -287,8 +296,9 @@ class ActionGate(
             kind = RequestKind.CONFIRMATION,
             prompt = reason,
             app = about?.basis?.packageName?.let(reader::appName),
-            target = UiTree.capLabel(target, MAX_CARD_CHARS).ifBlank { "a button without a label" },
+            target = UiTree.capLabel(target, MAX_CARD_CHARS).ifBlank { PendingRequest.NO_LABEL },
             text = text?.let { UiTree.capLabel(it, MAX_CARD_CHARS) }?.ifBlank { null },
+            action = requested(action),
         )
         return Verdict.Ask(about, request)
     }
@@ -532,7 +542,10 @@ class ActionGate(
         val permit = ActionPermit(
             isCurrent = { !isTaskActive() },
             typedText = { "" },
-            confirm = { request -> withTimeoutOrNull(CARD_TIMEOUT_MS) { confirmDirect(request) } ?: false },
+            confirm = { request ->
+                val shown = request.copy(answerByMs = nowMs() + CARD_TIMEOUT_MS)
+                withTimeoutOrNull(CARD_TIMEOUT_MS) { confirmDirect(shown) } ?: false
+            },
         )
         return perform(action, permit).result
     }
@@ -601,6 +614,25 @@ class ActionGate(
     private fun failure(code: String, message: String, mayHaveRun: Boolean = false): ToolResult {
         val data = buildJsonObject { put("error_code", code) }
         return ToolResult.failure(message, if (mayHaveRun) JsonObject(data + ("may_have_executed" to JsonPrimitive(true))) else data)
+    }
+
+    /** What the card says the app will do. */
+    private fun requested(action: PhoneAction): RequestedAction = when (action) {
+        is PhoneAction.Tap, is PhoneAction.TapText -> RequestedAction.TAP
+        is PhoneAction.TapElement -> if (action.longPress) RequestedAction.LONG_PRESS else RequestedAction.TAP
+        is PhoneAction.LongPress -> RequestedAction.LONG_PRESS
+        is PhoneAction.Swipe -> RequestedAction.SWIPE
+        is PhoneAction.Scroll -> RequestedAction.SCROLL
+        is PhoneAction.Type -> if (action.submit) RequestedAction.TYPE_AND_ENTER else RequestedAction.TYPE
+        is PhoneAction.PressKey ->
+            when (action.key.trim().lowercase(Locale.ROOT)) {
+                in ENTER_KEYS -> RequestedAction.PRESS_ENTER
+                "back" -> RequestedAction.PRESS_BACK
+                "home" -> RequestedAction.PRESS_HOME
+                else -> RequestedAction.PRESS_KEY
+            }
+        is PhoneAction.OpenApp -> RequestedAction.OPEN_APP
+        is PhoneAction.OpenUrl -> RequestedAction.OPEN_LINK
     }
 
     /** Action names as [SafetyPolicy] puts them in its messages. */

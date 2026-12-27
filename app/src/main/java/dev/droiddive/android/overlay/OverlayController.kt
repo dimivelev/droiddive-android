@@ -1,8 +1,10 @@
 package dev.droiddive.android.overlay
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.Resources
 import android.graphics.PixelFormat
+import android.graphics.PointF
 import android.hardware.input.InputManager
 import android.os.Build
 import android.os.Handler
@@ -33,8 +35,8 @@ import java.util.concurrent.TimeUnit
  *    non-touchable, non-focusable canvas that draws annotations and tap ripples. Its window alpha
  *    is capped at **0.79** (Android 12+ blocks touch pass-through for non-touchable overlay windows
  *    with alpha > 0.8), so ink paints are deliberately bright and high-contrast.
- * 2. **HUD** ([showHud]): compact interactive pill window (`WRAP_CONTENT`), draggable within the
- *    system-bar / cutout safe area, always offering Mute, App, Expand and Stop.
+ * 2. **HUD** ([showHud]): the floating bar, a `WRAP_CONTENT` window that [HudOverlayView] places
+ *    within the system-bar / cutout safe area. It never takes the keyboard.
  *
  * Threading: every public method may be called from any thread. Window operations run on the main
  * thread, executed synchronously (posted + `CountDownLatch`, executed inline when already on main)
@@ -92,8 +94,6 @@ class OverlayController(
         /** Time until a new image without the HUD has replaced any older one. */
         private const val HUD_SECURE_SETTLE_MS = 300L
 
-        private const val HUD_WIDTH_DP = 336f
-        private const val HUD_TOP_OFFSET_DP = 72f
         private const val SCREEN_BOUNDS_TTL_MS = 500L
         private const val MAX_MAIN_WAIT_MS = 2000L
     }
@@ -102,10 +102,7 @@ class OverlayController(
     private val windowContext: Context = createOverlayContext(appContext)
     private val windowManager: WindowManager = windowContext.getSystemService(WindowManager::class.java)
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val density: Float = appContext.resources.displayMetrics.density
     private val captureGate = Mutex()
-
-    private fun dpInt(value: Float): Int = (value * density + 0.5f).toInt()
 
     // ---- Main-thread state ----
     private var destroyed: Boolean = false
@@ -117,12 +114,6 @@ class OverlayController(
     private var hudParams: WindowManager.LayoutParams? = null
     private var hudAdded: Boolean = false
     private var tempHiddenHud: Boolean = false
-    private var hudX: Int = 0
-    private var hudY: Int = 0
-    private var hudWidth: Int = 0
-    private var hudHeight: Int = 0
-    private var hudHasPosition: Boolean = false
-    private var hudUserMoved: Boolean = false
 
     private var inkView: InkOverlayView? = null
     private var inkParams: WindowManager.LayoutParams? = null
@@ -153,43 +144,17 @@ class OverlayController(
     }
 
     private val hudHost = object : HudWindowHost {
-        override fun screenBounds(): OverlayScreenBounds = screenBounds()
+        override fun screenBounds(fresh: Boolean): OverlayScreenBounds = this@OverlayController.screenBounds(fresh)
 
-        override fun hudX(): Int = hudX
-
-        override fun hudY(): Int = hudY
-
-        override fun moveHudTo(x: Int, y: Int) {
-            if (destroyed || !hudAdded) return
-            val bounds = screenBounds()
-            val (clampedX, clampedY) = clampHudPosition(x, y, bounds)
-            if (clampedX == hudX && clampedY == hudY) return
-            hudX = clampedX
-            hudY = clampedY
-            hudUserMoved = true
+        override fun place(place: BarPlace) {
             val params = hudParams ?: return
-            params.x = clampedX
-            params.y = clampedY
+            if (destroyed || !hudAdded || !params.moveTo(place)) return
             try {
                 windowManager.updateViewLayout(hudView, params)
             } catch (_: IllegalArgumentException) {
                 // View was detached concurrently; next show will re-add it.
             } catch (_: SecurityException) {
                 overlayAllowed = false
-            }
-        }
-
-        override fun onHudSizeChanged(width: Int, height: Int) {
-            if (destroyed) return
-            mainHandler.post {
-                if (!destroyed && hudAdded) handleHudSizeChanged(width, height)
-            }
-        }
-
-        override fun onHudConfigurationChanged() {
-            if (destroyed) return
-            mainHandler.post {
-                if (!destroyed && hudAdded) handleHudConfigurationChanged()
             }
         }
     }
@@ -507,7 +472,7 @@ class OverlayController(
         if (hudAdded) {
             if (!tempHiddenHud && view.visibility != View.VISIBLE) {
                 view.visibility = View.VISIBLE
-                clampAndApplyHudPosition()
+                view.checkScreen(fresh = true)
             }
             view.render(cachedState)
             return
@@ -516,8 +481,8 @@ class OverlayController(
             hudShown = false
             return
         }
-        val bounds = screenBounds(forceRefresh = true)
-        val params = buildHudParams(bounds)
+        view.checkScreen(fresh = true)
+        val params = buildHudParams(view.place)
         try {
             windowManager.addView(view, params)
         } catch (error: WindowManager.BadTokenException) {
@@ -535,106 +500,11 @@ class OverlayController(
         }
         hudParams = params
         hudAdded = true
-        hudWidth = 0
-        hudHeight = 0
-        hudX = params.x
-        hudY = params.y
         view.visibility = if (tempHiddenHud) View.INVISIBLE else View.VISIBLE
         view.render(cachedState)
-        // Initial centering / clamping happens once the view has been measured.
-        view.post { if (!destroyed && hudAdded) handleHudSizeChanged(view.width, view.height) }
     }
 
-    private fun handleHudSizeChanged(width: Int, height: Int) {
-        if (!hudAdded) return
-        val view = hudView ?: return
-        val measuredW = if (width > 0) width else view.width
-        val measuredH = if (height > 0) height else view.height
-        if (measuredW <= 0 || measuredH <= 0) return
-        hudWidth = measuredW
-        hudHeight = measuredH
-        val bounds = screenBounds()
-        val params = hudParams ?: return
-        if (!hudHasPosition) {
-            hudHasPosition = true
-            hudX = bounds.left + ((bounds.usableWidth - measuredW) / 2).coerceAtLeast(0)
-            hudY = bounds.top + dpInt(HUD_TOP_OFFSET_DP)
-        }
-        val (clampedX, clampedY) = clampHudPosition(hudX, hudY, bounds)
-        hudX = clampedX
-        hudY = clampedY
-        if (params.x != clampedX || params.y != clampedY) {
-            params.x = clampedX
-            params.y = clampedY
-            try {
-                windowManager.updateViewLayout(view, params)
-            } catch (_: IllegalArgumentException) {
-            } catch (_: SecurityException) {
-                overlayAllowed = false
-            }
-        }
-    }
-
-    private fun handleHudConfigurationChanged() {
-        val bounds = screenBounds(forceRefresh = true)
-        val params = hudParams ?: return
-        val view = hudView ?: return
-        val w = if (hudWidth > 0) hudWidth else dpInt(HUD_WIDTH_DP)
-        val h = if (hudHeight > 0) hudHeight else dpInt(56f)
-        var targetX = hudX
-        var targetY = hudY
-        if (!hudHasPosition || !hudUserMoved) {
-            // Never dragged: keep the HUD top-centered on the new orientation.
-            hudHasPosition = true
-            targetX = bounds.left + ((bounds.usableWidth - w) / 2).coerceAtLeast(0)
-            targetY = bounds.top + dpInt(HUD_TOP_OFFSET_DP)
-        }
-        val (clampedX, clampedY) = clampHudPosition(targetX, targetY, bounds)
-        hudX = clampedX
-        hudY = clampedY
-        if (params.x != clampedX || params.y != clampedY) {
-            params.x = clampedX
-            params.y = clampedY
-            try {
-                windowManager.updateViewLayout(view, params)
-            } catch (_: IllegalArgumentException) {
-            } catch (_: SecurityException) {
-                overlayAllowed = false
-            }
-        }
-    }
-
-    private fun clampAndApplyHudPosition() {
-        if (!hudAdded) return
-        val view = hudView ?: return
-        val params = hudParams ?: return
-        val bounds = screenBounds()
-        val (clampedX, clampedY) = clampHudPosition(hudX, hudY, bounds)
-        hudX = clampedX
-        hudY = clampedY
-        if (params.x != clampedX || params.y != clampedY) {
-            params.x = clampedX
-            params.y = clampedY
-            try {
-                windowManager.updateViewLayout(view, params)
-            } catch (_: IllegalArgumentException) {
-            } catch (_: SecurityException) {
-                overlayAllowed = false
-            }
-        }
-    }
-
-    private fun clampHudPosition(x: Int, y: Int, bounds: OverlayScreenBounds): Pair<Int, Int> {
-        val w = if (hudWidth > 0) hudWidth else dpInt(HUD_WIDTH_DP)
-        val h = if (hudHeight > 0) hudHeight else dpInt(56f)
-        val minX = bounds.left
-        val maxX = maxOf(minX, bounds.width - bounds.right - w)
-        val minY = bounds.top
-        val maxY = maxOf(minY, bounds.height - bounds.bottom - h)
-        return x.coerceIn(minX, maxX) to y.coerceIn(minY, maxY)
-    }
-
-    private fun buildHudParams(bounds: OverlayScreenBounds): WindowManager.LayoutParams {
+    private fun buildHudParams(place: BarPlace): WindowManager.LayoutParams {
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -645,19 +515,34 @@ class OverlayController(
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT,
         )
-        params.gravity = Gravity.TOP or Gravity.START
         applyCutoutMode(params)
         if (hudSecureSinceMs != null) params.flags = params.flags or WindowManager.LayoutParams.FLAG_SECURE
         params.title = "DroidDive HUD"
         params.alpha = 1f
-        if (hudHasPosition) {
-            params.x = hudX
-            params.y = hudY
-        } else {
-            params.x = bounds.left + ((bounds.usableWidth - dpInt(HUD_WIDTH_DP)) / 2).coerceAtLeast(0)
-            params.y = bounds.top + dpInt(HUD_TOP_OFFSET_DP)
-        }
+        // Places count from the edges of the whole screen, at the top and at the bottom.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) params.fitInsetsTypes = 0
+        params.moveTo(place)
         return params
+    }
+
+    /** Returns false if the window is there already. */
+    @SuppressLint("RtlHardcoded")
+    private fun WindowManager.LayoutParams.moveTo(place: BarPlace): Boolean {
+        val edges = (if (place.fromBottom) Gravity.BOTTOM else Gravity.TOP) or Gravity.LEFT
+        if (x == place.x && y == place.y && gravity == edges) return false
+        x = place.x
+        y = place.y
+        gravity = edges
+        return true
+    }
+
+    /** Where drawings start from, in screen pixels. */
+    private fun stoneOnScreen(): PointF? {
+        val view = hudView ?: return null
+        if (!hudAdded || !hudShown || view.visibility != View.VISIBLE) return null
+        val stone = view.signalCenterInWindow() ?: return null
+        val window = IntArray(2).also(view::getLocationOnScreen)
+        return PointF(window[0] + stone.x, window[1] + stone.y)
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -667,6 +552,7 @@ class OverlayController(
     private fun ensureInkView(): InkOverlayView {
         inkView?.let { return it }
         val view = InkOverlayView(windowContext)
+        view.stoneSource = ::stoneOnScreen
         inkView = view
         return view
     }
@@ -755,8 +641,6 @@ class OverlayController(
         hudShown = false
         tempHiddenHud = false
         hudParams = null
-        hudWidth = 0
-        hudHeight = 0
         hView?.visibility = View.VISIBLE
 
         val iView = inkView
@@ -838,13 +722,15 @@ class OverlayController(
                 val insets = metrics.windowInsets.getInsetsIgnoringVisibility(
                     WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
                 )
+                // Android draws a keyboard over the bar, and Stop task must stay in sight.
+                val keyboard = metrics.windowInsets.getInsets(WindowInsets.Type.ime()).bottom
                 OverlayScreenBounds(
                     width = bounds.width(),
                     height = bounds.height(),
                     left = insets.left,
                     top = insets.top,
                     right = insets.right,
-                    bottom = insets.bottom,
+                    bottom = maxOf(insets.bottom, keyboard),
                 )
             } else {
                 val dm = DisplayMetrics()

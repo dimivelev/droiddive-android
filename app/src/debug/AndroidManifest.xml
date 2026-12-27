@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only: a screen that shows every state of the floating bar with made-up data. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <activity
+            android:name="dev.droiddive.android.look.LookActivity"
+            android:exported="true"
+            android:label="DroidDive states"
+            android:taskAffinity="dev.droiddive.android.look"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar">
+            <!-- Below the priority of MainActivity, which stays the app's launch intent. -->
+            <intent-filter android:priority="-1">
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+
+</manifest>

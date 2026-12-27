@@ -825,11 +825,17 @@ class TaskCoordinatorTest {
         val tasks = asking()
         val id = tasks.now.pending!!.id
         advanceTimeBy(30_000)
+        assertNull(tasks.now.pending!!.answerByMs)
         assertFalse(tasks.requestDelivered("other"))
         assertTrue(tasks.requestDelivered(id))
+        runCurrent()
+        val end = currentTime + TaskCoordinator.ANSWER_TIMEOUT_MS
+        assertEquals(end, tasks.now.pending!!.answerByMs)
         advanceTimeBy(40_000)
         // A second report does not start the time again.
         assertTrue(tasks.requestDelivered(id))
+        runCurrent()
+        assertEquals(end, tasks.now.pending!!.answerByMs)
         advanceTimeBy(19_000)
         assertEquals(TaskPhase.WAITING_INPUT, tasks.now.phase)
         advanceTimeBy(2_000)
@@ -842,6 +848,7 @@ class TaskCoordinatorTest {
         val tasks = asking()
         advanceTimeBy(119_000)
         assertEquals(TaskPhase.WAITING_INPUT, tasks.now.phase)
+        assertEquals(120_000L, tasks.now.pending!!.answerByMs)
         advanceTimeBy(2_000)
         assertEquals(TaskPhase.STOPPED, tasks.now.phase)
     }

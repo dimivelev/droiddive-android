@@ -310,7 +310,7 @@ internal class VoiceToolCalls(
             return envelope(item) { error("wrong_tool", "This is a question: use update_task with this request_id.") }
         }
         if (request.kind == RequestKind.DO_IT_YOURSELF) {
-            return envelope(item) { error("card_only", "Only the user can finish this step, by tapping Done on the card.") }
+            return envelope(item) { error("card_only", "Only the user can finish this step, by tapping \"I did it\" on the card.") }
         }
         val heard = events.heardAt(requestId)
         val verdict =

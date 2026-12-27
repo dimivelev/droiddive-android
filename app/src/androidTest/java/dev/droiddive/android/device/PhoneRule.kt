@@ -114,8 +114,14 @@ class PhoneRule : TestWatcher() {
 
     fun find(what: BySelector): UiObject2 = checkNotNull(device.wait(Until.findObject(what), TIMEOUT_MS)) { "Not on the screen: $what" }
 
-    /** Presses [label] on DroidDive's card or on its notification, where Android may write it in capitals. */
-    fun press(label: String) = find(By.text(Pattern.compile(Pattern.quote(label), Pattern.CASE_INSENSITIVE))).click()
+    /**
+     * Answers an approval on DroidDive's card or on its notification, where Android may write the label in
+     * capitals. The label for yes also names the action, such as "Yes, tap Send".
+     */
+    fun answerCard(yes: Boolean) {
+        val label = if (yes) "Yes, .+" else Pattern.quote("No, don’t")
+        find(By.text(Pattern.compile(label, Pattern.CASE_INSENSITIVE))).click()
+    }
 
     /** The real screen of the operated app, not what the app under test believes. */
     fun labShows(text: String): Boolean = device.hasObject(By.pkg(labPackage).text(text))

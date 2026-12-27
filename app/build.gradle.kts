@@ -10,6 +10,10 @@ plugins {
 val releaseVersionName = providers.gradleProperty("droiddive.versionName")
 val releaseVersionCode = providers.gradleProperty("droiddive.versionCode")
 
+// -Pdroiddive.look=<absolute folder> draws every state of the bar and its drawings into PNG files there.
+// The view tests in the same package need the same renderer, so none of them runs without it.
+val lookPictures = providers.gradleProperty("droiddive.look")
+
 // Release signing comes from the environment (docs/BUILD.md). Without it the release APK is unsigned.
 val releaseKeystore = providers.environmentVariable("ANDROID_KEYSTORE_FILE").orNull?.takeIf { it.isNotBlank() }
 
@@ -72,6 +76,25 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = lookPictures.isPresent
+            all { test ->
+                if (lookPictures.isPresent) {
+                    test.systemProperty("droiddive.look", lookPictures.get())
+                    // Draws with the hardware renderer, which clips rounded corners and draws shadows.
+                    test.systemProperty("robolectric.graphicsMode", "NATIVE")
+                    test.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
+                    test.maxHeapSize = "768m"
+                    // The renderer unpacks 190 MB, which may not fit in a /tmp held in memory.
+                    test.systemProperty("java.io.tmpdir", test.temporaryDir.absolutePath)
+                } else {
+                    test.exclude("**/look/*")
+                }
+            }
+        }
+    }
+
     lint {
         abortOnError = false
         warningsAsErrors = false
@@ -110,6 +133,10 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(libs.robolectric) {
+        // 165 MB, and only needed to draw.
+        if (!lookPictures.isPresent) exclude(group = "org.robolectric", module = "nativeruntime-dist-compat")
+    }
 
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)

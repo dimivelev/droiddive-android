@@ -226,4 +226,6 @@ DroidDive's alpha.3 identity replaces the old parachute mark with the **Dive Hel
 
 **Apache License 2.0** — see the [`LICENSE`](LICENSE) file.
 
+The Sofia Sans fonts in the app are under the [SIL Open Font License 1.1](app/src/main/assets/licenses/SofiaSans-OFL.txt); see [`NOTICE`](NOTICE).
+
 Inspired by OpenAI's Skydive for macOS and the open-source Gemini Live and computer-use community, including Freefall, spacedive, and Skydive-Mobile. DroidDive was formerly named Skydive for Android. This is an independent project and is not affiliated with, sponsored by, or endorsed by OpenAI, Google, or those projects.

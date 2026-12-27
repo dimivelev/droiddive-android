@@ -229,7 +229,7 @@ internal class TaskEvents(
                 "$HEADER The task $taskId needs the user's approval for one action, $id. Say now what it is about " +
                     "to do and ask for a clear yes or no. Then use respond_confirmation. $DATA $details"
             RequestKind.DO_IT_YOURSELF ->
-                "$HEADER The task $taskId needs the user to do one step by hand and then tap Done on the card, $id. " +
+                "$HEADER The task $taskId needs the user to do one step by hand and then tap \"I did it\" on the card, $id. " +
                     "Tell the user now. You cannot do or confirm this step. $DATA $details"
         }
     }

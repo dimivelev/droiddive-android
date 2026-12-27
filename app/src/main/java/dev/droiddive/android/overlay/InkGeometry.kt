@@ -1,6 +1,9 @@
 package dev.droiddive.android.overlay
 
+import dev.droiddive.android.ui.design.SpringCurve
 import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
 
 /**
  * Pure geometry and animation math for the ink overlay.
@@ -14,11 +17,40 @@ object InkGeometry {
     /** Maximum value of a normalized coordinate on either axis. */
     const val NORMALIZED_MAX: Float = 1000f
 
-    /** Lifetime of a tap ripple in milliseconds. */
-    const val RIPPLE_DURATION_MS: Long = 650L
+    /** A stone flies from the bar's signal to its mark. */
+    const val FLY_MS: Long = 550L
 
-    /** Lifetime of a long-press ripple in milliseconds (~800ms, then removed). */
-    const val LONG_PRESS_RIPPLE_DURATION_MS: Long = 800L
+    /** After the flight, the line of a mark draws itself. */
+    const val DRAW_MS: Long = 700L
+
+    /** A mark that is cleared shrinks and fades. */
+    const val LEAVE_MS: Long = 220L
+
+    /** After landing, a tap sends out its ring and a long press fills its ring. Then it leaves. */
+    const val TOUCH_MS: Long = 900L
+
+    /** A drawing that could not be shown at once, for example during a screenshot, starts at most this late. */
+    const val MAX_WAIT_MS: Long = 1000L
+
+    /** The dark casing around every line, in dp. */
+    const val CASING_DP: Float = 11f
+
+    /** From the target's edge to the middle of the line, in dp. It leaves the casing clear of the target. */
+    const val OUTSET_DP: Float = 10f
+
+    /** From the tip of a label to the near edge of its pill, in dp. */
+    const val LABEL_POINT_DP: Float = 14f
+
+    private const val BOX_RADIUS_DP = 20f
+    private const val ARROW_GAP_DP = 12f
+    private const val ARROW_MIN_DP = 48f
+    private const val ARROW_HEAD_DP = 27f
+    private const val ARROW_HEAD_RATIO = 0.8f
+    private const val ARROW_BOW = 0.16f
+    private const val LABEL_MARGIN_DP = 6f
+    private const val LABEL_TIP_INSET_DP = 30f
+    private const val SQUEEZE_MS = 120L
+    private const val SWELL_MS = 800L
 
     /** Axis-aligned rectangle in pixels. */
     data class FloatRect(
@@ -42,26 +74,24 @@ object InkGeometry {
         val radiusPx: Float,
     )
 
-    /**
-     * Pixel-space arrow. The shaft runs from `(startX, startY)` to `(shaftEndX, shaftEndY)` so it
-     * stops at the base of the triangular head `(tip, headLeft, headRight)` and never pokes through
-     * the point. `(labelX, labelY)` is the midpoint between tail and tip.
-     */
-    data class ArrowGeometry(
-        val startX: Float,
-        val startY: Float,
-        val tipX: Float,
-        val tipY: Float,
-        val shaftEndX: Float,
-        val shaftEndY: Float,
-        val headLeftX: Float,
-        val headLeftY: Float,
-        val headRightX: Float,
-        val headRightY: Float,
-        val labelX: Float,
-        val labelY: Float,
-        val lengthPx: Float,
+    data class Point(val x: Float, val y: Float)
+
+    /** The middle of the line around a box or circle. The line starts at [start] and runs clockwise. */
+    data class RoundMark(val rect: FloatRect, val radius: Float) {
+        val start: Point get() = Point(rect.left + radius, rect.top)
+    }
+
+    /** A bowed shaft from [start] to [tip] and the two ends of its open head. */
+    data class ArrowMark(
+        val start: Point,
+        val control: Point,
+        val tip: Point,
+        val headLeft: Point,
+        val headRight: Point,
     )
+
+    /** Top left corner of a label's pill, and the point with which it touches its target. */
+    data class LabelPlace(val left: Float, val top: Float, val tip: Point, val above: Boolean)
 
     // ---------------------------------------------------------------------------------------------
     // Normalized coordinates
@@ -131,162 +161,188 @@ object InkGeometry {
         return CircleGeometry(cx, cy, circleRadiusPx(shape.radius, widthPx, heightPx))
     }
 
-    fun arrowGeometry(
-        shape: InkShape.Arrow,
-        widthPx: Int,
-        heightPx: Int,
-        headLengthPx: Float = 22f,
-        headHalfWidthPx: Float = 11f,
-    ): ArrowGeometry = arrowGeometry(
-        shape.x1, shape.y1, shape.x2, shape.y2,
-        widthPx, heightPx, headLengthPx, headHalfWidthPx,
-    )
+    // ---------------------------------------------------------------------------------------------
+    // Marks
+    // ---------------------------------------------------------------------------------------------
 
     /**
-     * Pixel geometry for an arrow. The head length is reduced for short arrows (at most 60% of the
-     * shaft) and the head width scales with it, so the arrowhead is always visible. A degenerate
-     * arrow (tail == tip) returns a zero-length geometry at the clamped tail point.
+     * The line around [target]. It stays outside the target, corners included, except where the target
+     * itself reaches the edge of the screen: there the line stays visible instead.
      */
-    fun arrowGeometry(
-        x1: Float,
-        y1: Float,
-        x2: Float,
-        y2: Float,
-        widthPx: Int,
-        heightPx: Int,
-        headLengthPx: Float = 22f,
-        headHalfWidthPx: Float = 11f,
-    ): ArrowGeometry {
-        val sx = toPx(x1, widthPx)
-        val sy = toPx(y1, heightPx)
-        val tx = toPx(x2, widthPx)
-        val ty = toPx(y2, heightPx)
-        val dx = tx - sx
-        val dy = ty - sy
-        val len = hypot(dx, dy)
-        if (len < 0.0001f || !len.isFinite()) {
-            return ArrowGeometry(sx, sy, sx, sy, sx, sy, sx, sy, sx, sy, sx, sy, 0f)
+    fun boxMark(target: FloatRect, widthPx: Int, heightPx: Int, density: Float): RoundMark {
+        val outset = OUTSET_DP * density
+        val edge = CASING_DP / 2f * density
+        val (left, right) = outside(target.left, target.right, outset, edge, widthPx.toFloat())
+        val (top, bottom) = outside(target.top, target.bottom, outset, edge, heightPx.toFloat())
+        val rect = FloatRect(left, top, right, bottom)
+        return RoundMark(rect, min(BOX_RADIUS_DP * density, min(rect.width, rect.height) / 2f))
+    }
+
+    private fun outside(from: Float, to: Float, outset: Float, edge: Float, extent: Float): Pair<Float, Float> {
+        val low = max(edge, from - outset)
+        val high = min(extent - edge, to + outset)
+        // A target at the very edge of the screen still gets a mark of a visible size.
+        val smallest = 2f * outset
+        return when {
+            high - low >= smallest -> low to high
+            low > edge -> high - smallest to high
+            else -> low to low + smallest
         }
-        val ux = dx / len
-        val uy = dy / len
-        val requestedHead = if (headLengthPx.isNaN() || headLengthPx < 0f) 0f else headLengthPx
-        val headLen = minOf(requestedHead, len * 0.6f)
-        val requestedHalf = if (headHalfWidthPx.isNaN() || headHalfWidthPx < 0f) 0f else headHalfWidthPx
-        val headHalf = if (requestedHead > 0f) requestedHalf * (headLen / requestedHead) else requestedHalf
-        val baseX = tx - ux * headLen
-        val baseY = ty - uy * headLen
-        // Perpendicular unit vector.
-        val px = -uy
-        val py = ux
-        val leftX = baseX + px * headHalf
-        val leftY = baseY + py * headHalf
-        val rightX = baseX - px * headHalf
-        val rightY = baseY - py * headHalf
-        return ArrowGeometry(
-            startX = sx,
-            startY = sy,
-            tipX = tx,
-            tipY = ty,
-            shaftEndX = baseX,
-            shaftEndY = baseY,
-            headLeftX = leftX,
-            headLeftY = leftY,
-            headRightX = rightX,
-            headRightY = rightY,
-            labelX = (sx + tx) / 2f,
-            labelY = (sy + ty) / 2f,
-            lengthPx = len,
+    }
+
+    /** The ring around a target circle. */
+    fun circleMark(target: CircleGeometry, density: Float): RoundMark {
+        val radius = target.radiusPx + OUTSET_DP * density
+        val rect = FloatRect(target.cx - radius, target.cy - radius, target.cx + radius, target.cy + radius)
+        return RoundMark(rect, radius)
+    }
+
+    /**
+     * An arrow that stops just before its target. An arrow that is too short to read is made longer at
+     * its tail, or comes from the other side when there is no room.
+     */
+    fun arrowMark(shape: InkShape.Arrow, widthPx: Int, heightPx: Int, density: Float): ArrowMark {
+        val edge = CASING_DP / 2f * density
+        fun onScreen(p: Point) = Point(inside(p.x, edge, widthPx - edge), inside(p.y, edge, heightPx - edge))
+
+        val target = Point(toPx(shape.x2, widthPx), toPx(shape.y2, heightPx))
+        var tail = Point(toPx(shape.x1, widthPx), toPx(shape.y1, heightPx))
+        val asked = hypot(target.x - tail.x, target.y - tail.y)
+        // No direction: point up from below.
+        var ux = if (asked < 1f) 0f else (target.x - tail.x) / asked
+        var uy = if (asked < 1f) -1f else (target.y - tail.y) / asked
+        val gap = ARROW_GAP_DP * density
+        val shortest = ARROW_MIN_DP * density
+        fun behind(distance: Float) = Point(target.x - ux * distance, target.y - uy * distance)
+
+        if (asked < gap + shortest) {
+            tail = behind(gap + shortest)
+            if (onScreen(tail) != tail) {
+                ux = -ux
+                uy = -uy
+                tail = behind(gap + shortest)
+            }
+        }
+        val start = onScreen(tail)
+        val tip = onScreen(behind(gap))
+        val length = hypot(tip.x - start.x, tip.y - start.y)
+        val control = onScreen(
+            Point(
+                (start.x + tip.x) / 2f - uy * length * ARROW_BOW,
+                (start.y + tip.y) / 2f + ux * length * ARROW_BOW,
+            )
+        )
+        // The head follows the end of the curve.
+        val end = hypot(tip.x - control.x, tip.y - control.y)
+        val tx = if (end < 1f) ux else (tip.x - control.x) / end
+        val ty = if (end < 1f) uy else (tip.y - control.y) / end
+        val head = min(ARROW_HEAD_DP * density, length * 0.6f)
+        val half = head * ARROW_HEAD_RATIO
+        val baseX = tip.x - tx * head
+        val baseY = tip.y - ty * head
+        return ArrowMark(
+            start = start,
+            control = control,
+            tip = tip,
+            headLeft = Point(baseX - ty * half, baseY + tx * half),
+            headRight = Point(baseX + ty * half, baseY - tx * half),
         )
     }
 
-    /** Midpoint between an arrow's tail and tip, used as the default label anchor. */
-    fun arrowLabelAnchor(shape: InkShape.Arrow, widthPx: Int, heightPx: Int): Pair<Float, Float> {
-        val geometry = arrowGeometry(shape, widthPx, heightPx)
-        return geometry.labelX to geometry.labelY
+    /**
+     * Places a label of [width] x [height] so that its point touches [belowY] from below or [aboveY] from
+     * above. It takes the preferred side if there is room, then the other one, then the larger one. The
+     * pill always stays on the screen.
+     */
+    fun labelPlace(
+        anchorX: Float,
+        aboveY: Float,
+        belowY: Float,
+        width: Float,
+        height: Float,
+        widthPx: Int,
+        heightPx: Int,
+        density: Float,
+        preferAbove: Boolean = false,
+    ): LabelPlace {
+        val margin = LABEL_MARGIN_DP * density
+        val point = LABEL_POINT_DP * density
+        val roomAbove = aboveY - point - margin
+        val roomBelow = heightPx - margin - belowY - point
+        val above = when {
+            preferAbove && roomAbove >= height -> true
+            !preferAbove && roomBelow >= height -> false
+            roomAbove >= height -> true
+            roomBelow >= height -> false
+            else -> roomAbove > roomBelow
+        }
+        val left = inside(anchorX - width / 2f, margin, widthPx - margin - width)
+        val top = if (above) aboveY - point - height else belowY + point
+        val inset = min(LABEL_TIP_INSET_DP * density, width / 2f)
+        return LabelPlace(
+            left = left,
+            top = inside(top, margin, heightPx - margin - height),
+            tip = Point(inside(anchorX, left + inset, left + width - inset), if (above) aboveY else belowY),
+            above = above,
+        )
     }
 
+    /** Like coerceIn, but the lower bound wins when there is no room. */
+    private fun inside(value: Float, low: Float, high: Float): Float = max(low, min(value, high))
+
     // ---------------------------------------------------------------------------------------------
-    // Label placement
+    // Motion
     // ---------------------------------------------------------------------------------------------
+
+    /** Progress `0..1` of a part that begins at [beginMs] and takes [durationMs]. */
+    fun progress(elapsedMs: Long, beginMs: Long, durationMs: Long): Float = when {
+        elapsedMs < beginMs -> 0f
+        elapsedMs - beginMs >= durationMs -> 1f
+        else -> (elapsedMs - beginMs).toFloat() / durationMs
+    }
+
+    fun easeIn(p: Float): Float = p * p * p
+
+    fun easeOut(p: Float): Float = 1f - easeIn(1f - p)
+
+    fun easeInOut(p: Float): Float = if (p < 0.5f) 4f * easeIn(p) else 1f - 4f * easeIn(1f - p)
+
+    /** Where a stone is on its arc from [from] to [to]. */
+    fun flight(from: Point, to: Point, p: Float, density: Float): Point {
+        val controlX = (from.x + to.x) / 2f + (to.y - from.y) * 0.22f
+        val controlY = (from.y + to.y) / 2f - 60f * density
+        val t = easeInOut(p)
+        val u = 1f - t
+        return Point(
+            u * u * from.x + 2f * u * t * controlX + t * t * to.x,
+            u * u * from.y + 2f * u * t * controlY + t * t * to.y,
+        )
+    }
+
+    /** Size of the touch stone after landing: a short squeeze, then it swells with the arrival spring. */
+    fun touchScale(sinceLandingMs: Long): Float {
+        if (sinceLandingMs < SQUEEZE_MS) return 1f - 0.38f * progress(sinceLandingMs, 0L, SQUEEZE_MS)
+        return 0.62f + 0.73f * SpringCurve.Arrive.at(progress(sinceLandingMs, SQUEEZE_MS, SWELL_MS))
+    }
 
     /**
-     * Computes the top-left pixel position of a label pill of size [labelWidth] x [labelHeight]
-     * horizontally centered on [anchorX].
-     *
-     * When [placeAbove] is true the pill sits `gapPx` above [anchorY]; otherwise `gapPx` below it.
-     * The result is clamped inside the container with at least [edgeMarginPx] margin on every side.
-     * Labels larger than the container are pinned to the top/left margin instead of off-screen.
+     * When a drawing starts: on its first frame, so that nobody misses the flight. A drawing that waited
+     * longer than [MAX_WAIT_MS] counts from then, so an old touch does not play late.
      */
-    fun labelPosition(
-        anchorX: Float,
-        anchorY: Float,
-        labelWidth: Float,
-        labelHeight: Float,
-        containerWidth: Float,
-        containerHeight: Float,
-        placeAbove: Boolean = true,
-        gapPx: Float = 0f,
-        edgeMarginPx: Float = 0f,
-    ): Pair<Float, Float> {
-        val safeW = if (labelWidth.isNaN() || labelWidth < 0f) 0f else labelWidth
-        val safeH = if (labelHeight.isNaN() || labelHeight < 0f) 0f else labelHeight
-        val cw = if (containerWidth.isNaN() || containerWidth < 0f) 0f else containerWidth
-        val ch = if (containerHeight.isNaN() || containerHeight < 0f) 0f else containerHeight
-        val ax = if (anchorX.isNaN()) 0f else anchorX
-        val ay = if (anchorY.isNaN()) 0f else anchorY
-        val gap = if (gapPx.isNaN()) 0f else gapPx
-        val edge = if (edgeMarginPx.isNaN()) 0f else edgeMarginPx.coerceAtLeast(0f)
-        val marginX = minOf(edge, cw / 2f)
-        val marginY = minOf(edge, ch / 2f)
-        val rawLeft = ax - safeW / 2f
-        val rawTop = if (placeAbove) ay - gap - safeH else ay + gap
-        val maxLeft = maxOf(marginX, cw - marginX - safeW)
-        val maxTop = maxOf(marginY, ch - marginY - safeH)
-        return rawLeft.coerceIn(marginX, maxLeft) to rawTop.coerceIn(marginY, maxTop)
+    fun startTime(addedMs: Long, firstFrameMs: Long): Long = min(firstFrameMs, addedMs + MAX_WAIT_MS)
+
+    /**
+     * For each shape of [next], the index of the same shape in [current], or -1 if it is new. Each current
+     * shape is used once. Marks that stay must not fly in again when another one is added.
+     */
+    fun matchShapes(current: List<InkShape>, next: List<InkShape>): List<Int> {
+        val used = BooleanArray(current.size)
+        return next.map { shape ->
+            val index = current.indices.firstOrNull { !used[it] && current[it] == shape } ?: -1
+            if (index >= 0) used[index] = true
+            index
+        }
     }
-
-    // ---------------------------------------------------------------------------------------------
-    // Ripples
-    // ---------------------------------------------------------------------------------------------
-
-    fun rippleDuration(longPress: Boolean): Long =
-        if (longPress) LONG_PRESS_RIPPLE_DURATION_MS else RIPPLE_DURATION_MS
-
-    /** Linear progress `0..1` of a ripple; non-positive durations complete immediately. */
-    fun rippleProgress(elapsedMs: Long, durationMs: Long = RIPPLE_DURATION_MS): Float {
-        if (durationMs <= 0L) return 1f
-        if (elapsedMs <= 0L) return 0f
-        if (elapsedMs >= durationMs) return 1f
-        return elapsedMs.toFloat() / durationMs.toFloat()
-    }
-
-    fun rippleProgress(elapsedMs: Long, longPress: Boolean): Float =
-        rippleProgress(elapsedMs, rippleDuration(longPress))
-
-    /** Fades linearly from `1` at start to `0` at [durationMs]. */
-    fun rippleAlpha(elapsedMs: Long, durationMs: Long = RIPPLE_DURATION_MS): Float =
-        1f - rippleProgress(elapsedMs, durationMs)
-
-    fun rippleAlpha(elapsedMs: Long, longPress: Boolean): Float =
-        rippleAlpha(elapsedMs, rippleDuration(longPress))
-
-    /** Expanding radius with a cubic ease-out curve from [startRadiusPx] to [maxRadiusPx]. */
-    fun rippleRadius(
-        elapsedMs: Long,
-        maxRadiusPx: Float,
-        durationMs: Long = RIPPLE_DURATION_MS,
-        startRadiusPx: Float = 0f,
-    ): Float {
-        val progress = rippleProgress(elapsedMs, durationMs)
-        val inverse = 1f - progress
-        val eased = 1f - inverse * inverse * inverse
-        val maxR = if (maxRadiusPx.isNaN() || maxRadiusPx < 0f) 0f else maxRadiusPx
-        val startR = if (startRadiusPx.isNaN() || startRadiusPx < 0f) 0f else startRadiusPx
-        return startR + (maxR - startR) * eased
-    }
-
-    fun isRippleExpired(elapsedMs: Long, longPress: Boolean = false): Boolean =
-        elapsedMs >= rippleDuration(longPress)
 
     private fun finiteOrZero(value: Float): Float = if (value.isNaN()) 0f else value
 }

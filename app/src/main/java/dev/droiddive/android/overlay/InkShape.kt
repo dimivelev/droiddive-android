@@ -10,8 +10,8 @@ package dev.droiddive.android.overlay
  * - [Box]: `(x, y)` is the top-left corner, `(w, h)` its extent.
  * - [Circle]: `(x, y)` is the center, `radius` is relative to the smaller screen extent.
  * - [Arrow]: starts at `(x1, y1)` and points at `(x2, y2)`.
- * - [TextLabel]: `(x, y)` is the preferred top-left anchor; the overlay clamps it on-screen.
- * - [Ripple]: transient tap / long-press pulse centered at `(x, y)`; never persisted.
+ * - [TextLabel]: its point touches `(x, y)`; the text sits below, or above when there is no room.
+ * - [Ripple]: DroidDive's own tap or long press at `(x, y)`. It leaves by itself; never persisted.
  */
 sealed interface InkShape {
     data class Box(

@@ -29,7 +29,7 @@ fun play(phone: PhoneRule, task: EvalTask): Ending {
                     approvals++
                     // Earlier presses are ignored on purpose.
                     Thread.sleep(CardPressGuard.ARM_DELAY_MS + 300)
-                    phone.press(if (task.approves) "Allow" else "Don't allow")
+                    phone.answerCard(yes = task.approves)
                 }
                 RequestKind.QUESTION -> {
                     questions++
