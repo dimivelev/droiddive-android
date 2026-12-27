@@ -114,6 +114,9 @@ object DiveShape {
     val Area = RoundedCornerShape(26.dp)
     val Option = RoundedCornerShape(28.dp)
     val Pill = RoundedCornerShape(percent = 50)
+
+    /** The red stone before "Stop task". */
+    val SmallStone = RoundedCornerShape(4.dp)
 }
 
 object DiveMotion {

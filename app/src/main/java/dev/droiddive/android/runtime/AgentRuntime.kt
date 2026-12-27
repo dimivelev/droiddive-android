@@ -50,6 +50,8 @@ data class AgentUiState(
     val taskModel: Boolean = false,
     /** Asks the app to step back, because a task that voice started cannot see behind it. */
     val leaveApp: Boolean = false,
+    /** DroidDive's own page is in front and shows everything that the floating bar does. */
+    val pageInFront: Boolean = false,
 )
 
 /**
@@ -106,7 +108,13 @@ object AgentRuntime {
                 phase = AgentPhase.CONNECTING,
                 screenSharing = true,
                 sessionStartedAtMs = System.currentTimeMillis(),
+                pageInFront = _state.value.pageInFront,
             )
+    }
+
+    @Synchronized
+    fun setPageInFront(inFront: Boolean) {
+        _state.update { it.copy(pageInFront = inFront) }
     }
 
     @Synchronized

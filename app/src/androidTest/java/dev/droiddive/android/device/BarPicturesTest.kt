@@ -6,12 +6,14 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Until
 import dev.droiddive.android.look.LookActivity
 import dev.droiddive.android.look.LookScenes
+import dev.droiddive.android.look.TalkLookActivity
+import dev.droiddive.android.look.TalkScenes
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Saves a picture of every state of the bar, its cards and its drawings, drawn by a real Android system. */
+/** Saves a picture of every state of the bar, its cards and drawings, and of the app's own page, drawn by a real Android system. */
 @RunWith(AndroidJUnit4::class)
 class BarPicturesTest {
     @get:Rule
@@ -28,6 +30,21 @@ class BarPicturesTest {
             Thread.sleep(SETTLE_MS)
             phone.savePicture("state-%02d-%s".format(index + 1, scene.name))
             phone.find(By.text("Next")).click()
+        }
+    }
+
+    /** The app's own page, one state after another. */
+    @Test
+    fun everyPageCanBeShown() {
+        TalkScenes.all.forEachIndexed { index, scene ->
+            phone.context.startActivity(
+                Intent(phone.context, TalkLookActivity::class.java)
+                    .putExtra(TalkLookActivity.INDEX, index)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+            )
+            Thread.sleep(SETTLE_MS)
+            phone.find(By.pkg(phone.context.packageName).clazz("android.widget.Button"))
+            phone.savePicture("page-%02d-%s".format(index + 1, scene.name))
         }
     }
 

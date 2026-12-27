@@ -8,7 +8,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.Configurator
-import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
@@ -83,26 +82,22 @@ class PhoneRule : TestWatcher() {
         assertTrue(worker.giveConsent(worker.consent().token))
     }
 
-    /** Opens the app and presses Go Live. */
+    /** Opens the app and presses Start talking. */
     fun goLive() {
         context.startActivity(
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
         )
-        find(By.text("Go Live")).click()
+        find(By.text("Start talking")).click()
         waitUntil("the session is live") {
             check(state.phase != AgentPhase.ERROR) { "The session failed: ${state.lastError}" }
             state.phase == AgentPhase.LIVE
         }
     }
 
-    /** Scrolls to the task box in the app, as a user would, and starts [goal]. */
+    /** Types [goal] into the box of the app, as a user would, and hands it over as a task. */
     fun typeTask(goal: String) {
-        val button = find(By.scrollable(true)).scrollUntil(Direction.DOWN, Until.findObject(By.text("Start task")))
-        val top = checkNotNull(button) { "There is no task box" }.visibleBounds.top
-        // The box for messages to Gemini is a text field too.
-        val box = device.findObjects(By.clazz("android.widget.EditText")).filter { it.visibleBounds.bottom <= top }.maxBy { it.visibleBounds.bottom }
-        box.text = goal
-        find(By.text("Start task").enabled(true)).click()
+        find(By.clazz("android.widget.EditText")).text = goal
+        find(By.text("Do it for me").enabled(true)).click()
     }
 
     /** Starts a task without the app's own screen, which would hide the phone from the task model. */

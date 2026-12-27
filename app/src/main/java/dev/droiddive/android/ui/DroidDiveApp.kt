@@ -1,6 +1,7 @@
 package dev.droiddive.android.ui
 
 import android.Manifest
+import android.animation.ValueAnimator
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -11,9 +12,11 @@ import android.os.Build
 import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -23,8 +26,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.droiddive.android.data.SettingsStore
@@ -33,6 +39,8 @@ import dev.droiddive.android.runtime.AgentRuntime
 import dev.droiddive.android.runtime.hasConversation
 import dev.droiddive.android.runtime.isActive
 import dev.droiddive.android.service.AgentForegroundService
+import dev.droiddive.android.ui.design.Ground
+import dev.droiddive.android.ui.design.LocalCalmMotion
 import dev.droiddive.android.worker.model.WorkerConsent
 import dev.droiddive.android.worker.model.WorkerReadiness
 import kotlinx.coroutines.Dispatchers
@@ -42,8 +50,8 @@ import kotlinx.coroutines.withContext
 /**
  * Root composable for the single-activity app.
  *
- * Owns the Home <-> Settings navigation, settings/API-key state, all Android permission and
- * consent launchers, and the Go Live state machine:
+ * Owns the page <-> Settings navigation, settings/API-key state, all Android permission and
+ * consent launchers, and the start of a session:
  *
  *  1. No API key -> open Settings.
  *  2. Microphone not granted -> request RECORD_AUDIO (+ POST_NOTIFICATIONS on API 33+), remember
@@ -74,7 +82,6 @@ fun DroidDiveApp() {
 
     var resumeTick by remember { mutableStateOf(0) }
     var pendingStart by remember { mutableStateOf(false) }
-    var highlightMissing by remember { mutableStateOf(false) }
     var guidance by remember { mutableStateOf<String?>(null) }
 
     val agentState by AgentRuntime.state.collectAsStateWithLifecycle()
@@ -82,6 +89,8 @@ fun DroidDiveApp() {
     val scope = rememberCoroutineScope()
     var taskDraft by rememberSaveable { mutableStateOf("") }
     var consent by remember { mutableStateOf<WorkerConsent?>(null) }
+    var needsTaskModel by remember { mutableStateOf(false) }
+    var taskModelReady by remember { mutableStateOf(false) }
     /** Set when the user started a task or answered it here, so the phone should go back to work. */
     var leaveWhenRunning by remember { mutableStateOf(false) }
 
@@ -90,11 +99,13 @@ fun DroidDiveApp() {
         if (goal.isEmpty()) return
         scope.launch {
             val worker = store.worker
-            val (problem, ask) = withContext(Dispatchers.IO) {
-                val message = if (worker.readiness() == WorkerReadiness.READY) null else worker.readinessMessage()
-                message to if (message == null && !worker.hasConsent()) worker.consent() else null
+            val (readiness, problem, ask) = withContext(Dispatchers.IO) {
+                val readiness = worker.readiness()
+                val message = if (readiness == WorkerReadiness.READY) null else worker.readinessMessage()
+                Triple(readiness, message, if (message == null && !worker.hasConsent()) worker.consent() else null)
             }
             when {
+                readiness == WorkerReadiness.NO_KEY -> needsTaskModel = true
                 problem != null -> guidance = problem
                 ask != null -> consent = ask
                 else -> {
@@ -153,19 +164,16 @@ fun DroidDiveApp() {
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    LaunchedEffect(resumeTick) {
+    LaunchedEffect(resumeTick, showSettings) {
         refreshAll()
+        taskModelReady = withContext(Dispatchers.IO) { store.worker.readiness() == WorkerReadiness.READY }
     }
 
     val allReady = hasApiKey && hasMic && hasOverlay && hasAccessibility
     LaunchedEffect(allReady) {
         if (allReady) {
-            highlightMissing = false
             guidance = null
         }
-    }
-    LaunchedEffect(showSettings) {
-        if (!showSettings) refreshAll()
     }
 
     // Screen-capture consent: Android requires a fresh resultCode/Intent pair for every session.
@@ -183,7 +191,6 @@ fun DroidDiveApp() {
                 accessibilityOk = hasAccessibilityEnabled(context),
             )
             if (missing == null) {
-                highlightMissing = false
                 guidance = null
                 try {
                     AgentForegroundService.start(context, result.resultCode, data)
@@ -191,12 +198,11 @@ fun DroidDiveApp() {
                     guidance = "Couldn't start the live session: ${e.message ?: "unknown error"}"
                 }
             } else {
-                highlightMissing = true
                 guidance = missing
             }
         } else {
             // User dismissed or declined the system screen-sharing dialog.
-            guidance = "Screen sharing is needed so DroidDive can see what you're working on. Tap Go Live when you're ready."
+            guidance = "Screen sharing is needed so DroidDive can see what you're working on. Tap Start talking when you're ready."
         }
     }
 
@@ -208,7 +214,6 @@ fun DroidDiveApp() {
             accessibilityOk = hasAccessibilityEnabled(context),
         )
         if (missing != null) {
-            highlightMissing = true
             guidance = missing
             return
         }
@@ -217,7 +222,6 @@ fun DroidDiveApp() {
             guidance = "Screen capture isn't available on this device."
             return
         }
-        highlightMissing = false
         guidance = null
         try {
             projectionLauncher.launch(screenCaptureIntent(manager))
@@ -236,8 +240,7 @@ fun DroidDiveApp() {
             if (hasMicPermission(context)) {
                 verifyAndLaunchProjection()
             } else {
-                highlightMissing = true
-                guidance = "Microphone access is needed to go live. Tap Grant next to Microphone, then try again."
+                guidance = "DroidDive needs the microphone to hear you. Allow it, then start again."
             }
         }
     }
@@ -261,7 +264,6 @@ fun DroidDiveApp() {
         )
         if (missing != null) {
             refreshPermissions()
-            highlightMissing = true
             guidance = missing
             return
         }
@@ -316,7 +318,7 @@ fun DroidDiveApp() {
     }
 
     consent?.let { asked ->
-        TaskConsentDialog(
+        TaskConsentSheet(
             title = asked.title,
             text = asked.text,
             onAgree = {
@@ -329,6 +331,16 @@ fun DroidDiveApp() {
                 }
             },
             onDismiss = { consent = null },
+        )
+    }
+
+    if (needsTaskModel) {
+        NeedsTaskModelSheet(
+            onSetUp = {
+                needsTaskModel = false
+                showSettings = true
+            },
+            onDismiss = { needsTaskModel = false },
         )
     }
 
@@ -358,32 +370,31 @@ fun DroidDiveApp() {
             onBack = { showSettings = false },
         )
     } else {
-        HomeScreen(
-            state = agentState,
-            settings = settings,
-            hasApiKey = hasApiKey,
-            micGranted = hasMic,
-            accessibilityEnabled = hasAccessibility,
-            overlayGranted = hasOverlay,
-            highlightMissing = highlightMissing,
-            guidance = guidance,
-            onGoLive = { goLive() },
-            onStop = { AgentForegroundService.stop(context) },
-            onToggleMute = { AgentForegroundService.toggleMute(context) },
-            onSendText = { text -> AgentForegroundService.sendText(context, text) },
-            onOpenSettings = { showSettings = true },
-            onGrantMic = { grantMic() },
-            onOpenAccessibilitySettings = { openAccessibilitySettings() },
-            onOpenOverlaySettings = { openOverlaySettings() },
-            onDismissError = { AgentRuntime.dismissError() },
-            taskPanel = {
-                TaskPanel(
-                    task = task,
-                    draft = taskDraft,
-                    onDraftChange = { taskDraft = it },
-                    onStart = { startTask() },
-                    onStop = { AgentForegroundService.stopTask(context) },
-                    onContinue = {
+        PageInFront()
+        val setup = buildList {
+            if (!hasApiKey) add(SetupStep("Gemini key", "DroidDive talks through Gemini, with your own key.", "Add the key") { showSettings = true })
+            if (!hasMic) add(SetupStep("Microphone", "So that DroidDive can hear you.", "Allow the microphone") { grantMic() })
+            if (!hasAccessibility) {
+                add(SetupStep("Accessibility", "So that it can tap, scroll and type for you.", "Turn it on") { openAccessibilitySettings() })
+            }
+            if (!hasOverlay) add(SetupStep("Display over other apps", "For the floating bar and its drawings.", "Allow it") { openOverlaySettings() })
+        }
+        CompositionLocalProvider(LocalCalmMotion provides remember(resumeTick) { !ValueAnimator.areAnimatorsEnabled() }) {
+            TalkScreen(
+                state = agentState,
+                draft = taskDraft,
+                onDraftChange = { taskDraft = it },
+                taskModelReady = taskModelReady,
+                setup = setup,
+                notice = guidance,
+                actions = TalkActions(
+                    onStart = { goLive() },
+                    onEnd = { AgentForegroundService.stop(context) },
+                    onToggleMute = { AgentForegroundService.toggleMute(context) },
+                    onSend = { text -> AgentForegroundService.sendText(context, text) },
+                    onStartTask = { startTask() },
+                    onStopTask = { AgentForegroundService.stopTask(context) },
+                    onContinueTask = {
                         leaveWhenRunning = true
                         AgentForegroundService.continueTask(context)
                     },
@@ -391,9 +402,36 @@ fun DroidDiveApp() {
                         leaveWhenRunning = true
                         AgentForegroundService.answerTask(context, id, text)
                     },
-                )
-            },
-        )
+                    onLeave = { (context as? Activity)?.moveTaskToBack(true) },
+                    onOpenSettings = { showSettings = true },
+                    onDismissError = { AgentRuntime.dismissError() },
+                ),
+            )
+        }
+    }
+}
+
+/** While the page is in front, the floating bar stands aside and the system bars fit its color. */
+@Composable
+private fun PageInFront() {
+    val activity = LocalActivity.current ?: return
+    LifecycleResumeEffect(Unit) {
+        AgentRuntime.setPageInFront(true)
+        onPauseOrDispose { AgentRuntime.setPageInFront(false) }
+    }
+    val state by AgentRuntime.state.collectAsStateWithLifecycle()
+    val ground = pageGround(state)
+    val view = LocalView.current
+    DisposableEffect(ground) {
+        val bars = WindowCompat.getInsetsController(activity.window, view)
+        val dark = ground == Ground.WHITE || ground == Ground.YELLOW
+        bars.isAppearanceLightStatusBars = dark
+        bars.isAppearanceLightNavigationBars = dark
+        onDispose {
+            // Settings are still dark.
+            bars.isAppearanceLightStatusBars = false
+            bars.isAppearanceLightNavigationBars = false
+        }
     }
 }
 
@@ -443,7 +481,7 @@ private fun guidanceFor(
     }
     return when {
         missing.isEmpty() -> null
-        missing.size == 1 -> "One step left before you go live: ${missing[0]} still needs setup below."
-        else -> "Finish setup before you go live: ${missing.dropLast(1).joinToString(", ")} and ${missing.last()}."
+        missing.size == 1 -> "One step left before you can talk: ${missing[0]}."
+        else -> "Before you can talk, set up: ${missing.dropLast(1).joinToString(", ")} and ${missing.last()}."
     }
 }

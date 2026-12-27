@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.test.uiautomator.By
 import dev.droiddive.android.overlay.CardPressGuard
+import dev.droiddive.android.runtime.AgentPhase
 import dev.droiddive.android.service.AgentForegroundService
 import dev.droiddive.android.task.TaskPhase
 import org.junit.Assert.assertEquals
@@ -290,6 +291,66 @@ class PhoneTaskTest {
         phone.savePicture("bar-over-app")
         phone.find(By.pkg(phone.labPackage).text("Send report")).click()
         phone.waitUntil("Dive Lab got the tap") { phone.labShows("Reports sent: 1") }
+    }
+
+    /** DroidDive's own page shows what the bar does, so the bar stands aside, and is back as soon as the user leaves. */
+    @Test
+    fun theBarStandsAsideForTheAppsOwnPage() {
+        phone.setUpTaskModel()
+        phone.goLive()
+        val word = By.pkg(phone.context.packageName).text("Listening")
+        phone.waitUntil("only the page shows the voice") { phone.device.findObjects(word).size == 1 }
+        phone.find(By.text("Or type a question, or something to do"))
+        phone.savePicture("page-live")
+        phone.device.pressHome()
+        phone.waitUntil("the bar is back") {
+            phone.device.findObjects(word).size == 1 && !phone.device.hasObject(By.text("Or type a question, or something to do"))
+        }
+    }
+
+    @Test
+    fun endingTheSessionAsksOnceWhileATaskRuns() {
+        phone.setUpTaskModel()
+        script { call("ask_user", "question" to "Whom should I greet?") }
+        phone.goLive()
+        phone.startTask("Say hello in Dive Lab")
+        phone.waitUntil("the task asks") { phone.task?.phase == TaskPhase.WAITING_INPUT }
+        Thread.sleep(CardPressGuard.ARM_DELAY_MS + 300)
+        phone.find(By.text("Type the answer")).click()
+        phone.find(By.text("Answer and go back"))
+
+        phone.find(By.text("End session")).click()
+        phone.find(By.text("Keep going")).click()
+        assertEquals(TaskPhase.WAITING_INPUT, phone.task?.phase)
+
+        phone.find(By.text("End session")).click()
+        phone.find(By.text("End and stop")).click()
+        phone.waitUntil("the session ended") { phone.state.phase == AgentPhase.IDLE }
+    }
+
+    @Test
+    fun aQuestionIsAnsweredOnThePageAndTheTaskGoesOn() {
+        phone.setUpTaskModel()
+        script { view ->
+            when {
+                view.shows("Hello, Ada") -> done("Hello, Ada")
+                "Ada" in view.text -> greet(view, "Ada")
+                else -> call("ask_user", "question" to "Whom should I greet?")
+            }
+        }
+        phone.goLive()
+        phone.startTask("Say hello in Dive Lab")
+        phone.waitUntil("the task asks") { phone.task?.phase == TaskPhase.WAITING_INPUT }
+        Thread.sleep(CardPressGuard.ARM_DELAY_MS + 300)
+        phone.find(By.text("Type the answer")).click()
+        phone.find(By.text("Answer and go back"))
+        phone.savePicture("page-question")
+        phone.find(By.clazz("android.widget.EditText").pkg(phone.context.packageName)).text = "Ada"
+        phone.find(By.text("Answer and go back").enabled(true)).click()
+
+        val end = phone.waitForEnd()
+        assertEquals(end.toString(), TaskPhase.COMPLETED, end.phase)
+        assertTrue(phone.labShows("Hello, Ada"))
     }
 
     private companion object {

@@ -15,6 +15,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- The app's own page. Only the picture tests open it. -->
+        <activity
+            android:name="dev.droiddive.android.look.TalkLookActivity"
+            android:exported="false"
+            android:taskAffinity="dev.droiddive.android.look"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
     </application>
 
 </manifest>

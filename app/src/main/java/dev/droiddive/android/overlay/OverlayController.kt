@@ -115,6 +115,9 @@ class OverlayController(
     private var hudAdded: Boolean = false
     private var tempHiddenHud: Boolean = false
 
+    /** DroidDive's own page is in front. It shows the same, so the bar would only cover it. */
+    private var hudStandsAside: Boolean = false
+
     private var inkView: InkOverlayView? = null
     private var inkParams: WindowManager.LayoutParams? = null
     private var inkAdded: Boolean = false
@@ -221,6 +224,19 @@ class OverlayController(
             if (destroyed) return@runOnMain
             hudShown = true
             presentHudInternal()
+        }
+    }
+
+    /**
+     * Takes the bar off the screen while DroidDive's own page is in front. The HUD still counts as shown: it is back as
+     * soon as the user leaves the page, and a card then ignores presses for its first moment, as a new one does.
+     */
+    fun setHudStandsAside(aside: Boolean) {
+        runOnMain {
+            if (destroyed || hudStandsAside == aside) return@runOnMain
+            hudStandsAside = aside
+            if (!hudAdded || !hudShown || tempHiddenHud) return@runOnMain
+            if (aside) hudView?.visibility = View.GONE else presentHudInternal()
         }
     }
 
@@ -381,7 +397,7 @@ class OverlayController(
                         if (hidHud) {
                             tempHiddenHud = false
                             hudView?.let { view ->
-                                view.visibility = if (!destroyed && hudAdded && hudShown) View.VISIBLE else View.GONE
+                                view.visibility = if (!destroyed && hudAdded && hudShown && !hudStandsAside) View.VISIBLE else View.GONE
                             }
                         }
                         if (hidInk) {
@@ -470,7 +486,7 @@ class OverlayController(
         if (destroyed) return
         val view = ensureHudView()
         if (hudAdded) {
-            if (!tempHiddenHud && view.visibility != View.VISIBLE) {
+            if (!tempHiddenHud && !hudStandsAside && view.visibility != View.VISIBLE) {
                 view.visibility = View.VISIBLE
                 view.checkScreen(fresh = true)
             }
@@ -500,7 +516,12 @@ class OverlayController(
         }
         hudParams = params
         hudAdded = true
-        view.visibility = if (tempHiddenHud) View.INVISIBLE else View.VISIBLE
+        view.visibility =
+            when {
+                hudStandsAside -> View.GONE
+                tempHiddenHud -> View.INVISIBLE
+                else -> View.VISIBLE
+            }
         view.render(cachedState)
     }
 
