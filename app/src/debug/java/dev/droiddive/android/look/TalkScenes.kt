@@ -60,6 +60,10 @@ internal object TalkScenes {
         listOf(
             TalkScene("start") { AgentUiState() },
             TalkScene("first-listening", firstRequest = "Set a timer for five minutes") { live.copy(transcripts = emptyList()) },
+            TalkScene("first-listening-note", firstRequest = "Set a timer for five minutes") {
+                val note = "The task model is not in use: Add a key for the task model in Settings. In this session Gemini sees your screen and uses the phone itself."
+                live.copy(transcripts = listOf(TranscriptEntry(1, TranscriptRole.SYSTEM, note, 0)), taskModel = false)
+            },
             TalkScene("connecting") { AgentUiState(phase = AgentPhase.CONNECTING) },
             TalkScene("listening") { live },
             TalkScene("listening-sees-screen") { live.copy(taskModel = false) },

@@ -301,20 +301,17 @@ private fun ColumnScope.TalkPage(
 ) {
     val active = state.phase.isSessionActive()
     val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    if (state.transcripts.isEmpty() && active) {
-        Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = DiveSpace.Space22, vertical = 20.dp), Alignment.BottomStart) {
-            val words =
-                when {
-                    state.phase == AgentPhase.CONNECTING && !state.voiceLost -> "Talk when the circle starts to breathe."
-                    state.micMuted -> "Your mic is off. You can type."
-                    firstRequest != null -> "Your turn. Say “$firstRequest”"
-                    else -> "Say what you need."
-                }
-            DiveText(words, DiveType.PageTitle, DiveColor.Ink)
+    // A note of the app may come first. The user still has to know what to do.
+    val nobodySpoke = state.transcripts.none { it.role == TranscriptRole.USER || it.role == TranscriptRole.AGENT }
+    val hint =
+        when {
+            !active || !nobodySpoke -> null
+            state.phase == AgentPhase.CONNECTING && !state.voiceLost -> "Talk when the circle starts to breathe."
+            state.micMuted -> "Your mic is off. You can type."
+            firstRequest != null -> "Your turn. Say “$firstRequest”"
+            else -> "Say what you need."
         }
-    } else {
-        Transcript(state, Modifier.weight(1f))
-    }
+    Transcript(state, hint, Modifier.weight(1f))
     Footer(footer) {
         ArrivingStone(slip) { look ->
             TaskStone(look, goal.orEmpty(), short = typing) {
@@ -373,7 +370,7 @@ private fun ArrivingStone(look: SlipLook?, content: @Composable (SlipLook) -> Un
 }
 
 @Composable
-private fun Transcript(state: AgentUiState, modifier: Modifier) {
+private fun Transcript(state: AgentUiState, hint: String?, modifier: Modifier) {
     val list = rememberLazyListState()
     val entries = state.transcripts
     val newest = entries.lastOrNull()
@@ -383,6 +380,9 @@ private fun Transcript(state: AgentUiState, modifier: Modifier) {
         if (newest?.role == TranscriptRole.USER || list.firstVisibleItemIndex <= 1) list.scrollToItem(0)
     }
     LazyColumn(modifier.fillMaxWidth(), list, reverseLayout = true, verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.Bottom)) {
+        if (hint != null) {
+            item(key = "hint") { DiveText(hint, DiveType.PageTitle, DiveColor.Ink, Modifier.padding(horizontal = DiveSpace.Space22, vertical = 20.dp)) }
+        }
         items(entries.asReversed(), key = { it.id }) { entry ->
             Words(entry, large = entry.id == lastWords?.id, spoken = isSpokenNow(state, entry))
         }

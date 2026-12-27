@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import androidx.compose.ui.graphics.toArgb
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -12,6 +13,7 @@ import dev.droiddive.android.data.AppSettings
 import dev.droiddive.android.data.SettingsStore
 import dev.droiddive.android.runtime.AgentPhase
 import dev.droiddive.android.service.AgentForegroundService
+import dev.droiddive.android.ui.design.DiveColor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -39,6 +41,11 @@ class FirstRunTest {
             clipboard.setPrimaryClip(ClipData.newPlainText("test", text))
         }
 
+    private fun colorAt(x: Int, y: Int): Int {
+        val picture = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot() ?: return 0
+        return picture.getPixel(x, y).also { picture.recycle() }
+    }
+
     @Test
     fun aNewUserPastesAKeyAndHasTheFirstConversation() {
         store.clearApiKey()
@@ -62,6 +69,7 @@ class FirstRunTest {
         phone.find(By.text("Start and share my screen")).click()
         phone.waitUntil("the session is live") { phone.state.phase == AgentPhase.LIVE }
         phone.find(By.textContains("Set a timer for five minutes"))
+        phone.savePicture("first-hint")
         AgentForegroundService.sendText(phone.context, "Set a timer for five minutes")
         phone.waitUntil("DroidDive answered") { phone.state.transcripts.any { "All right" in it.text } }
         phone.find(By.text("End session")).click()
@@ -81,14 +89,16 @@ class FirstRunTest {
         phone.waitUntil("the bar is in front") {
             phone.device.hasObject(By.text("Listening")) && !phone.device.hasObject(By.text("Or type a question, or something to do"))
         }
-        val before = phone.find(By.text("Listening")).visibleBounds
-        phone.device.drag(before.centerX(), before.centerY(), before.centerX(), before.centerY() + 500, 40)
-        phone.waitUntil("the bar moved") {
-            (phone.device.findObject(By.text("Listening"))?.visibleBounds?.top ?: 0) > before.top + 300
-        }
+        // Android 11 goes on reporting the old place of a window that moved, so this looks at the screen itself.
+        val word = phone.find(By.text("Listening")).visibleBounds
+        val mute = phone.find(By.text("Mute")).visibleBounds
+        fun isBar(y: Int) = colorAt(word.right + 20, y) == DiveColor.Blue.toArgb()
+        phone.waitUntil("the bar has settled") { isBar(word.centerY()) }
+        phone.device.drag(word.centerX(), word.centerY(), word.centerX(), word.centerY() + PULL, 40)
+        phone.waitUntil("the bar moved") { isBar(word.centerY() + PULL) && !isBar(word.centerY()) }
         phone.savePicture("bar-pulled")
         assertFalse("The pull opened the menu", phone.device.hasObject(By.text("Fold away")))
-        phone.find(By.text("Mute")).click()
+        phone.device.click(mute.centerX(), mute.centerY() + PULL)
         phone.waitUntil("the microphone is off") { phone.state.micMuted }
     }
 
@@ -113,5 +123,10 @@ class FirstRunTest {
         phone.device.pressHome()
         open()
         phone.find(By.text("Start talking"))
+    }
+
+    private companion object {
+        /** How far the bar is pulled, in pixels. */
+        const val PULL = 500
     }
 }

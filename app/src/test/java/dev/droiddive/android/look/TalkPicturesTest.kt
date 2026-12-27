@@ -48,7 +48,7 @@ class TalkPicturesTest {
         RuntimeEnvironment.setQualifiers(screen)
         RuntimeEnvironment.setFontScale(fontScale)
         LookStage.setAnimations(false)
-        (TalkScenes.all.chunked(17) + SetupScenes.all.chunked(12)).forEachIndexed { index, scenes ->
+        (TalkScenes.all.chunked(18) + SetupScenes.all.chunked(12)).forEachIndexed { index, scenes ->
             val shots =
                 scenes.map { scene ->
                     val controller = Robolectric.buildActivity(TalkLookActivity::class.java).setup()
