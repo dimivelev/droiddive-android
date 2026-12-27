@@ -32,14 +32,23 @@ class SettingsTest {
         phone.find(By.text("How DroidDive behaves"))
     }
 
-    /** Scrolls down until [words] are there. */
+    /** Scrolls down until [words] are there, and waits until the page stands still, as a user would. */
     private fun press(words: String) {
         repeat(8) {
-            val found = phone.device.wait(Until.findObject(By.text(words)), 1_000)
-            if (found != null) return found.click()
+            if (phone.device.wait(Until.hasObject(By.text(words)), 1_000)) return pressStill(words)
             phone.device.findObject(By.scrollable(true))?.scroll(Direction.DOWN, 0.5f)
         }
-        phone.find(By.text(words)).click()
+        pressStill(words)
+    }
+
+    private fun pressStill(words: String) {
+        var before = phone.find(By.text(words)).visibleBounds
+        phone.waitUntil("“$words” stands still") {
+            Thread.sleep(STILL_MS)
+            val now = phone.device.findObject(By.text(words))?.visibleBounds
+            (now == before).also { if (now != null) before = now }
+        }
+        phone.device.click(before.centerX(), before.centerY())
     }
 
     @Test
@@ -48,7 +57,7 @@ class SettingsTest {
         press("Kore")
         phone.waitUntil("the voice is kept") { store.load().voiceName == "Kore" }
         phone.savePicture("settings-voice")
-        press("Close")
+        phone.device.pressBack()
         phone.find(By.text("Start talking"))
     }
 
@@ -90,5 +99,9 @@ class SettingsTest {
         assertTrue(store.hasApiKey())
         press("Remove the key")
         phone.waitUntil("the key is gone") { !store.hasApiKey() }
+    }
+
+    private companion object {
+        const val STILL_MS = 400L
     }
 }
