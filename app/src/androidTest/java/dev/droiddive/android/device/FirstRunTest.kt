@@ -92,7 +92,8 @@ class FirstRunTest {
         // Android 11 goes on reporting the old place of a window that moved, so this looks at the screen itself.
         val word = phone.find(By.text("Listening")).visibleBounds
         val mute = phone.find(By.text("Mute")).visibleBounds
-        fun isBar(y: Int) = colorAt(word.right + 20, y) == DiveColor.Blue.toArgb()
+        // Just left of Mute, where the bar has its plain color from top to bottom.
+        fun isBar(y: Int) = colorAt(mute.left - 15, y) == DiveColor.Blue.toArgb()
         phone.waitUntil("the bar has settled") { isBar(word.centerY()) }
         phone.device.drag(word.centerX(), word.centerY(), word.centerX(), word.centerY() + PULL, 40)
         phone.waitUntil("the bar moved") { isBar(word.centerY() + PULL) && !isBar(word.centerY()) }
