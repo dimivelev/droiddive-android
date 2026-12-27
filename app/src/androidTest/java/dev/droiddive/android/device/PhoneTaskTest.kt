@@ -1,5 +1,6 @@
 package dev.droiddive.android.device
 
+import android.app.NotificationManager
 import android.content.Intent
 import android.graphics.BitmapFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -318,6 +319,10 @@ class PhoneTaskTest {
         Thread.sleep(CardPressGuard.ARM_DELAY_MS + 300)
         phone.find(By.text("Type the answer")).click()
         phone.find(By.text("Answer and go back"))
+        // The question is on the page. As a notification too, it would cover End session.
+        Thread.sleep(3_000)
+        val notices = phone.context.getSystemService(NotificationManager::class.java).activeNotifications
+        assertTrue("The question is also a notification", notices.none { it.notification.channelId == "droiddive_questions" })
 
         phone.find(By.text("End session")).click()
         phone.find(By.text("Keep going")).click()

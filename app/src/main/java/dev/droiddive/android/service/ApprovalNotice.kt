@@ -44,11 +44,18 @@ internal class ApprovalNotice(private val context: Context, private val isPanelH
                 hide()
                 if (request == null) return@collectLatest
                 // The panel can also disappear later, when the user goes to another screen.
-                do delay(CHECK_MS) while (!isPanelHidden())
+                do delay(CHECK_MS) while (!isHiddenForGood())
                 show(TaskCard.of(request))
                 while (keyguard?.isKeyguardLocked != true) delay(LOCK_CHECK_MS)
                 hide()
             }
+    }
+
+    /** The bar is also away for a moment when the user leaves DroidDive's own page, so this looks twice. */
+    private suspend fun isHiddenForGood(): Boolean {
+        if (!isPanelHidden()) return false
+        delay(CONFIRM_MS)
+        return isPanelHidden()
     }
 
     @Synchronized
@@ -140,6 +147,7 @@ internal class ApprovalNotice(private val context: Context, private val isPanelH
         const val CHANNEL_ID = "droiddive_questions"
         const val NOTIFICATION_ID = 4202
         const val CHECK_MS = 700L
+        const val CONFIRM_MS = 400L
         const val LOCK_CHECK_MS = 500L
         const val REMOVAL_MS = 1_200L
 
