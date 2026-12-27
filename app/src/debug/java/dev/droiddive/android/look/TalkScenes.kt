@@ -39,6 +39,7 @@ internal class TalkScene(
     val filled: Int = 0,
     val notice: String? = null,
     val sheet: String? = null,
+    val settings: SettingsScene? = null,
     val state: () -> AgentUiState,
 )
 
@@ -109,6 +110,10 @@ internal fun TalkSceneView(scene: TalkScene, calm: Boolean, onPress: (String) ->
     val state = remember(scene) { scene.state() }
     var draft by remember(scene) { mutableStateOf(scene.draft) }
     CompositionLocalProvider(LocalCalmMotion provides calm) {
+        if (scene.settings != null) {
+            SettingsSceneView(scene.settings, onPress)
+            return@CompositionLocalProvider
+        }
         if (scene.setup != null) {
             var setup by remember(scene) { mutableStateOf(scene.setup) }
             val facts = SetupFacts(Blank.entries.take(scene.filled).toSet(), canBeRestricted = true)
@@ -198,11 +203,11 @@ class TalkLookActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         index = intent.getIntExtra(INDEX, 0)
-        setContent { TalkSceneView((TalkScenes.all + SetupScenes.all)[index], calm = !ValueAnimator.areAnimatorsEnabled()) { pressed += it } }
+        setContent { TalkSceneView((TalkScenes.all + SetupScenes.all + SettingsScenes.all)[index], calm = !ValueAnimator.areAnimatorsEnabled()) { pressed += it } }
     }
 
     internal fun show(scene: TalkScene) {
-        index = (TalkScenes.all + SetupScenes.all).indexOf(scene)
+        index = (TalkScenes.all + SetupScenes.all + SettingsScenes.all).indexOf(scene)
     }
 
     internal companion object {

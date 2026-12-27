@@ -28,6 +28,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -50,10 +51,13 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.password
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -161,17 +165,28 @@ fun DiveField(
     fill: Color = DiveColor.White,
     minLines: Int = 1,
     maxChars: Int = 1000,
+    placeholder: String = "",
+    singleLine: Boolean = false,
+    /** Shows dots instead of letters. */
+    hidden: Boolean = false,
+    keyboard: KeyboardOptions = KeyboardOptions.Default,
 ) {
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     BasicTextField(
         value = value,
         onValueChange = { onValueChange(it.take(maxChars)) },
-        modifier = modifier.fillMaxWidth().semantics { contentDescription = label },
+        modifier = modifier.fillMaxWidth().semantics {
+            contentDescription = label
+            if (hidden) password()
+        },
         textStyle = DiveType.Spoken.copy(color = DiveColor.Ink),
         cursorBrush = SolidColor(DiveColor.Blue),
         minLines = minLines,
-        maxLines = 4,
+        maxLines = if (singleLine) 1 else maxOf(4, minLines),
+        singleLine = singleLine,
+        visualTransformation = if (hidden) PasswordVisualTransformation() else VisualTransformation.None,
+        keyboardOptions = keyboard,
         interactionSource = source,
         decorationBox = { field ->
             Box(
@@ -182,7 +197,10 @@ fun DiveField(
                     .heightIn(min = 50.dp)
                     .padding(horizontal = 18.dp, vertical = 12.dp),
                 contentAlignment = Alignment.CenterStart,
-            ) { field() }
+            ) {
+                if (value.isEmpty() && placeholder.isNotEmpty()) DiveText(placeholder, DiveType.Spoken, DiveColor.Placeholder, Modifier.clearAndSetSemantics { })
+                field()
+            }
         },
     )
 }

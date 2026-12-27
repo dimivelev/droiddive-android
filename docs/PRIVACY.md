@@ -36,7 +36,7 @@ This is a plain-language description of what the app does with your data. It des
 
 ## 2. When data leaves your phone
 
-Data is sent to the task model **only while a task runs** (section 4a). "Test connection" in Settings sends a test picture and short test texts, never your screen, and only when you tap it. Data is sent to Google **only while a live session is running** — that is, after you tap **Start talking** and approve screen sharing, until you end the session (or the session ends due to error, idle timeout, screen lock, or revoked permissions).
+Data is sent to the task model **only while a task runs** (section 4a). **Test it** in Settings sends a test picture and short test texts, never your screen, and only when you tap it. Data is sent to Google **only while a live session is running** — that is, after you tap **Start talking** and approve screen sharing, until you end the session (or the session ends due to error, idle timeout, screen lock, or revoked permissions).
 
 While live:
 
@@ -76,9 +76,9 @@ In particular, per Google's [Gemini API Additional Terms](https://ai.google.dev/
 
 ## 4a. The task model
 
-During a task a second model operates the phone. You choose its provider, address and model in Settings. Before the first task DroidDive names the host and the model and asks for your agreement. It asks again if you change the address, the model or the extra options, or allow screenshots after agreeing to "Controls only".
+During a task a second model operates the phone. You choose its provider, address and model in Settings. After you add its key in Settings, DroidDive names the host and the model and asks for your agreement. If you have not agreed, it asks again when you type a task. It asks again if you change the address, the model or the extra options, or allow screenshots after agreeing with "Send no pictures" on.
 
-- **What it receives at each step:** your task, your later instructions and answers to its questions, the actions so far, its own notes from earlier screens of the same task, the text and controls on the screen, and one screenshot. This can include messages, notifications and other people's data. With "Controls only" switched on, no screenshot is sent.
+- **What it receives at each step:** your task, your later instructions and answers to its questions, the actions so far, its own notes from earlier screens of the same task, the text and controls on the screen, and one screenshot. This can include messages, notifications and other people's data. With "Send no pictures" switched on, no screenshot is sent.
 - **Approvals in a notification:** some screens hide DroidDive's floating bar. There a notification asks for your approval and shows what will be sent, such as a name and a phone number. It disappears when you lock the phone, but other apps that you allowed to read notifications can read it.
 - **OpenCode (default):** OpenCode passes requests to the company that runs the model. Its [privacy policy](https://opencode.ai/legal/privacy-policy) says prompts are not stored, except by hosted agents, which DroidDive does not use. The Go plan lists no training and 0 days of retention; its hosting country for this model is not named and may be outside the US and EU (read 2026-12-23).
 - **DeepSeek direct:** its [privacy policy](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html) says personal data is stored in China and used to improve models.
@@ -108,7 +108,7 @@ This section applies when a session runs in task mode (section 4a). In task mode
 
 - The **goal**, as the voice model wrote it from your words, plus any limits the app appends to it.
 - **Your later instructions**, your answers to its questions, and the outcome of each confirmation card.
-- The **action log**, the text and controls on the screen, and one screenshot per step. With "Controls only" on, no screenshot is sent.
+- The **action log**, the text and controls on the screen, and one screenshot per step. With "Send no pictures" on, no screenshot is sent.
 
 **What stays on the phone:**
 
@@ -127,7 +127,7 @@ This section applies when a session runs in task mode (section 4a). In task mode
 
 The app includes conservative guardrails:
 
-- Code-enforced blocklist for banking, payment/wallet, crypto, password-manager/authenticator, system-settings, permission-controller, installer, and Play Store surfaces. It is controlled by the **Strict safety** setting, which is on by default; turning it off disables the blocklist and card-number detection (not recommended).
+- Code-enforced blocklist for banking, payment/wallet, crypto, password-manager/authenticator, system-settings, permission-controller, installer, and Play Store surfaces. It is controlled by the **It stays out of** setting (strict safety), which is on by default; turning it off disables the blocklist and card-number detection (not recommended).
 - No reading or typing into password fields; password nodes are redacted from UI-tree data. Typing card-like numbers is refused in strict mode, and typed text is capped at 4,000 characters.
 - Bounded tool calls per user turn (24 in strict mode; 40 with strict safety off).
 - End session in the menu of the floating bar and in the app, and in the notification. Each ends the session, stops microphone and screen capture, and releases the overlays and network connection. (Stop always works, even if a guardrail fails.)
@@ -165,7 +165,7 @@ The microphone can pick up anyone near you, and the screen may show other people
 | Stop all capture immediately | Tap the words on the floating bar, then **End session**. Or press **End session** in the notification or in the app. |
 | Stop the microphone but keep looking at the screen | When DroidDive is quiet, press **Mute** on the floating bar or in the app (or the notification's **Mute** action). Live mic audio stops being sent; screen frames continue. While DroidDive is speaking, the first tap interrupts playback instead of muting — tap again once it is quiet to mute. |
 | Prevent certain screens from being seen | Apps with `FLAG_SECURE` (banking, password managers, DRM video) automatically appear black. Do not open other sensitive content while live. |
-| Delete your API key from the phone | Settings → Remove saved key (Gemini), or Remove this key (task model, for the address shown). |
+| Delete your API key from the phone | Settings → **Gemini listens and talks** → **Remove this key**, or for the task model Settings → **A second AI does whole tasks** → **They are paid for with** → **Remove the saved key**. |
 | Revoke the key for all uses | Delete/regenerate it at <https://aistudio.google.com/apikey>. |
 | Remove all local app data | Uninstall DroidDive or clear its storage in Android Settings → Apps → DroidDive. The old alpha.2 app (if kept installed) has separate storage; uninstall it separately to remove its data. |
 | Check what is stored | App-private preferences contain only your settings, connection test results, your task model agreement and the encrypted key payloads (`v1:<iv>:<ciphertext>`). No media or transcript files are created. Debug builds also keep a local timing log of steps (tool names, times and outcomes; no screen text, typed text or keys). |

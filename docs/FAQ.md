@@ -56,7 +56,7 @@ Partly. The model is instructed to reply in the language you speak, so short con
 
 ### 13. How do I change the voice?
 
-Open **Settings → Voice**. The app offers 16 Gemini Live prebuilt voices (default **Zephyr**, plus Puck, Charon, Kore, Fenrir, Aoede, Leda, Orus, and others). Save, then start a new session — voice configuration is sent when the session connects, so it doesn't change mid-session.
+Open **Settings** and tap **It speaks with the voice**. The app offers 16 Gemini Live prebuilt voices (default **Zephyr**, plus Puck, Charon, Kore, Fenrir, Aoede, Leda, Orus, and others). It is saved at once. Then start a new session — voice configuration is sent when the session connects, so it doesn't change mid-session.
 
 ### 14. Can I use Gemini Live 1 (`gemini-live-1`) or another model?
 

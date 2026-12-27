@@ -12,7 +12,6 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.view.WindowManager
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -71,7 +70,8 @@ fun DroidDiveApp() {
     val context = LocalContext.current
     val store = remember(context) { SettingsStore(context) }
 
-    var showSettings by rememberSaveable { mutableStateOf(false) }
+    /** The page of the settings to open, or null while they are closed. */
+    var settingsAt by rememberSaveable { mutableStateOf<SettingsPlace?>(null) }
     var settings by remember { mutableStateOf(store.load()) }
     var hasApiKey by remember { mutableStateOf(store.hasApiKey()) }
 
@@ -184,7 +184,7 @@ fun DroidDiveApp() {
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    LaunchedEffect(resumeTick, showSettings) {
+    LaunchedEffect(resumeTick, settingsAt) {
         refreshAll()
         taskModelReady = withContext(Dispatchers.IO) { store.worker.readiness() == WorkerReadiness.READY }
         val current = AgentRuntime.state.value
@@ -395,7 +395,7 @@ fun DroidDiveApp() {
             SetupAct.START -> goLive()
             SetupAct.LATER -> setup = setup.copy(stage = if (facts().complete) SetupStage.CLOSED else SetupStage.PAUSED, issue = null)
             SetupAct.CLOSE -> setup = setup.copy(stage = SetupStage.CLOSED)
-            SetupAct.SETTINGS -> showSettings = true
+            SetupAct.SETTINGS -> settingsAt = SettingsPlace.HOME
         }
     }
 
@@ -420,89 +420,100 @@ fun DroidDiveApp() {
         NeedsTaskModelSheet(
             onSetUp = {
                 needsTaskModel = false
-                showSettings = true
+                settingsAt = SettingsPlace.TASKS
             },
             onDismiss = { needsTaskModel = false },
         )
     }
 
-    if (showSettings) {
-        BackHandler { showSettings = false }
-        SettingsScreen(
-            settings = settings,
-            hasApiKey = hasApiKey,
-            onSave = { newSettings, newKey ->
-                store.save(SettingsValidation.normalize(newSettings))
-                if (newKey != null && newKey.isNotBlank()) {
-                    try {
-                        store.saveApiKey(newKey.trim())
-                    } catch (e: Exception) {
-                        // Never crash on a Keystore failure; keep settings and explain on the page.
-                        guidance = "Couldn't save the API key securely on this device. Please try again."
-                    }
-                }
-                settings = store.load()
-                hasApiKey = store.hasApiKey()
-                showSettings = false
-            },
-            onClearApiKey = {
-                store.clearApiKey()
-                hasApiKey = false
-            },
-            onBack = { showSettings = false },
-        )
-    } else {
-        val showSetup = setup.isOpen && !active && agentState.lastError == null && agentState.phase != AgentPhase.ERROR
-        PageInFront(if (showSetup) Ground.WHITE else pageGround(agentState))
-        CompositionLocalProvider(LocalCalmMotion provides remember(resumeTick) { !ValueAnimator.areAnimatorsEnabled() }) {
-            if (showSetup) {
-                SetupPage(
-                    state = setup,
-                    facts = facts(),
-                    notice = guidance,
-                    onAct = { act(it) },
-                    onBlank = { blank ->
-                        store.setupStarted = true
-                        guidance = null
-                        setup = setup.choose(blank, facts(), store.firstRunDone)
-                    },
-                    onPick = { setup = setup.copy(pick = it) },
-                )
-                return@CompositionLocalProvider
-            }
-            TalkScreen(
-                state = agentState,
-                draft = taskDraft,
-                onDraftChange = { taskDraft = it },
-                taskModelReady = taskModelReady,
-                firstRequest = if (setup.stage == SetupStage.FIRST_REQUEST) FIRST_REQUESTS[setup.pick] else null,
+    CompositionLocalProvider(LocalCalmMotion provides remember(resumeTick) { !ValueAnimator.areAnimatorsEnabled() }) {
+        settingsAt?.let { start ->
+            PageInFront(Ground.WHITE)
+            SettingsPages(
+                settings = settings,
+                hasGeminiKey = hasApiKey,
+                tasks = rememberSaveable(saver = TaskAiState.saver(store.worker)) { TaskAiState(store.worker) },
                 notice = guidance,
-                actions = TalkActions(
-                    onStart = { goLive() },
-                    onEnd = { AgentForegroundService.stop(context) },
-                    onToggleMute = { AgentForegroundService.toggleMute(context) },
-                    onSend = { text -> AgentForegroundService.sendText(context, text) },
-                    onStartTask = { startTask() },
-                    onStopTask = { AgentForegroundService.stopTask(context) },
-                    onContinueTask = {
-                        leaveWhenRunning = true
-                        AgentForegroundService.continueTask(context)
+                start = start,
+                actions = SettingsActions(
+                    onChange = { changed ->
+                        store.save(changed)
+                        settings = SettingsValidation.normalize(changed)
                     },
-                    onAnswer = { id, text ->
-                        leaveWhenRunning = true
-                        AgentForegroundService.answerTask(context, id, text)
-                    },
-                    onLeave = { (context as? Activity)?.moveTaskToBack(true) },
-                    onOpenSettings = { showSettings = true },
-                    onFixKey = {
+                    onSaveKey = { key ->
                         guidance = null
-                        AgentRuntime.dismissError()
-                        setup = if (hasApiKey) SetupState.deadKey() else openedSetup()
+                        val saved = withContext(Dispatchers.IO) { runCatching { store.saveApiKey(key) }.isSuccess }
+                        hasApiKey = store.hasApiKey()
+                        saved && hasApiKey
                     },
-                    onDismissError = { AgentRuntime.dismissError() },
+                    onRemoveKey = {
+                        store.clearApiKey()
+                        hasApiKey = false
+                    },
+                    onGetKey = {
+                        guidance = null
+                        openGoogle()
+                    },
+                    onClose = {
+                        guidance = null
+                        settingsAt = null
+                    },
                 ),
             )
+            return@CompositionLocalProvider
         }
+        val showSetup = setup.isOpen && !active && agentState.lastError == null && agentState.phase != AgentPhase.ERROR
+        PageInFront(if (showSetup) Ground.WHITE else pageGround(agentState))
+        if (showSetup) {
+            SetupPage(
+                state = setup,
+                facts = facts(),
+                notice = guidance,
+                onAct = { act(it) },
+                onBlank = { blank ->
+                    store.setupStarted = true
+                    guidance = null
+                    setup = setup.choose(blank, facts(), store.firstRunDone)
+                },
+                onPick = { setup = setup.copy(pick = it) },
+            )
+            return@CompositionLocalProvider
+        }
+        TalkScreen(
+            state = agentState,
+            draft = taskDraft,
+            onDraftChange = { taskDraft = it },
+            taskModelReady = taskModelReady,
+            firstRequest = if (setup.stage == SetupStage.FIRST_REQUEST) FIRST_REQUESTS[setup.pick] else null,
+            notice = guidance,
+            actions = TalkActions(
+                onStart = { goLive() },
+                onEnd = { AgentForegroundService.stop(context) },
+                onToggleMute = { AgentForegroundService.toggleMute(context) },
+                onSend = { text -> AgentForegroundService.sendText(context, text) },
+                onStartTask = { startTask() },
+                onStopTask = { AgentForegroundService.stopTask(context) },
+                onContinueTask = {
+                    leaveWhenRunning = true
+                    AgentForegroundService.continueTask(context)
+                },
+                onAnswer = { id, text ->
+                    leaveWhenRunning = true
+                    AgentForegroundService.answerTask(context, id, text)
+                },
+                onLeave = { (context as? Activity)?.moveTaskToBack(true) },
+                onOpenSettings = {
+                    guidance = null
+                    settingsAt = SettingsPlace.HOME
+                },
+                onFixKey = {
+                    guidance = null
+                    AgentRuntime.dismissError()
+                    setup = if (hasApiKey) SetupState.deadKey() else openedSetup()
+                },
+                onDismissError = { AgentRuntime.dismissError() },
+            ),
+        )
     }
 }
 
@@ -521,7 +532,6 @@ private fun PageInFront(ground: Ground) {
         bars.isAppearanceLightStatusBars = dark
         bars.isAppearanceLightNavigationBars = dark
         onDispose {
-            // Settings are still dark.
             bars.isAppearanceLightStatusBars = false
             bars.isAppearanceLightNavigationBars = false
         }

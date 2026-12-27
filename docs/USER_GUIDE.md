@@ -123,7 +123,7 @@ While DroidDive is speaking, your microphone audio is deliberately replaced with
 
 ### Tasks started by voice
 
-This works when the task model is set up and you have agreed to its notice in Settings. Otherwise the session runs as in section 4, the screen goes to Gemini, and a note at the top says so. Voice tasks also need the display-over-other-apps permission. Without it, the session uses the same normal mode.
+This works when the task model is set up and you have agreed to its notice, which appears in Settings after you add its key, or when you type your first task. Otherwise the session runs as in section 4, the screen goes to Gemini, and a note at the top says so. Voice tasks also need the display-over-other-apps permission. Without it, the session uses the same normal mode.
 
 In this mode the live voice model has seven tools: start a task, update it, pass on your yes or no to a confirmation, get its status, stop it, open an app, and press a key (back or home). It does not see your screen. The task model sees the screen, but only while a task runs.
 
@@ -173,7 +173,7 @@ In this mode the live voice model has seven tools: start a task, update it, pass
 - **Work offline.** It needs a live connection to Google's Gemini API.
 - **Run in the background without you.** Nothing is captured before you press Start talking and approve screen sharing, and everything stops when you end the session.
 - **Be perfect.** With 1 FPS vision the model can misread a busy screen or tap the wrong thing, and snapping is a heuristic — it can pick a nearby control within ~28 dp that you didn't mean. Review what it is about to do; ask by label ("tap Send") when possible, and don't run it unattended on anything important.
-- **Ignore the blocklist if you turn off Strict safety.** Settings has a **Strict safety** switch (on by default). Turning it off disables the package blocklist and card-number check. Leave it on.
+- **Ignore the blocklist if you turn off Strict safety.** Settings has the line **It stays out of banking, payment and password apps** (strict safety, on by default). Letting DroidDive into every app, which asks twice, disables the package blocklist and card-number check. Leave it on.
 
 ---
 
