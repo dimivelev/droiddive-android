@@ -13,6 +13,7 @@ import android.view.animation.AccelerateInterpolator
 import dev.droiddive.android.runtime.AgentPhase
 import dev.droiddive.android.runtime.AgentUiState
 import dev.droiddive.android.runtime.isActive
+import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
@@ -49,6 +50,14 @@ class HudOverlayView(
     // The bar is above the keyboard's place by default: Android draws a keyboard over windows like this one.
     private var atTop = true
     private var menuOpen = false
+
+    /** How far from its edge the person left the open bar, and the finger that moves it now. */
+    private var away = 0
+    private var dragging = false
+    private var fingerY = 0f
+    private var fingerOnBar = false
+    private var dragFrom = 0
+    private val slop = ViewConfiguration.get(context).scaledTouchSlop
     private var decidedFor: Pair<String, OverlayScreenBounds>? = null
     private var voiceMakesWay = false
 
@@ -109,6 +118,12 @@ class HudOverlayView(
         if (taskCard.needsAnswer) {
             menuOpen = false
             setFolded(false)
+            // A card has its fixed place at the edge, at once: there it fits, and nothing moves under a finger.
+            dragging = false
+            if (!folded && !fold.isMoving && place != restPlace()) {
+                slide.stop()
+                moveWindow(restPlace())
+            }
         }
         refreshPresence()
         voice.render(lastState, taskCard.needsAnswer, menuOpen, atTop, geometry)
@@ -192,6 +207,7 @@ class HudOverlayView(
     internal fun moveBar(toTop: Boolean) {
         if (toTop == atTop) return
         atTop = toTop
+        away = 0
         menuOpen = false
         applyAnchor()
         refresh()
@@ -291,7 +307,7 @@ class HudOverlayView(
             return
         }
         if (next) {
-            val open = geometry.open(atTop)
+            val open = openPlace()
             val side = geometry.folded(foldRight, 0, folding.size, folding.height).x
             slideTo(open.copy(x = side - foldedX()))
         } else {
@@ -301,7 +317,7 @@ class HudOverlayView(
                 val top = place.countedFrom(false, geometry.bounds.height, folding.height)
                 moveWindow(BarPlace(x, top.y).countedFrom(!atTop, geometry.bounds.height, folding.height))
             }
-            slideTo(geometry.open(atTop))
+            slideTo(openPlace())
         }
         requestLayout()
         fold.to(if (next) 1f else 0f) { onFolded() }
@@ -311,7 +327,7 @@ class HudOverlayView(
         slide.stop()
         if (folded) {
             openGroup.visibility = GONE
-            foldY = geometry.open(atTop).countedFrom(false, geometry.bounds.height, folding.height).y
+            foldY = openPlace().countedFrom(false, geometry.bounds.height, folding.height).y
         } else {
             foldedGroup.visibility = GONE
             moveMarks(null, 0f, 0f)
@@ -354,7 +370,16 @@ class HudOverlayView(
     // ---- Window --------------------------------------------------------------------------------
 
     private fun restPlace(): BarPlace =
-        if (folded) geometry.folded(foldRight, foldY, folding.size, folding.height) else geometry.open(atTop)
+        if (folded) geometry.folded(foldRight, foldY, folding.size, folding.height) else openPlace()
+
+    private fun openPlace(): BarPlace = geometry.open(atTop, if (taskCard.needsAnswer) 0 else away, openGroup.measuredHeight)
+
+    /** The bar may have grown past the edge of the screen, or have room again for where the person left it. */
+    private fun keepInPlace() {
+        if (folded || fold.isMoving || dragging) return
+        val goal = restPlace()
+        if (goal != if (slide.isMoving) slideGoal else place) slideTo(goal)
+    }
 
     private fun moveWindow(next: BarPlace) {
         place = next
@@ -386,6 +411,7 @@ class HudOverlayView(
         val next = readGeometry(fresh)
         if (next.bounds == geometry.bounds) return
         geometry = next
+        dragging = false
         settle()
         if (menuOpen) {
             menuOpen = false
@@ -468,6 +494,7 @@ class HudOverlayView(
         foldedGroup.layout(0, 0, foldedGroup.measuredWidth, foldedGroup.measuredHeight)
         placeFolded()
         applyOffsets()
+        if (away > 0) post(::keepInPlace)
     }
 
     // ---- Touch ---------------------------------------------------------------------------------
@@ -476,10 +503,66 @@ class HudOverlayView(
     override fun dispatchTouchEvent(event: MotionEvent): Boolean =
         CardPressGuard.isInjected(event.flags) || super.dispatchTouchEvent(event)
 
+    /** The open bar follows the finger up and down, from any part of it. A tap still presses what is under it. */
+    override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                fingerY = event.rawY
+                dragging = false
+                // An open menu may scroll, so then only the row above it moves the bar.
+                val row = IntArray(2).also(voice.row::getLocationInWindow)[1] - IntArray(2).also(::getLocationInWindow)[1]
+                fingerOnBar = !menuOpen || event.y.toInt() in row..row + voice.row.height
+            }
+            MotionEvent.ACTION_MOVE -> return startsDrag(event)
+        }
+        return false
+    }
+
+    private fun startsDrag(event: MotionEvent): Boolean {
+        val may = fingerOnBar && !folded && !fold.isMoving && !taskCard.needsAnswer
+        if (!may || abs(event.rawY - fingerY) <= slop) return false
+        slide.stop()
+        dragging = true
+        dragFrom = place.countedFrom(false, geometry.bounds.height, height).y
+        return true
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        // Touches that no button took, such as on the signal, come here from the start.
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) return !folded
+        if (!dragging && !(event.actionMasked == MotionEvent.ACTION_MOVE && startsDrag(event))) return true
+        when (event.actionMasked) {
+            MotionEvent.ACTION_MOVE -> {
+                val top = dragFrom + (event.rawY - fingerY).roundToInt()
+                val least = geometry.open(true).y
+                val inside = geometry.open(true, top - least, height)
+                moveWindow(inside.countedFrom(!atTop, geometry.bounds.height, height))
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> leaveHere()
+        }
+        return true
+    }
+
+    /** The bar stays where the finger left it, and grows toward the middle of the screen from there. */
+    private fun leaveHere() {
+        dragging = false
+        val top = place.countedFrom(false, geometry.bounds.height, height).y
+        val upper = geometry.isUpper(top, height)
+        val here = place.countedFrom(!upper, geometry.bounds.height, height)
+        away = here.y - geometry.open(upper).y
+        if (upper != atTop) {
+            atTop = upper
+            applyAnchor()
+            refresh()
+            requestLayout()
+        }
+        moveWindow(here)
+    }
+
     /** The folded stone follows the finger and springs to the nearer side. A tap opens the bar. */
     @SuppressLint("ClickableViewAccessibility")
     private fun setUpDrag() {
-        val slop = ViewConfiguration.get(context).scaledTouchSlop
         var downX = 0f
         var downY = 0f
         var start = place

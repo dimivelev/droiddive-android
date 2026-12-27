@@ -6,6 +6,7 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Until
 import dev.droiddive.android.look.LookActivity
 import dev.droiddive.android.look.LookScenes
+import dev.droiddive.android.look.SetupScenes
 import dev.droiddive.android.look.TalkLookActivity
 import dev.droiddive.android.look.TalkScenes
 import org.junit.Assert.assertTrue
@@ -36,7 +37,7 @@ class BarPicturesTest {
     /** The app's own page, one state after another. */
     @Test
     fun everyPageCanBeShown() {
-        TalkScenes.all.forEachIndexed { index, scene ->
+        (TalkScenes.all + SetupScenes.all).forEachIndexed { index, scene ->
             phone.context.startActivity(
                 Intent(phone.context, TalkLookActivity::class.java)
                     .putExtra(TalkLookActivity.INDEX, index)

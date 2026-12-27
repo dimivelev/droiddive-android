@@ -121,6 +121,75 @@ class BarViewTest {
         pass(FRAME_MS)
     }
 
+    /** Pulls the bar by [dy], from a place in the bar. */
+    private fun pull(x: Float, y: Float, dy: Float) {
+        val start = SystemClock.uptimeMillis()
+        fun send(action: Int, at: Float) {
+            val event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, x, at, 0)
+            bar.dispatchTouchEvent(event)
+            event.recycle()
+            pass(FRAME_MS)
+        }
+        send(MotionEvent.ACTION_DOWN, y)
+        for (step in 1..10) send(MotionEvent.ACTION_MOVE, y + dy * step / 10)
+        send(MotionEvent.ACTION_UP, y + dy)
+        settle()
+    }
+
+    /** The top of the bar on the screen. */
+    private fun topOfBar(): Int = bar.place.countedFrom(false, screen.height, bar.height).y
+
+    @Test
+    fun `the open bar stays where it was pulled, and a pull presses nothing`() {
+        show(idle)
+        val top = topOfBar()
+        val mute = placeInBar(checkNotNull(shown("Mute")))
+        pull(38f, 38f, 100f)
+        assertEquals("from the signal, which is no button", top + 100, topOfBar())
+        pull(mute.exactCenterX(), mute.exactCenterY(), 50f)
+        assertEquals(top + 150, topOfBar())
+        assertEquals("nothing was pressed", emptyList<String>(), calls)
+        assertNull("the menu stayed closed", shown("Fold away"))
+
+        touch(mute.exactCenterX(), mute.exactCenterY())
+        assertEquals("a tap still presses", listOf("onToggleMute"), calls)
+
+        pull(60f, 38f, 5_000f)
+        assertEquals("it stops above the lower edge", 700 - 24 - 12, topOfBar() + bar.height)
+        assertTrue("there it grows upward", bar.place.fromBottom)
+    }
+
+    @Test
+    fun `a card has its place at the edge, and the bar goes back after the answer`() {
+        show(idle)
+        val top = topOfBar()
+        pull(60f, 38f, 200f)
+        bar.render(asking)
+        assertEquals("at once, before anyone can press", top, topOfBar())
+        settle()
+        assertEquals(top, topOfBar())
+        pull(60f, 38f, 200f)
+        assertEquals("a card is not pulled away", top, topOfBar())
+        show(running)
+        assertEquals(top + 200, topOfBar())
+    }
+
+    @Test
+    fun `a bar that grows stays on the screen`() {
+        show(idle)
+        pull(60f, 38f, 260f)
+        val left = topOfBar()
+        bar.setMenuOpen(true)
+        settle()
+        assertTrue("${topOfBar()} + ${bar.height}", topOfBar() + bar.height <= 700 - 24 - 12)
+        bar.setMenuOpen(false)
+        settle()
+        assertEquals(left, topOfBar())
+        bar.moveBar(toTop = false)
+        settle()
+        assertEquals("the menu still sends it to the edge", BarPlace(12, 24 + 12, fromBottom = true), bar.place)
+    }
+
     private fun placeInBar(view: View): Rect {
         val window = IntArray(2).also(bar::getLocationInWindow)
         val at = IntArray(2).also(view::getLocationInWindow)

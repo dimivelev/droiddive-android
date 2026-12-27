@@ -57,6 +57,18 @@ class BarPlaceTest {
     }
 
     @Test
+    fun `the open bar stays where it was left, as far as it fits`() {
+        val bar = BarGeometry(phone, density = 1f)
+        assertEquals(BarPlace(12, 142), bar.open(atTop = true, away = 100, height = 76))
+        assertEquals(BarPlace(12, 132, fromBottom = true), bar.open(atTop = false, away = 100, height = 76))
+        assertEquals("Not over the edge", bar.open(atTop = true), bar.open(atTop = true, away = -50, height = 76))
+        assertEquals("It ends above the lower edge", 800 - 20 - 12, bar.open(atTop = true, away = 5000, height = 300).y + 300)
+        assertEquals("A bar as high as the screen has one place", bar.open(atTop = true), bar.open(atTop = true, away = 100, height = 726))
+        assertTrue(bar.isUpper(100, height = 76))
+        assertFalse(bar.isUpper(500, height = 76))
+    }
+
+    @Test
     fun `a place can be counted from the other edge without moving`() {
         val top = BarPlace(12, 42)
         val bottom = top.countedFrom(bottom = true, screenHeight = 800, windowHeight = 76)

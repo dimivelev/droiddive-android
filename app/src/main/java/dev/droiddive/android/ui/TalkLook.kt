@@ -42,7 +42,7 @@ data class SlipLook(val signal: Signal, val word: String, val line: String, val 
 enum class SlipButton { STOP_TASK, PUT_AWAY }
 
 /** Why there is no session. */
-data class FailLook(val signal: Signal, val title: String, val line: String, val fixInSettings: Boolean)
+data class FailLook(val signal: Signal, val title: String, val line: String, val fixInSettings: Boolean, val needsKey: Boolean = false)
 
 /** Null when no task or request takes the whole page. */
 fun turnLook(state: AgentUiState): TurnLook? {
@@ -160,8 +160,8 @@ fun failLook(message: String?): FailLook {
     fun has(vararg words: String) = words.any { text.contains(it, ignoreCase = true) }
     return when {
         has("quiet spell") -> FailLook(Signal.OFF, "Closed after a quiet spell", "Nobody spoke for a while, so Gemini closed the line. Nothing is broken.", false)
-        has("API key isn't working") -> FailLook(Signal.FAILED, "Your key does not work", "DroidDive uses that key to reach Gemini. Put in a new key, then start again.", true)
-        has("Add your Gemini API key") -> FailLook(Signal.FAILED, "There is no key yet", "DroidDive needs your Gemini key to talk.", true)
+        has("API key isn't working") -> FailLook(Signal.FAILED, "Your key does not work", "DroidDive uses that key to reach Gemini. Put in a new key, then start again.", true, needsKey = true)
+        has("Add your Gemini API key") -> FailLook(Signal.FAILED, "There is no key yet", "DroidDive needs your Gemini key to talk.", true, needsKey = true)
         has("Connection lost") -> FailLook(Signal.FAILED, "The connection was lost", "Check that your phone is online, then start again.", false)
         has("Gemini is busy") -> FailLook(Signal.FAILED, "Gemini is busy", "This is on Google’s side, not your phone. Wait a moment, then start again.", false)
         has("Microphone could not start") ->

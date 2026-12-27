@@ -16,11 +16,11 @@ A 45–55 second demo is scripted in [`docs/product/GO_TO_MARKET.md`](docs/produ
 
 | Time | On screen | What happens |
 |---|---|---|
-| 0–5 s | Home → tap **Go Live** | HUD pill appears on top of the phone's apps. |
+| 0–5 s | Start page → tap **Start talking** | The floating bar appears on top of the phone's apps. |
 | 5–15 s | An app with a confusing error or settings page | You ask: "What does this error mean? What should I tap?" |
 | 15–25 s | Ink overlay | The agent answers aloud and draws a box and an arrow around the right control. |
 | 25–38 s | Messages app | You say: "Open Messages and text Alex I'm running 10 minutes late." The agent opens the app and types the text. |
-| 38–48 s | Draft not sent; HUD | You stay in control: review the draft yourself, and tap **Stop** (or **End Session** on Home) when done. |
+| 38–48 s | Draft not sent; HUD | You stay in control: review the draft yourself, and press **End session** in the bar's menu or in the app when done. |
 | 48–55 s | End card | HUD and ink vanish; mic, screen capture, and notification stop. |
 
 **Emulator smoke check (Android 15, API 35):** GitHub Actions run [`50091708563`](https://github.com/dimivelev/droiddive-android/actions/runs/50091708563) at commit `4d57864` passed the build job and the Android 15 API 35 emulator smoke check for the alpha.3 DroidDive build — it launches and renders the first-run home screen. That check covers **launch and first-run UI only**; it does not exercise a live Gemini session, screen capture, audio, or Accessibility actions. **No physical-device run and no live-key session has been verified by the maintainers for alpha.3.** Timings and full evidence: [`docs/QA_REPORT.md`](docs/QA_REPORT.md) and [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md).
@@ -50,7 +50,7 @@ The 13 tool names and their arguments are unchanged. Alpha.3 is still a debug-si
 - **Talks without interrupting itself; you control the floor:** an echo gate sends silent PCM instead of live mic audio while DroidDive speaks, with tuned server VAD and best-effort AEC/noise suppression. Tap the **mic / Interrupt** button (HUD or Home; cyan stop icon) to stop playback, drop the rest of that reply, and speak after a brief 250 ms tail. When DroidDive is quiet, the same button mutes/unmutes.
 - **Operates the phone via Accessibility:** tap by label (`tap_text`) or coordinates, long-press, swipe/scroll, type into the focused field, press Back/Home/Recents/notification keys, open apps or `http(s)` URLs, and read the UI tree. `tap`/`long_press` automatically snap to nearby controls and report what they actually hit.
 - **Draws click-through ink annotations** over other apps — boxes, circles, arrows, text labels, and tap ripples that never block your touches.
-- **Draggable floating HUD** with live state, captions, mic/Interrupt, and a one-tap **Stop** button; a persistent notification keeps Stop one swipe away.
+- **Draggable floating HUD** with live state, captions, Mute/Interrupt, and **Stop task** while a task runs. Tap its words for the menu with **End session**; a persistent notification keeps **End session** one swipe away.
 - **Typed input** when you can't talk out loud.
 - **Conservative guardrails on by default:** encrypted API key, no key logging, a code-enforced blocklist for banking/payment/password-manager/system-settings/installer surfaces, no typing into password fields or card numbers, bounded tool calls, and instant Stop.
 
@@ -109,14 +109,14 @@ The debug variant installs as `dev.droiddive.android.debug` with launcher label 
 
 1. **Get a Gemini API key.** Open <https://aistudio.google.com/apikey>, sign in, create a key, and copy it. A free-tier key works for trying the app; prefer a dedicated project with a quota cap, and avoid sensitive accounts on the free tier (see [Safety & privacy](#safety--privacy)).
 2. **Install DroidDive** from Releases, the CI artifact, or `adb install -r ...` (above). Coming from the old alpha.2 app? DroidDive is a separate, fresh install — keep or uninstall old alpha.2 manually, and expect to enter your key and grant permissions again.
-3. **Save your key.** Open **Settings** in DroidDive (or follow the setup checklist), paste the key, and save. It is encrypted with Android Keystore in DroidDive's own storage and never shown in full again.
-4. **Grant the permissions** the checklist links to:
+3. **Save your key.** DroidDive's first page takes you through the setup. Copy the key, come back and press **Paste**. You can change it later in **Settings**. It is encrypted with Android Keystore in DroidDive's own storage and never shown in full again.
+4. **Grant the permissions** the setup asks for, one after the other:
    - **Microphone** — allow while using the app.
    - **Overlay ("Display over other apps" / "Appear on top")** — draws the HUD and ink over other apps.
    - **Accessibility** — enable **DroidDive** under *Downloaded apps* / *Installed apps* / *Installed services*. On Android 14+ this also enables flicker-free window capture (HUD kept out of frames). **Android 13+ sideload tip:** if the switch is greyed out with a "Restricted setting" notice, open **App info → ⋮ → Allow restricted settings**, then come back and enable Accessibility. *(If the HUD ever flickers on Android 14+, toggle DroidDive Accessibility off and on once and start a new session.)*
    - **Notifications** (Android 13+) — optional but recommended, so the Stop button stays in your notification shade.
-5. **Tap Go Live** on Home and accept Android's screen-capture prompt (**Entire screen → Start now**). The prompt is shown every session (used for the MediaProjection fallback); the HUD pill appears on top of your apps.
-6. **Talk or type.** Open any app and ask; or use the type-instead control to send a written message. While DroidDive speaks, tap the mic/Interrupt button (HUD or Home) to cut in.
+5. **Press Start** and accept Android's screen-capture prompt (**Entire screen → Start now**). The prompt is shown every session (used for the MediaProjection fallback); the HUD pill appears on top of your apps.
+6. **Talk or type.** Open any app and ask; or type in DroidDive. While DroidDive speaks, press **Interrupt** on the bar or in the app to cut in.
 
 Full walkthrough and fixes: [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md).
 
@@ -136,7 +136,7 @@ Full walkthrough and fixes: [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md).
 - **What stays on your phone:** the API key, encrypted at rest with Android Keystore (AES-256-GCM) and excluded from cloud backup and device transfer; app settings; in-memory captions/transcripts that are not written to storage. DroidDive stores its data only in its own app storage — the old alpha.2 app keeps its own data separately until you uninstall it.
 - **Guardrails, not magic:** code-enforced blocklist for banking/payment/password-manager and system-settings/permission/installer surfaces (keep the **Strict safety** setting on), no typing into password fields or card numbers, bounded tool calls, and Stop always one tap away. With Strict safety on, frames from a blocklisted foreground app are not uploaded. Secure windows (`FLAG_SECURE`) capture as black. Prompt injection and an incomplete blocklist remain real limits — watch what the agent is doing, and don't use it for sensitive accounts. There is **no confirm-before-send card yet**: the model is asked to check with you before irreversible actions, but do sends, deletes, and payments yourself. Details: [`docs/security/SAFETY_RULES.md`](docs/security/SAFETY_RULES.md).
 - **Google's terms apply:** on the Gemini API free tier, Google may use input and output (including your screen frames and audio) to improve its products, and human reviewers may read or annotate it. Use a paid-tier key or non-sensitive test content if that is not acceptable.
-- **Stop:** HUD **Stop**, the notification's **Stop**, or **End Session** on Home closes the connection and releases mic, screen capture, overlays, and the foreground service.
+- **Stop:** **End session** in the menu of the floating bar (tap its words) or in the app, or in the notification, closes the connection and releases mic, screen capture, overlays, and the foreground service.
 
 Read [`docs/PRIVACY.md`](docs/PRIVACY.md) for the full plain-language policy and [`docs/security/THREAT_MODEL.md`](docs/security/THREAT_MODEL.md) for the threat model.
 
@@ -147,7 +147,7 @@ Read [`docs/PRIVACY.md`](docs/PRIVACY.md) for the full plain-language policy and
 - **Manual interrupt, not voice barge-in.** While DroidDive speaks, the mic uplink carries silent PCM so speaker echo can't make the agent interrupt itself. You cannot cut in by talking over it — tap the mic/Interrupt button (HUD or Home). Device echo cancellation/noise suppression are best-effort and vary by phone; a brief 250 ms tail follows an interrupt.
 - **Tap snapping is heuristic.** `tap`/`long_press` snap to the nearest visible clickable/editable/checkable (or long-clickable) control within ~28 dp (~24 dp for long-press) and report the actual coordinates/target; taps far from any control are sent raw. Dense or overlapping layouts can still snap to the wrong control — ask by label (`tap_text`) when possible.
 - **1 FPS vision.** The model sees at most one screenshot per second (new frames are sent as early as the budget allows after tool calls or typed messages), so fast animations and transient popups can be missed, and coordinates can be slightly stale.
-- **One session at a time, no automatic reconnect.** If the connection drops or the server closes an idle session after 120 seconds, the session ends and you tap **Go Live** again.
+- **One session at a time, no automatic reconnect.** If the connection drops or the server closes an idle session after 120 seconds, the session ends and you tap **Start talking** again.
 - **Long-lived API key on the device.** This sideload MVP keeps your Gemini key encrypted on the phone and sends it directly to Google. Production apps should mint short-lived ephemeral tokens from a backend instead. Use a key restricted to the Generative Language API, with quota limits, and revoke it in AI Studio if needed.
 - **Secure windows appear black.** Apps using `FLAG_SECURE` (banking, password managers, DRM video such as Netflix) produce blank frames or are skipped and are not readable or operable.
 - **OEM battery killers.** Xiaomi/HyperOS, Samsung, Huawei, and others may stop the session or block overlays in the background unless you allow autostart, unrestricted battery, and background pop-up windows.

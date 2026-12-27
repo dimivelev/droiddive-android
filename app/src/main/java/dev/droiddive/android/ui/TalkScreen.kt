@@ -87,9 +87,6 @@ import dev.droiddive.android.ui.design.flood
 import dev.droiddive.android.ui.design.stoneButton
 import kotlinx.coroutines.delay
 
-/** Something that has to be set up before the first talk. */
-data class SetupStep(val title: String, val why: String, val button: String, val onFix: () -> Unit)
-
 class TalkActions(
     val onStart: () -> Unit,
     val onEnd: () -> Unit,
@@ -102,6 +99,8 @@ class TalkActions(
     /** Steps aside, so that the other app is in front. */
     val onLeave: () -> Unit,
     val onOpenSettings: () -> Unit,
+    /** Google refused the key, so the user needs a new one. */
+    val onFixKey: () -> Unit,
     val onDismissError: () -> Unit,
 )
 
@@ -116,7 +115,8 @@ fun TalkScreen(
     onDraftChange: (String) -> Unit,
     /** Tasks go to a second AI, so Gemini will not see the screen. Known before a session starts. */
     taskModelReady: Boolean,
-    setup: List<SetupStep>,
+    /** What the user chose to say in the first conversation. */
+    firstRequest: String?,
     /** Why the last thing that the user asked for did not happen. */
     notice: String?,
     actions: TalkActions,
@@ -149,11 +149,11 @@ fun TalkScreen(
                 val turn = if (active) turnLook(state) else null
                 when {
                     turn != null -> key(turn.question?.id, turn.title) { TurnPage(turn, state, notice, actions, tight) }
-                    ground == Ground.RED || ground == Ground.INK -> FailPage(state, setup, notice, actions, footer, tight)
-                    ground == Ground.BLUE -> StartPage(taskModelReady, setup, notice, onDraftChange, actions, footer)
+                    ground == Ground.RED || ground == Ground.INK -> FailPage(state, notice, actions, footer, tight)
+                    ground == Ground.BLUE -> StartPage(taskModelReady, notice, onDraftChange, actions, footer)
                     else -> {
                         val task = state.task?.takeIf { it.taskId != putAway }
-                        TalkPage(state, slipLook(task), task?.goal, draft, onDraftChange, setup, notice, { putAway = task?.taskId }, actions, footer)
+                        TalkPage(state, slipLook(task), task?.goal, draft, onDraftChange, firstRequest, notice, { putAway = task?.taskId }, actions, footer)
                     }
                 }
             }
@@ -211,7 +211,6 @@ private val HERO = listOf(Signal.LISTENING, Signal.SPEAKING, Signal.RUNNING, Sig
 @Composable
 private fun ColumnScope.StartPage(
     taskModelReady: Boolean,
-    setup: List<SetupStep>,
     notice: String?,
     onDraftChange: (String) -> Unit,
     actions: TalkActions,
@@ -235,26 +234,23 @@ private fun ColumnScope.StartPage(
         DiveText("Say it. DroidDive answers, or does it for you.", DiveType.PageTitle, white, Modifier.arrives().semantics { heading() })
     }
     Footer(footer) {
-        if (setup.isEmpty()) {
-            Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(DiveSpace.Space7)) {
-                SUGGESTIONS.forEachIndexed { index, words ->
-                    Box(
-                        Modifier
-                            .arrives(index)
-                            .stoneButton(DiveShape.Option, label = "Start with these words") {
-                                onDraftChange(words)
-                                actions.onStart()
-                            }
-                            .background(DiveColor.DeepBlue)
-                            .widthIn(min = chip, max = chip)
-                            .heightIn(min = 84.dp)
-                            .padding(horizontal = 18.dp, vertical = 12.dp),
-                    ) { DiveText(words, DiveType.Button, white) }
-                }
+        Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(DiveSpace.Space7)) {
+            SUGGESTIONS.forEachIndexed { index, words ->
+                Box(
+                    Modifier
+                        .arrives(index)
+                        .stoneButton(DiveShape.Option, label = "Start with these words") {
+                            onDraftChange(words)
+                            actions.onStart()
+                        }
+                        .background(DiveColor.DeepBlue)
+                        .widthIn(min = chip, max = chip)
+                        .heightIn(min = 84.dp)
+                        .padding(horizontal = 18.dp, vertical = 12.dp),
+                ) { DiveText(words, DiveType.Button, white) }
             }
         }
         Notice(notice)
-        SetupSteps(setup)
         DiveText(
             if (taskModelReady) {
                 "Gemini will hear you, not see your screen. Android asks to share it, for tasks only."
@@ -268,22 +264,6 @@ private fun ColumnScope.StartPage(
     }
     Pinned {
         DiveButton("Start talking", ButtonLook.WHITE, actions.onStart, Modifier.fillMaxWidth(), minHeight = DiveSize.Answer, style = DiveType.ButtonTall)
-    }
-}
-
-@Composable
-private fun SetupSteps(steps: List<SetupStep>) {
-    steps.forEachIndexed { index, step ->
-        Column(
-            Modifier.arrives(index).fillMaxWidth().clip(DiveShape.Stone).background(DiveColor.Yellow).padding(11.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Column(Modifier.padding(horizontal = 11.dp)) {
-                DiveText(step.title, DiveType.StateWord, DiveColor.Ink)
-                DiveText(step.why, DiveType.Small, DiveColor.Ink)
-            }
-            DiveButton(step.button, ButtonLook.INK, step.onFix, Modifier.fillMaxWidth())
-        }
     }
 }
 
@@ -313,7 +293,7 @@ private fun ColumnScope.TalkPage(
     goal: String?,
     draft: String,
     onDraftChange: (String) -> Unit,
-    setup: List<SetupStep>,
+    firstRequest: String?,
     notice: String?,
     onPutAway: () -> Unit,
     actions: TalkActions,
@@ -327,6 +307,7 @@ private fun ColumnScope.TalkPage(
                 when {
                     state.phase == AgentPhase.CONNECTING && !state.voiceLost -> "Talk when the circle starts to breathe."
                     state.micMuted -> "Your mic is off. You can type."
+                    firstRequest != null -> "Your turn. Say “$firstRequest”"
                     else -> "Say what you need."
                 }
             DiveText(words, DiveType.PageTitle, DiveColor.Ink)
@@ -353,7 +334,6 @@ private fun ColumnScope.TalkPage(
                 Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
             )
             Notice(notice)
-            SetupSteps(setup)
         }
     }
     val back = slip?.back?.takeIf { it.urgent && !typing }
@@ -655,7 +635,7 @@ private fun AnswerPanel(request: PendingRequest, state: AgentUiState, actions: T
 // ---- When talking fails ----
 
 @Composable
-private fun ColumnScope.FailPage(state: AgentUiState, setup: List<SetupStep>, notice: String?, actions: TalkActions, footer: Modifier, tight: Boolean) {
+private fun ColumnScope.FailPage(state: AgentUiState, notice: String?, actions: TalkActions, footer: Modifier, tight: Boolean) {
     val look = failLook(state.lastError)
     val color = look.signal.ground.colors.content
     val quiet = if (look.signal.ground == Ground.RED) ButtonLook.RED_DEEP else ButtonLook.INK_RAISED
@@ -677,9 +657,9 @@ private fun ColumnScope.FailPage(state: AgentUiState, setup: List<SetupStep>, no
     }
     Footer(footer) {
         Notice(notice)
-        SetupSteps(setup)
         if (look.fixInSettings) {
-            DiveButton("Open settings", ButtonLook.WHITE, actions.onOpenSettings, Modifier.fillMaxWidth(), minHeight = DiveSize.Answer, style = DiveType.ButtonTall)
+            val fix = if (look.needsKey) actions.onFixKey else actions.onOpenSettings
+            DiveButton(if (look.needsKey) "Put in a new key" else "Open settings", ButtonLook.WHITE, fix, Modifier.fillMaxWidth(), minHeight = DiveSize.Answer, style = DiveType.ButtonTall)
             DiveButton("Start again", quiet, actions.onStart, Modifier.fillMaxWidth())
         } else {
             DiveButton("Start again", ButtonLook.WHITE, actions.onStart, Modifier.fillMaxWidth(), minHeight = DiveSize.Answer, style = DiveType.ButtonTall)

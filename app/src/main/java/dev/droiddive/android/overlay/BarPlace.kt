@@ -41,6 +41,15 @@ internal class BarGeometry(val bounds: OverlayScreenBounds, density: Float) {
             fromBottom = !atTop,
         )
 
+    /** The open bar [away] from its edge, or as far as it still fits with this [height]. */
+    fun open(atTop: Boolean, away: Int, height: Int): BarPlace {
+        val edge = open(atTop)
+        return edge.copy(y = edge.y + away.coerceIn(0, (maxHeight - height).coerceAtLeast(0)))
+    }
+
+    /** If the middle of a bar that starts at [top] is in the upper half. From there it grows downward. */
+    fun isUpper(top: Int, height: Int): Boolean = top + height / 2 <= bounds.top + bounds.usableHeight / 2
+
     /** The folded bar at one side, as near to [y] as fits. */
     fun folded(right: Boolean, y: Int, size: Int, height: Int): BarPlace =
         BarPlace(

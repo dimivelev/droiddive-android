@@ -36,7 +36,7 @@ This is a plain-language description of what the app does with your data. It des
 
 ## 2. When data leaves your phone
 
-Data is sent to the task model **only while a task runs** (section 4a). "Test connection" in Settings sends a test picture and short test texts, never your screen, and only when you tap it. Data is sent to Google **only while a live session is running** — that is, after you tap **Go Live** and approve screen sharing, until you tap **Stop** (or the session ends due to error, idle timeout, screen lock, or revoked permissions).
+Data is sent to the task model **only while a task runs** (section 4a). "Test connection" in Settings sends a test picture and short test texts, never your screen, and only when you tap it. Data is sent to Google **only while a live session is running** — that is, after you tap **Start talking** and approve screen sharing, until you end the session (or the session ends due to error, idle timeout, screen lock, or revoked permissions).
 
 While live:
 
@@ -130,7 +130,7 @@ The app includes conservative guardrails:
 - Code-enforced blocklist for banking, payment/wallet, crypto, password-manager/authenticator, system-settings, permission-controller, installer, and Play Store surfaces. It is controlled by the **Strict safety** setting, which is on by default; turning it off disables the blocklist and card-number detection (not recommended).
 - No reading or typing into password fields; password nodes are redacted from UI-tree data. Typing card-like numbers is refused in strict mode, and typed text is capped at 4,000 characters.
 - Bounded tool calls per user turn (24 in strict mode; 40 with strict safety off).
-- One-tap Stop in the HUD and notification; Stop ends the session, stops microphone and screen capture, and releases the overlays and network connection. (Stop always works, even if a guardrail fails.)
+- End session in the menu of the floating bar and in the app, and in the notification. Each ends the session, stops microphone and screen capture, and releases the overlays and network connection. (Stop always works, even if a guardrail fails.)
 - **Confirmation card, enforced in code.** Both the live model and the task model must wait for your approval before a step that looks like it would send, publish, call, buy, delete, install, accept terms, give a permission or change an account. The same goes for Enter and buttons without a label in messaging and mail apps that DroidDive recognizes, and for opening a web address you did not mention, also when it is typed into a text field and submitted. This also applies with strict safety off. The task model can ask for more cards, but neither model can remove one.
 - For a tap, the card shows the app, the button and any text you or DroidDive already entered, as they are on your screen and not as the model describes them. For typing it shows the text that would then be in the field, and for a web page the address. Texts longer than 500 characters are cut. An approval covers that one action. If the app, the window, the button, the text around it or the text in an input field changes meanwhile, the action is not done. A changed picture is not noticed, and opening a web address has no such check. Without an answer within 60 seconds it is not done either.
 - **Passwords and codes are yours to enter.** For password, PIN and code fields that DroidDive recognizes, it does not type; during a task it asks you to do that step yourself. If a question from the task model is recognized as asking for such a secret, you get that request instead of the question.
@@ -162,8 +162,8 @@ The microphone can pick up anyone near you, and the screen may show other people
 
 | To… | Do this |
 |---|---|
-| Stop all capture immediately | Tap **Stop** in the HUD or notification (or **End Session** in the app). |
-| Stop the microphone but keep looking at the screen | When DroidDive is quiet, tap the mic button in the HUD/Home (or the notification's **Mute** action). Live mic audio stops being sent; screen frames continue. While DroidDive is speaking, the first tap interrupts playback instead of muting — tap again once it is quiet to mute. |
+| Stop all capture immediately | Tap the words on the floating bar, then **End session**. Or press **End session** in the notification or in the app. |
+| Stop the microphone but keep looking at the screen | When DroidDive is quiet, press **Mute** on the floating bar or in the app (or the notification's **Mute** action). Live mic audio stops being sent; screen frames continue. While DroidDive is speaking, the first tap interrupts playback instead of muting — tap again once it is quiet to mute. |
 | Prevent certain screens from being seen | Apps with `FLAG_SECURE` (banking, password managers, DRM video) automatically appear black. Do not open other sensitive content while live. |
 | Delete your API key from the phone | Settings → Remove saved key (Gemini), or Remove this key (task model, for the address shown). |
 | Revoke the key for all uses | Delete/regenerate it at <https://aistudio.google.com/apikey>. |

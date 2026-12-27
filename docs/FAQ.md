@@ -70,12 +70,12 @@ Not on Android 14+ with Accessibility enabled in alpha.2 or **v0.1.0-alpha.3**. 
 
 Two common reasons:
 
-- **Idle timeout:** the Gemini Live API closes sessions after **120 seconds** with no input from the app ("Session closed due to client inactivity"). That normally happens only if you leave the **microphone muted** for two minutes (muting stops the audio stream) or mic capture stalls; while unmuted, mic audio — or silent PCM while DroidDive speaks — keeps the session alive. Type something or start a new session with **Go Live**.
+- **Idle timeout:** the Gemini Live API closes sessions after **120 seconds** with no input from the app ("Session closed due to client inactivity"). That normally happens only if you leave the **microphone muted** for two minutes (muting stops the audio stream) or mic capture stalls; while unmuted, mic audio — or silent PCM while DroidDive speaks — keeps the session alive. Type something or start a new session with **Start talking**.
 - **OEM battery management:** Xiaomi, Samsung, Huawei, and others may kill background services. See the OEM table in [`USER_GUIDE.md`](USER_GUIDE.md#keep-the-session-alive-on-aggressive-oems).
 
 ### 17. What happens if my connection drops? Does it reconnect?
 
-This preview runs **one session at a time** and does **not** automatically reconnect: if the network drops or the server closes the socket, the session ends, everything is released, and you tap **Go Live** again. Session resumption is supported by the API design notes but is not part of the hackathon slice.
+This preview runs **one session at a time** and does **not** automatically reconnect: if the network drops or the server closes the socket, the session ends, everything is released, and you tap **Start talking** again. Session resumption is supported by the API design notes but is not part of the hackathon slice.
 
 ### 18. Can the agent send messages, delete things, or pay for me?
 
@@ -117,7 +117,7 @@ See the **Development** section of the [README](../README.md). You need JDK 17+ 
 
 Since **v0.1.0-alpha.2** (and in alpha.3), interrupting is manual by design. In alpha.1 the agent's own voice through the speaker leaked back into the microphone and made Gemini's voice detection think you had cut in, so it kept stopping itself mid-sentence. Now, while DroidDive is speaking, the microphone uplink is replaced with silent PCM (the session stays alive, but no live mic audio reaches the model) and the phone's echo canceller/noise suppressor are enabled where available. The server's voice detection is also tuned lower/slower (LOW sensitivity, 80 ms prefix, 650 ms silence).
 
-To cut in, tap the **mic button** in the HUD or on Home while the agent is speaking — it shows a cyan stop icon and "Tap mic to interrupt". Playback stops immediately, the rest of that reply's audio is dropped, and after a 250 ms tail the real microphone resumes so you can speak. When the agent is quiet, the same button mutes or unmutes (the notification's Mute action does too). A second tap during that 250 ms tail does nothing; while muted, a tap unmutes (and another tap can then interrupt).
+To cut in, press **Interrupt** on the floating bar or in the app while the agent is speaking. Playback stops immediately, the rest of that reply's audio is dropped, and after a 250 ms tail the real microphone resumes so you can speak. When the agent is quiet, the same button mutes or unmutes (the notification's Mute action does too). A second tap during that 250 ms tail does nothing; while muted, a tap unmutes (and another tap can then interrupt).
 
 ### 28. Why did a tap land on the wrong spot? What is tap snapping?
 

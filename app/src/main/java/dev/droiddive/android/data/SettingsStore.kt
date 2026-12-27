@@ -139,6 +139,16 @@ class SettingsStore(context: Context) {
     @Synchronized
     fun hasApiKey(): Boolean = getApiKey() != null
 
+    /** True once the user has begun to set DroidDive up. */
+    var setupStarted: Boolean
+        get() = readBoolean(KEY_SETUP_STARTED, false)
+        set(value) = prefs.edit().putBoolean(KEY_SETUP_STARTED, value).apply()
+
+    /** True after the first conversation, or if everything was already there before the first run existed. */
+    var firstRunDone: Boolean
+        get() = readBoolean(KEY_FIRST_RUN_DONE, false)
+        set(value) = prefs.edit().putBoolean(KEY_FIRST_RUN_DONE, value).apply()
+
     private fun removeLegacyPlaintextKey() {
         try {
             if (prefs.contains(LEGACY_API_KEY_KEY)) {
@@ -205,5 +215,7 @@ class SettingsStore(context: Context) {
         private const val KEY_STRICT_SAFETY = "strict_safety"
         private const val KEY_CUSTOM_INSTRUCTIONS = "custom_instructions"
         private const val KEY_HAPTIC_FEEDBACK = "haptic_feedback"
+        private const val KEY_SETUP_STARTED = "setup_started"
+        private const val KEY_FIRST_RUN_DONE = "first_run_done"
     }
 }

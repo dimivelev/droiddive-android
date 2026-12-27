@@ -3,6 +3,7 @@ package dev.droiddive.android.ui
 import android.Manifest
 import android.animation.ValueAnimator
 import android.app.Activity
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.media.projection.MediaProjectionConfig
@@ -23,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
@@ -35,7 +37,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.droiddive.android.data.SettingsStore
 import dev.droiddive.android.data.SettingsValidation
+import dev.droiddive.android.runtime.AgentPhase
 import dev.droiddive.android.runtime.AgentRuntime
+import dev.droiddive.android.runtime.TranscriptRole
 import dev.droiddive.android.runtime.hasConversation
 import dev.droiddive.android.runtime.isActive
 import dev.droiddive.android.service.AgentForegroundService
@@ -53,14 +57,10 @@ import kotlinx.coroutines.withContext
  * Owns the page <-> Settings navigation, settings/API-key state, all Android permission and
  * consent launchers, and the start of a session:
  *
- *  1. No API key -> open Settings.
- *  2. Microphone not granted -> request RECORD_AUDIO (+ POST_NOTIFICATIONS on API 33+), remember
- *     that a start is pending, and continue automatically once the mic is granted.
- *  3. Notifications not granted (API 33+) -> ask once, then continue regardless of the answer
+ *  1. Something of [Blank] missing -> show [SetupPage] at that step instead of starting.
+ *  2. Notifications not granted (API 33+) -> ask once, then continue regardless of the answer
  *     (the foreground service still runs without the notification permission).
- *  4. Verify API key + overlay + accessibility. If anything is missing, highlight the checklist
- *     rows and show plain-language guidance instead of launching anything.
- *  5. Launch the system screen-capture consent via StartActivityForResult; on RESULT_OK
+ *  3. Launch the system screen-capture consent via StartActivityForResult; on RESULT_OK
  *     re-verify and hand resultCode/data to [AgentForegroundService.start].
  *
  * Permission state is re-read on every ON_RESUME (via a resume tick) and whenever Settings
@@ -85,12 +85,32 @@ fun DroidDiveApp() {
     var guidance by remember { mutableStateOf<String?>(null) }
 
     val agentState by AgentRuntime.state.collectAsStateWithLifecycle()
+    var taskModelReady by remember { mutableStateOf(false) }
+
+    fun facts() =
+        SetupFacts(
+            filled = buildSet {
+                if (hasApiKey) add(Blank.KEY)
+                if (hasMic) add(Blank.MIC)
+                if (hasAccessibility) add(Blank.ACCESSIBILITY)
+                if (hasOverlay) add(Blank.OVERLAY)
+            },
+            taskModelReady = taskModelReady,
+            canBeRestricted = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
+        )
+
+    fun openedSetup() = SetupState.opening(facts(), store.setupStarted, store.firstRunDone)
+
+    var setup by rememberSaveable(stateSaver = SetupStateSaver) {
+        // Whoever has everything already used DroidDive before there was a first run.
+        if (facts().complete && !store.setupStarted) store.firstRunDone = true
+        mutableStateOf(openedSetup())
+    }
 
     val scope = rememberCoroutineScope()
     var taskDraft by rememberSaveable { mutableStateOf("") }
     var consent by remember { mutableStateOf<WorkerConsent?>(null) }
     var needsTaskModel by remember { mutableStateOf(false) }
-    var taskModelReady by remember { mutableStateOf(false) }
     /** Set when the user started a task or answered it here, so the phone should go back to work. */
     var leaveWhenRunning by remember { mutableStateOf(false) }
 
@@ -167,13 +187,38 @@ fun DroidDiveApp() {
     LaunchedEffect(resumeTick, showSettings) {
         refreshAll()
         taskModelReady = withContext(Dispatchers.IO) { store.worker.readiness() == WorkerReadiness.READY }
+        val current = AgentRuntime.state.value
+        // Something was switched off while the app was away. Words that are still on the page stay there.
+        val idle = !current.phase.isSessionActive() && current.lastError == null && current.transcripts.isEmpty()
+        setup = if (!setup.isOpen && idle) openedSetup() else setup.check(facts(), store.firstRunDone)
     }
 
-    val allReady = hasApiKey && hasMic && hasOverlay && hasAccessibility
-    LaunchedEffect(allReady) {
-        if (allReady) {
-            guidance = null
+    // The first run ends with the first answer. A start that failed, or that nobody spoke in, does not count.
+    val active = agentState.phase.isSessionActive()
+    val answered = agentState.transcripts.any { it.role == TranscriptRole.AGENT }
+    var wasActive by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(active, answered) {
+        if (setup.stage == SetupStage.FIRST_REQUEST) {
+            val failed = agentState.phase == AgentPhase.ERROR || agentState.lastError != null
+            if (active && answered) store.firstRunDone = true
+            if (wasActive && !active) {
+                setup =
+                    when {
+                        store.firstRunDone && failed -> setup.copy(stage = SetupStage.CLOSED)
+                        store.firstRunDone -> setup.copy(stage = SetupStage.DONE, issue = null)
+                        failed -> setup.copy(issue = null)
+                        else -> setup.copy(issue = SetupIssue.ENDED)
+                    }
+            }
         }
+        wasActive = active
+    }
+
+    /** Shows the first step that is missing. */
+    fun openSetup() {
+        guidance = null
+        AgentRuntime.dismissError()
+        setup = openedSetup()
     }
 
     // Screen-capture consent: Android requires a fresh resultCode/Intent pair for every session.
@@ -185,12 +230,7 @@ fun DroidDiveApp() {
             // Re-verify immediately before handing control to the foreground service: the key or
             // a permission may have changed while the system dialog was showing.
             refreshPermissions()
-            val missing = guidanceFor(
-                apiKeyOk = store.hasApiKey(),
-                overlayOk = hasOverlayPermission(context),
-                accessibilityOk = hasAccessibilityEnabled(context),
-            )
-            if (missing == null) {
+            if (facts().complete) {
                 guidance = null
                 try {
                     AgentForegroundService.start(context, result.resultCode, data)
@@ -198,23 +238,22 @@ fun DroidDiveApp() {
                     guidance = "Couldn't start the live session: ${e.message ?: "unknown error"}"
                 }
             } else {
-                guidance = missing
+                openSetup()
             }
         } else {
             // User dismissed or declined the system screen-sharing dialog.
+            if (setup.stage == SetupStage.FIRST_REQUEST) {
+                setup = setup.copy(issue = SetupIssue.NOT_SHARED)
+                return@rememberLauncherForActivityResult
+            }
             guidance = "Screen sharing is needed so DroidDive can see what you're working on. Tap Start talking when you're ready."
         }
     }
 
     fun verifyAndLaunchProjection() {
         refreshPermissions()
-        val missing = guidanceFor(
-            apiKeyOk = store.hasApiKey(),
-            overlayOk = hasOverlayPermission(context),
-            accessibilityOk = hasAccessibilityEnabled(context),
-        )
-        if (missing != null) {
-            guidance = missing
+        if (!facts().complete) {
+            openSetup()
             return
         }
         val manager = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as? MediaProjectionManager
@@ -230,59 +269,65 @@ fun DroidDiveApp() {
         }
     }
 
-    // Runtime permissions: RECORD_AUDIO (+ POST_NOTIFICATIONS on Android 13+).
-    val permissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestMultiplePermissions(),
-    ) { _ ->
+    val notificationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { _ ->
         refreshPermissions()
         if (pendingStart) {
             pendingStart = false
-            if (hasMicPermission(context)) {
-                verifyAndLaunchProjection()
-            } else {
-                guidance = "DroidDive needs the microphone to hear you. Allow it, then start again."
-            }
+            verifyAndLaunchProjection()
         }
     }
 
+    fun micReason() = (context as? Activity)?.shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO) == true
+    var reasonBefore by rememberSaveable { mutableStateOf(false) }
+    val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { _ ->
+        refreshPermissions()
+        setup = if (hasMic) setup.forward(facts(), store.firstRunDone) else setup.micRefused(reasonBefore, micReason())
+    }
+
     fun goLive() {
-        if (!store.hasApiKey()) {
-            hasApiKey = false
-            showSettings = true
-            return
-        }
-        if (!hasMicPermission(context)) {
-            pendingStart = true
-            permissionLauncher.launch(requestedPermissions(context))
-            return
-        }
-        // Surface incomplete overlay/accessibility setup before asking for optional notifications.
-        val missing = guidanceFor(
-            apiKeyOk = true,
-            overlayOk = hasOverlayPermission(context),
-            accessibilityOk = hasAccessibilityEnabled(context),
-        )
-        if (missing != null) {
-            refreshPermissions()
-            guidance = missing
+        refreshPermissions()
+        if (!facts().complete) {
+            openSetup()
             return
         }
         if (!hasNotificationPermission(context)) {
             // Ask once on Android 13+; the session still starts if notifications are declined.
             pendingStart = true
-            permissionLauncher.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
+            notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             return
         }
         verifyAndLaunchProjection()
     }
 
-    fun grantMic() {
-        if (hasMicPermission(context)) {
-            refreshPermissions()
+    fun pasteKey() {
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        val pasted = clipboard?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()
+        val issue = keyIssue(pasted)
+        if (issue != null) {
+            setup = setup.copy(issue = issue, cameBack = false)
             return
         }
-        pendingStart = false
-        permissionLauncher.launch(arrayOf(Manifest.permission.RECORD_AUDIO))
+        scope.launch {
+            val saved = withContext(Dispatchers.IO) { runCatching { store.saveApiKey(pasted!!.trim()) }.isSuccess }
+            refreshPermissions()
+            setup = if (saved && hasApiKey) setup.forward(facts(), store.firstRunDone) else setup.copy(issue = SetupIssue.NOT_SAVED, cameBack = false)
+        }
+    }
+
+    fun openAppInfo() {
+        try {
+            context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
+        } catch (_: Exception) {
+            guidance = "Couldn't open app info. Open Settings › Apps › DroidDive."
+        }
+    }
+
+    fun openGoogle() {
+        try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(AI_STUDIO_URL)))
+        } catch (_: Exception) {
+            guidance = "No browser opened. Go to aistudio.google.com/apikey on any device."
+        }
     }
 
     fun openOverlaySettings() {
@@ -314,6 +359,43 @@ fun DroidDiveApp() {
             context.startActivity(Intent(Settings.ACTION_SETTINGS))
         } catch (_: Exception) {
             guidance = "Couldn't open Accessibility settings. Open Settings › Accessibility › DroidDive manually."
+        }
+    }
+
+    fun act(act: SetupAct) {
+        guidance = null
+        when (act) {
+            SetupAct.BEGIN -> {
+                store.setupStarted = true
+                refreshPermissions()
+                setup = setup.forward(facts(), store.firstRunDone)
+            }
+            SetupAct.OPEN_GOOGLE -> {
+                setup = setup.copy(away = true)
+                openGoogle()
+            }
+            SetupAct.PASTE -> pasteKey()
+            SetupAct.ASK_MIC -> {
+                reasonBefore = micReason()
+                micLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            }
+            SetupAct.OPEN_APP_INFO -> {
+                setup = setup.copy(away = true)
+                openAppInfo()
+            }
+            SetupAct.OPEN_ACCESSIBILITY -> {
+                setup = setup.copy(away = true)
+                openAccessibilitySettings()
+            }
+            SetupAct.SAY_BLOCKED -> setup = setup.copy(issue = SetupIssue.RESTRICTED)
+            SetupAct.OPEN_OVERLAY -> {
+                setup = setup.copy(away = true)
+                openOverlaySettings()
+            }
+            SetupAct.START -> goLive()
+            SetupAct.LATER -> setup = setup.copy(stage = if (facts().complete) SetupStage.CLOSED else SetupStage.PAUSED, issue = null)
+            SetupAct.CLOSE -> setup = setup.copy(stage = SetupStage.CLOSED)
+            SetupAct.SETTINGS -> showSettings = true
         }
     }
 
@@ -355,7 +437,7 @@ fun DroidDiveApp() {
                     try {
                         store.saveApiKey(newKey.trim())
                     } catch (e: Exception) {
-                        // Never crash on a Keystore failure; keep settings and explain on Home.
+                        // Never crash on a Keystore failure; keep settings and explain on the page.
                         guidance = "Couldn't save the API key securely on this device. Please try again."
                     }
                 }
@@ -370,22 +452,30 @@ fun DroidDiveApp() {
             onBack = { showSettings = false },
         )
     } else {
-        PageInFront()
-        val setup = buildList {
-            if (!hasApiKey) add(SetupStep("Gemini key", "DroidDive talks through Gemini, with your own key.", "Add the key") { showSettings = true })
-            if (!hasMic) add(SetupStep("Microphone", "So that DroidDive can hear you.", "Allow the microphone") { grantMic() })
-            if (!hasAccessibility) {
-                add(SetupStep("Accessibility", "So that it can tap, scroll and type for you.", "Turn it on") { openAccessibilitySettings() })
-            }
-            if (!hasOverlay) add(SetupStep("Display over other apps", "For the floating bar and its drawings.", "Allow it") { openOverlaySettings() })
-        }
+        val showSetup = setup.isOpen && !active && agentState.lastError == null && agentState.phase != AgentPhase.ERROR
+        PageInFront(if (showSetup) Ground.WHITE else pageGround(agentState))
         CompositionLocalProvider(LocalCalmMotion provides remember(resumeTick) { !ValueAnimator.areAnimatorsEnabled() }) {
+            if (showSetup) {
+                SetupPage(
+                    state = setup,
+                    facts = facts(),
+                    notice = guidance,
+                    onAct = { act(it) },
+                    onBlank = { blank ->
+                        store.setupStarted = true
+                        guidance = null
+                        setup = setup.choose(blank, facts(), store.firstRunDone)
+                    },
+                    onPick = { setup = setup.copy(pick = it) },
+                )
+                return@CompositionLocalProvider
+            }
             TalkScreen(
                 state = agentState,
                 draft = taskDraft,
                 onDraftChange = { taskDraft = it },
                 taskModelReady = taskModelReady,
-                setup = setup,
+                firstRequest = if (setup.stage == SetupStage.FIRST_REQUEST) FIRST_REQUESTS[setup.pick] else null,
                 notice = guidance,
                 actions = TalkActions(
                     onStart = { goLive() },
@@ -404,6 +494,11 @@ fun DroidDiveApp() {
                     },
                     onLeave = { (context as? Activity)?.moveTaskToBack(true) },
                     onOpenSettings = { showSettings = true },
+                    onFixKey = {
+                        guidance = null
+                        AgentRuntime.dismissError()
+                        setup = if (hasApiKey) SetupState.deadKey() else openedSetup()
+                    },
                     onDismissError = { AgentRuntime.dismissError() },
                 ),
             )
@@ -413,14 +508,12 @@ fun DroidDiveApp() {
 
 /** While the page is in front, the floating bar stands aside and the system bars fit its color. */
 @Composable
-private fun PageInFront() {
+private fun PageInFront(ground: Ground) {
     val activity = LocalActivity.current ?: return
     LifecycleResumeEffect(Unit) {
         AgentRuntime.setPageInFront(true)
         onPauseOrDispose { AgentRuntime.setPageInFront(false) }
     }
-    val state by AgentRuntime.state.collectAsStateWithLifecycle()
-    val ground = pageGround(state)
     val view = LocalView.current
     DisposableEffect(ground) {
         val bars = WindowCompat.getInsetsController(activity.window, view)
@@ -450,16 +543,6 @@ private fun hideFromRecents(activity: Activity, hasConversation: Boolean) {
     }
 }
 
-/** Permissions requested together the first time voice input is needed. */
-private fun requestedPermissions(context: Context): Array<String> = buildList {
-    add(Manifest.permission.RECORD_AUDIO)
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-        !hasNotificationPermission(context)
-    ) {
-        add(Manifest.permission.POST_NOTIFICATIONS)
-    }
-}.toTypedArray()
-
 /** Whole-display capture on Android 14+ (user may still choose a single app); default below. */
 private fun screenCaptureIntent(manager: MediaProjectionManager): Intent =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -468,20 +551,26 @@ private fun screenCaptureIntent(manager: MediaProjectionManager): Intent =
         manager.createScreenCaptureIntent()
     }
 
-/** Plain-language guidance for the prerequisites checked immediately before screen capture. */
-private fun guidanceFor(
-    apiKeyOk: Boolean,
-    overlayOk: Boolean,
-    accessibilityOk: Boolean,
-): String? {
-    val missing = buildList {
-        if (!apiKeyOk) add("Gemini API key")
-        if (!overlayOk) add("Display over other apps")
-        if (!accessibilityOk) add("Accessibility service")
-    }
-    return when {
-        missing.isEmpty() -> null
-        missing.size == 1 -> "One step left before you can talk: ${missing[0]}."
-        else -> "Before you can talk, set up: ${missing.dropLast(1).joinToString(", ")} and ${missing.last()}."
-    }
-}
+private const val AI_STUDIO_URL = "https://aistudio.google.com/apikey"
+
+/** Android may close the app while the user is on one of its settings screens. */
+private val SetupStateSaver =
+    listSaver<SetupState, Any>(
+        save = {
+            listOf(it.stage.name, it.focus?.name.orEmpty(), it.issue?.name.orEmpty(), it.sawGoogle, it.away, it.cameBack, it.wasReady, it.refusals, it.pick, it.keyDead)
+        },
+        restore = { saved ->
+            SetupState(
+                stage = SetupStage.valueOf(saved[0] as String),
+                focus = Blank.entries.firstOrNull { it.name == saved[1] },
+                issue = SetupIssue.entries.firstOrNull { it.name == saved[2] },
+                sawGoogle = saved[3] as Boolean,
+                away = saved[4] as Boolean,
+                cameBack = saved[5] as Boolean,
+                wasReady = saved[6] as Boolean,
+                refusals = saved[7] as Int,
+                pick = saved[8] as Int,
+                keyDead = saved[9] as Boolean,
+            )
+        },
+    )
