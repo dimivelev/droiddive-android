@@ -1,59 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-  DroidDive adaptive-icon background (108x108, full bleed).
-  Deep-water sonar: navy-black base, three faint sonar rings centred on the mark, a distant
-  depth horizon and a few rising bubbles. Flat fills/strokes only (no gradients, clipPath or
-  external images) so it compiles and renders identically on every launcher.
--->
+<!-- The water behind the diver. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-
-    <!-- Deep navy-black base -->
     <path
-        android:fillColor="#FF070B14"
+        android:fillColor="#FF1743E3"
         android:pathData="M0,0 H108 V108 H0 Z" />
-
-    <!-- Sonar rings centred on the mark (54,54) -->
-    <path
-        android:pathData="M27,54 A27,27 0 1 1 81,54 A27,27 0 1 1 27,54 Z"
-        android:strokeColor="#FF102A40"
-        android:strokeWidth="1.3" />
-    <path
-        android:pathData="M17,54 A37,37 0 1 1 91,54 A37,37 0 1 1 17,54 Z"
-        android:strokeColor="#FF0D2135"
-        android:strokeWidth="1.2" />
-    <path
-        android:pathData="M7,54 A47,47 0 1 1 101,54 A47,47 0 1 1 7,54 Z"
-        android:strokeColor="#FF0B1A2C"
-        android:strokeWidth="1.1" />
-
-    <!-- Depth horizon: distant ocean-floor limb (rim peaks at y=70) -->
-    <path
-        android:fillColor="#FF0A1424"
-        android:pathData="M-18,142 A72,72 0 1 1 126,142 A72,72 0 1 1 -18,142 Z" />
-    <path
-        android:pathData="M-18,142 A72,72 0 0 1 126,142"
-        android:strokeColor="#FF0E3140"
-        android:strokeWidth="1.6" />
-
-    <!-- Rising bubbles (upper right, larger) -->
-    <path
-        android:pathData="M75.4,30 A2.6,2.6 0 1 1 80.6,30 A2.6,2.6 0 1 1 75.4,30 Z"
-        android:strokeColor="#FF3E5E80"
-        android:strokeWidth="1.3" />
-    <path
-        android:fillColor="#FF6C89AB"
-        android:pathData="M81.6,23.4 m-1.1,0 a1.1,1.1 0 1 1 2.2,0 a1.1,1.1 0 1 1 -2.2,0 Z" />
-
-    <!-- Rising bubbles (upper left, smaller) -->
-    <path
-        android:pathData="M27.4,32 A1.9,1.9 0 1 1 31.2,32 A1.9,1.9 0 1 1 27.4,32 Z"
-        android:strokeColor="#FF33506D"
-        android:strokeWidth="1.1" />
-    <path
-        android:fillColor="#FF476485"
-        android:pathData="M24.6,25.8 m-0.9,0 a0.9,0.9 0 1 1 1.8,0 a0.9,0.9 0 1 1 -1.8,0 Z" />
 </vector>

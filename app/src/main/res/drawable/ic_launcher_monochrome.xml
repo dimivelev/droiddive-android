@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The diver in one colour, for launchers that tint the icons. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.9"
+        android:scaleY="0.9"
+        android:translateY="0.9">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M31.5,43 V57 A7,7 0 0 1 31.5,43 Z M76.5,43 A7,7 0 0 1 76.5,57 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M36.15,66.5 A25,25 0 1 1 71.85,66.5 Z M37.5,48 a16.5,16.5 0 1 1 33,0 a16.5,16.5 0 1 1 -33,0 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M41.5,48 a12.5,12.5 0 1 1 25,0 a12.5,12.5 0 1 1 -25,0 Z M53.9,44 a4.6,4.6 0 1 1 9.2,0 a4.6,4.6 0 1 1 -9.2,0 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M33.2,70.5 H74.8 L80,77 Q82,82 77,82 H31 Q26,82 28,77 Z" />
+    </group>
+</vector>

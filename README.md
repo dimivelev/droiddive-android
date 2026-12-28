@@ -35,7 +35,7 @@ A 45–55 second demo is scripted in [`docs/product/GO_TO_MARKET.md`](docs/produ
 
 Alpha.3 is the **full DroidDive rename**, with the alpha.2 bug fixes carried forward:
 
-- **Everything is DroidDive now.** App name, launcher label, Dive Helmet Droid icon, in-app brand mark, HUD and notification text, system prompt, Android package/namespace (`dev.droiddive.android`), preferences (`droiddive_prefs`), Keystore alias (`droiddive_api_key_v1`), repository (`dimivelev/droiddive-android`), release assets, and docs are DroidDive. The notification channel is `droiddive_live` ("DroidDive live session").
+- **Everything is DroidDive now.** App name, launcher label, icon, HUD and notification text, system prompt, Android package/namespace (`dev.droiddive.android`), preferences (`droiddive_prefs`), Keystore alias (`droiddive_api_key_v1`), repository (`dimivelev/droiddive-android`), release assets, and docs are DroidDive. The notification channel is `droiddive_live` ("DroidDive live session").
 - **Fresh install, not an update.** The new applicationId (`dev.droiddive.android`; debug `dev.droiddive.android.debug`) gives DroidDive a separate app identity. It cannot install over the old alpha.2 app and does not inherit alpha.2's API key, settings, or permissions. Keep old alpha.2 installed side-by-side or uninstall it manually, then set up DroidDive fresh (key, microphone, overlay, notifications, Accessibility).
 - **No HUD flicker on Android 14+ (from alpha.2).** With Accessibility enabled, DroidDive captures visible app windows through `AccessibilityService.takeScreenshotOfWindow` and composites them onto a full-display frame. The HUD and ink are never hidden and don't appear in frames. On Android 8–13, or when that capability is unavailable or stale, DroidDive falls back to MediaProjection: the HUD **stays visible** (it may appear in frames; the model is told to ignore it) and only ink is briefly hidden when annotations or ripples are on screen.
 - **No self-interruption; interrupting is manual (from alpha.2).** While DroidDive is speaking, the microphone uplink carries silent PCM (and platform echo cancellation/noise suppression run where available), so speaker echo cannot trigger the server's voice detection. Server VAD is tuned lower/slower (LOW sensitivity, 80 ms prefix, 650 ms silence). **To cut in, tap the mic button in the HUD or on Home** — while DroidDive speaks it becomes **Interrupt** (cyan stop icon, "Tap mic to interrupt"): playback stops, the rest of that reply is dropped, and after a 250 ms tail you can speak. When DroidDive is quiet, the same button mutes or unmutes. Talking over the agent is intentionally not used for barge-in.
@@ -83,7 +83,7 @@ A foreground service (`AgentForegroundService`) owns the session; the Compose UI
 **1. GitHub Releases (recommended).** Download the latest APK from [github.com/dimivelev/droiddive-android/releases](https://github.com/dimivelev/droiddive-android/releases) — direct link for this preview: [`v0.1.0-alpha.3` APK](https://github.com/dimivelev/droiddive-android/releases/download/v0.1.0-alpha.3/droiddive-0.1.0-alpha.3-debug.apk) (asset `droiddive-0.1.0-alpha.3-debug.apk`, also mirrored as `droiddive-debug.apk`, tag `v0.1.0-alpha.3`).
 
 - **Verify the download:** alpha.3 debug APK is **14,595,516 bytes**, SHA-256 `378f851d132147e2e24fdfeebeb4372bc257b8cb67ee3564e345a6ec1fc0a525` (check against the release's `SHA256SUMS`; also recorded in [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md)).
-- **Installing alongside / replacing old alpha.2:** DroidDive has a new applicationId (`dev.droiddive.android.debug`), so it installs as a **separate app** — it does not update the old alpha.2 app in place. You can keep the old alpha.2 installed side-by-side or uninstall it manually. **Your old API key and settings are not carried over:** open DroidDive, paste your Gemini key again, and re-grant microphone, overlay, notifications, and Accessibility (on Android 13+ enable **DroidDive** under Downloaded apps, allowing restricted settings if prompted). The launcher now shows **DroidDive** with the Dive Helmet Droid icon.
+- **Installing alongside / replacing old alpha.2:** DroidDive has a new applicationId (`dev.droiddive.android.debug`), so it installs as a **separate app** — it does not update the old alpha.2 app in place. You can keep the old alpha.2 installed side-by-side or uninstall it manually. **Your old API key and settings are not carried over:** open DroidDive, paste your Gemini key again, and re-grant microphone, overlay, notifications, and Accessibility (on Android 13+ enable **DroidDive** under Downloaded apps, allowing restricted settings if prompted). The launcher now shows **DroidDive** with a diving helmet icon.
 - Hackathon builds are debug-signed previews: a debug build cannot be upgraded in place to a later release-signed build (uninstall first). If you are updating from an older DroidDive debug build signed with a different debug key and Android reports a **signature mismatch**, uninstall that older build first (that clears its saved key and settings).
 - If no release asset is listed yet, use the CI artifact or build from source below.
 
@@ -176,10 +176,9 @@ app/src/main/
 │   ├── runtime/                  AgentRuntime (StateFlow UI state)
 │   └── data/                     AppSettings (defaults 1280 px / JPEG 70), SettingsStore (droiddive_prefs), KeystoreCipher
 └── res/                          DroidDive identity + theme resources
-    ├── drawable/ic_droiddive_mark.xml      In-app DroidDive BrandMark (Dive Helmet Droid)
     ├── drawable/ic_stat_droiddive.xml      Flat notification status-bar icon
-    ├── drawable/ic_launcher_foreground.xml, ic_launcher_background.xml   Adaptive launcher foreground/background
-    ├── mipmap-anydpi-v26/ic_launcher.xml, ic_launcher_round.xml          Adaptive launcher icon (also monochrome)
+    ├── drawable/ic_launcher_foreground.xml, ic_launcher_background.xml, ic_launcher_monochrome.xml   Launcher icon: diver, water, one colour
+    ├── mipmap-anydpi-v26/ic_launcher.xml, ic_launcher_round.xml          Adaptive launcher icon
     └── xml/accessibility_service_config.xml, network_security_config.xml, backup_rules.xml, data_extraction_rules.xml
 app/src/test/java/dev/droiddive/android/   JVM JUnit4 tests (13 suites, 257 tests: protocol, tools, prompt,
                                            safety, settings, EchoGuard, TapSnapper, CaptureGeometry, runtime, ink, …)
@@ -215,9 +214,9 @@ Protocol tests can run against the mock Live server — see [`docs/technical/MOC
 
 ## Brand
 
-DroidDive's alpha.3 identity replaces the old parachute mark with the **Dive Helmet Droid**: a friendly off-white dive-helmet droid with bright cyan goggle lenses and ear nubs, nested into a bold signal-orange plunge arrowhead over deep-water sonar rings and rising bubbles. It reads at 48 px, survives Android's monochrome themed-icon treatment (transparent visor cut-out), and is used across the adaptive launcher icon, the flat status-bar notification icon (`ic_stat_droiddive.xml`), and the in-app BrandMark (`ic_droiddive_mark.xml`).
+The icon is the **Diver**: an orange diving helmet with one round window, on blue water. It is used for the launcher icon, in one colour for launchers that tint their icons, and as a white shape in the status bar and notifications (`ic_stat_droiddive.xml`).
 
-![DroidDive icon — Dive Helmet Droid preview sheet](docs/brand/droiddive-icon-preview.png)
+![DroidDive icon: the diver as a round, square, tinted and notification icon](docs/brand/droiddive-icon-preview.png)
 
 - Full icon preview sheet: [`docs/brand/droiddive-icon-preview.png`](docs/brand/droiddive-icon-preview.png) · 512 px icon: [`docs/brand/droiddive-icon-512.png`](docs/brand/droiddive-icon-512.png)
 - Brand guide (concept, voice, palette, icon specs): [`docs/brand/BRAND.md`](docs/brand/BRAND.md)
