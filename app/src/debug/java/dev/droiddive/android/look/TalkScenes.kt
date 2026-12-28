@@ -172,7 +172,6 @@ internal object SetupScenes {
             step("key-nothing", 0, Blank.KEY, SetupIssue.NOTHING_COPIED),
             step("key-address", 0, Blank.KEY, SetupIssue.WEB_ADDRESS),
             step("key-cut", 0, Blank.KEY, SetupIssue.CUT_SHORT),
-            step("key-new-kind", 0, Blank.KEY, SetupIssue.NEW_KIND),
             step("key-not-saved", 0, Blank.KEY, SetupIssue.NOT_SAVED),
             step("key-dead", 4, Blank.KEY, SetupIssue.DEAD),
             step("mic", 1, Blank.MIC),

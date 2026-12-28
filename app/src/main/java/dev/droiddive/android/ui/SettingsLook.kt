@@ -127,12 +127,11 @@ fun taskLine(tasks: TaskAi): TaskLine =
 fun geminiKeyProblem(typed: String): String? =
     when (keyIssue(typed)) {
         null, SetupIssue.NOTHING_COPIED -> null
-        SetupIssue.WEB_ADDRESS -> "That is a web address. A key starts with “AIza”."
-        SetupIssue.NEW_KIND -> "DroidDive can’t use Google’s newer keys yet. So far it takes only keys that start with “AIza”."
+        SetupIssue.WEB_ADDRESS -> "That is a web address. A key starts with “AQ.” or “AIza”."
         SetupIssue.CUT_SHORT -> "The key looks cut off. Copy the whole key again."
         else ->
             when {
-                !typed.trim().startsWith(AppSettings.API_KEY_PREFIX) -> "This doesn’t look like a Gemini key. They start with “AIza”."
+                AppSettings.API_KEY_PREFIXES.none { typed.trim().startsWith(it) } -> "This doesn’t look like a Gemini key. They start with “AQ.” or “AIza”."
                 typed.trim().any { it.isWhitespace() } -> "There is a space inside the key. Copy it again."
                 else -> "This key can’t be right. Copy the whole key again."
             }

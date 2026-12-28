@@ -45,7 +45,7 @@ Open **DroidDive**. The first page is one sentence with four blanks: your Gemini
 
 | Item | What it's for | How to do it | If it doesn't stick |
 |---|---|---|---|
-| **Connect to Gemini** | Lets DroidDive think and talk. | Press **Get a key from Google**, copy the key, come back and paste it. | Key must start with `AIza` and have no spaces. Replace it in Settings. |
+| **Connect to Gemini** | Lets DroidDive think and talk. | Press **Get a key from Google**, copy the key, come back and paste it. | A key starts with `AQ.` (newer) or `AIza` (older) and has no spaces. A new key can need a minute before it works. Replace it in Settings. |
 | **Microphone** | Lets DroidDive hear you while live. | Allow microphone access ("While using the app"). | Android Settings → Apps → DroidDive → Permissions → Microphone. You can still type without it. |
 | **Display over other apps** | Draws the HUD pill and ink annotations on top of other apps. | Enable **Display over other apps** (some phones: **Appear on top**). | See OEM notes in [Troubleshooting](#9-troubleshooting). |
 | **Accessibility** ("Let DroidDive tap and type for you") | Lets DroidDive read the screen's controls and tap, scroll, and type for you while live. | Accessibility → Downloaded apps / Installed services → **DroidDive** → On. | Android 13+ sideload block: see the tip below. |

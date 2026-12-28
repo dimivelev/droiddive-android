@@ -240,7 +240,7 @@ class SettingsLogicTest {
     fun validApiKeyFormatsAreAccepted() {
         assertTrue(SettingsValidation.isValidApiKeyFormat(fakeKey(20)))
         assertTrue(SettingsValidation.isValidApiKeyFormat(fakeKey(39)))
-        assertTrue(SettingsValidation.isValidApiKeyFormat(fakeKey(200)))
+        assertTrue(SettingsValidation.isValidApiKeyFormat(fakeKey(512)))
         assertTrue(SettingsValidation.isValidApiKeyFormat(fakeKey(39, '_')))
         assertTrue(SettingsValidation.isValidApiKeyFormat(fakeKey(39, '-')))
         assertTrue(SettingsValidation.isValidApiKeyFormat(fakeKey(39, '7')))
@@ -257,11 +257,19 @@ class SettingsLogicTest {
     @Test
     fun apiKeyLengthBoundsAreEnforcedAfterTrimming() {
         assertFalse(SettingsValidation.isValidApiKeyFormat(fakeKey(19)))
-        assertFalse(SettingsValidation.isValidApiKeyFormat(fakeKey(201)))
+        assertFalse(SettingsValidation.isValidApiKeyFormat(fakeKey(513)))
         assertFalse(SettingsValidation.isValidApiKeyFormat(""))
         assertFalse(SettingsValidation.isValidApiKeyFormat("   \n\t "))
         // Padding whitespace must not make a short key pass.
         assertFalse(SettingsValidation.isValidApiKeyFormat("   " + fakeKey(19) + "   "))
+    }
+
+    @Test
+    fun googlesNewerKeysAreAccepted() {
+        for (length in listOf(53, 87)) assertTrue(SettingsValidation.isValidApiKeyFormat("AQ." + "Ab8_-x".repeat(20).take(length - 3)))
+        assertFalse(SettingsValidation.isValidApiKeyFormat("AQ.short"))
+        assertFalse(SettingsValidation.isValidApiKeyFormat("AQ" + "x".repeat(50)))
+        assertFalse(SettingsValidation.isValidApiKeyFormat("AQ." + "x".repeat(20) + " " + "x".repeat(20)))
     }
 
     @Test

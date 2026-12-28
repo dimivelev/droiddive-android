@@ -987,34 +987,7 @@ class AgentSession(
         }
     }
 
-    private fun describeClose(code: Int, rawReason: String): String {
-        val reason = sanitize(rawReason)
-        val lower = reason.lowercase()
-        return when (code) {
-            1000 -> "Session ended."
-            1006 -> "Connection lost. Your session ended. Nothing was saved."
-            1007 -> "Gemini rejected the session setup. Check your settings and API key, then try again."
-            1008 ->
-                when {
-                    lower.contains("inactiv") || lower.contains("idle") ||
-                        lower.contains("timeout") || lower.contains("timed out") ->
-                        "The session timed out after a quiet spell. Tap Start talking to start again."
-                    lower.contains("key") || lower.contains("auth") || lower.contains("permission") ||
-                        lower.contains("forbidden") || lower.contains("denied") ->
-                        "Your API key isn't working. Update it in DroidDive."
-                    reason.isNotEmpty() -> "The session was closed by Gemini: ${reason.take(MAX_REASON_CHARS)}"
-                    else -> "The session was closed by Gemini. Tap Start talking to start again."
-                }
-            1009 -> "The session message was too large for Gemini. Tap Start talking to try again."
-            1011 -> "Gemini is busy or unavailable right now. Wait a moment, then tap Start talking to try again."
-            else ->
-                if (reason.isNotEmpty()) {
-                    "The session ended: ${reason.take(MAX_REASON_CHARS)}"
-                } else {
-                    "The session ended unexpectedly. Tap Start talking to try again."
-                }
-        }
-    }
+    private fun describeClose(code: Int, rawReason: String): String = closeWords(code, sanitize(rawReason))
 
     private fun publish() {
         runCatching { overlay.render(AgentRuntime.state.value) }
@@ -1042,7 +1015,6 @@ class AgentSession(
 
     private companion object {
         const val TAG = "AgentSession"
-        const val MAX_REASON_CHARS = 200
         const val MIN_LITERAL_KEY_SCRUB_LENGTH = 12
         const val START_MIC_ERROR = "Microphone could not start. Check microphone permission and try again."
         const val TASK_BUSY =
@@ -1054,5 +1026,42 @@ class AgentSession(
         const val ECHO_TICK_INTERVAL_MS = 100L
         val SILENT_CHUNK: ByteArray = ByteArray(EchoGuard.SILENT_CHUNK_BYTES)
         val KEY_QUERY_REGEX = Regex("(?i)(key=)[^&\\s]+")
+    }
+}
+
+private const val MAX_REASON_CHARS = 200
+
+/** What the user reads when Gemini closed the session. [reason] holds no key. */
+internal fun closeWords(code: Int, reason: String): String {
+    val lower = reason.lowercase()
+    return when (code) {
+        1000 -> "Session ended."
+        1006 -> "Connection lost. Your session ended. Nothing was saved."
+        1007 ->
+            // Google answers a wrong older key with this code and a wrong newer key with 1008.
+            if (lower.contains("api key")) {
+                "Your API key isn't working. Update it in DroidDive."
+            } else {
+                "Gemini rejected the session setup. Check your settings and API key, then try again."
+            }
+        1008 ->
+            when {
+                lower.contains("inactiv") || lower.contains("idle") ||
+                    lower.contains("timeout") || lower.contains("timed out") ->
+                    "The session timed out after a quiet spell. Tap Start talking to start again."
+                lower.contains("key") || lower.contains("auth") || lower.contains("permission") ||
+                    lower.contains("forbidden") || lower.contains("denied") ->
+                    "Your API key isn't working. Update it in DroidDive."
+                reason.isNotEmpty() -> "The session was closed by Gemini: ${reason.take(MAX_REASON_CHARS)}"
+                else -> "The session was closed by Gemini. Tap Start talking to start again."
+            }
+        1009 -> "The session message was too large for Gemini. Tap Start talking to try again."
+        1011 -> "Gemini is busy or unavailable right now. Wait a moment, then tap Start talking to try again."
+        else ->
+            if (reason.isNotEmpty()) {
+                "The session ended: ${reason.take(MAX_REASON_CHARS)}"
+            } else {
+                "The session ended unexpectedly. Tap Start talking to try again."
+            }
     }
 }

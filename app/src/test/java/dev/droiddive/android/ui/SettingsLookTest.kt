@@ -66,7 +66,8 @@ class SettingsLookTest {
         val key = AppSettings.API_KEY_PREFIX + "-not-a-real-key".repeat(3)
         assertNull(geminiKeyProblem(""))
         assertNull(geminiKeyProblem(" $key\n"))
-        val problems = listOf("https://aistudio.google.com", "AQ.made-up-key-made-up-key", "AIzaShort", "sk-something-else-entirely", key.replaceRange(20, 21, " "), key.repeat(5))
+        assertNull(geminiKeyProblem("AQ.made-up-key-made-up-key"))
+        val problems = listOf("https://aistudio.google.com", "AIzaShort", "sk-something-else-entirely", key.replaceRange(20, 21, " "), key.repeat(12))
         problems.forEach { assertNotNull(it, geminiKeyProblem(it)) }
         assertEquals("Every mistake has its own words", problems.size, problems.map(::geminiKeyProblem).toSet().size)
     }
