@@ -147,7 +147,7 @@ class AgentSession(
     private var trace: TaskTrace? = null
 
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val safetyPolicy = SafetyPolicy(settings.strictSafety)
+    private val safetyPolicy = SafetyPolicy(settings.strictSafety, settings.askFirst)
 
     /** True from a successful [start] until [stop] or internal termination completes. */
     val isActive: Boolean

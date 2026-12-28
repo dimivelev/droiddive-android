@@ -6,7 +6,9 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.Until
 import dev.droiddive.android.MainActivity
+import dev.droiddive.android.data.AskFirst
 import dev.droiddive.android.data.SettingsStore
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -69,6 +71,16 @@ class SettingsTest {
         assertTrue("One press was enough", store.load().strictSafety)
         press("Let it in")
         phone.waitUntil("the choice is kept") { !store.load().strictSafety }
+    }
+
+    @Test
+    fun neverAskingNeedsASecondYes() {
+        press("before important steps")
+        press("Never")
+        phone.find(By.text("Never ask you first?"))
+        assertEquals("One press was enough", AskFirst.IMPORTANT, store.load().askFirst)
+        press("Never ask me")
+        phone.waitUntil("the choice is kept") { store.load().askFirst == AskFirst.NEVER }
     }
 
     @Test

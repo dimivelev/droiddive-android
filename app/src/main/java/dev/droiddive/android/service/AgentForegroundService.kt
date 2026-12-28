@@ -258,7 +258,7 @@ class AgentForegroundService : Service() {
                 }
             }
 
-        val safety = SafetyPolicy(settings.strictSafety)
+        val safety = SafetyPolicy(settings.strictSafety, settings.askFirst)
         val worker = settingsStore.worker
         val screen: DeviceScreen
         val task: WorkerTask

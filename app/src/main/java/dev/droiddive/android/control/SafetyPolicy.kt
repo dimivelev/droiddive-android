@@ -1,5 +1,6 @@
 package dev.droiddive.android.control
 
+import dev.droiddive.android.data.AskFirst
 import java.util.Locale
 
 /**
@@ -23,7 +24,7 @@ import java.util.Locale
  * `com.google.android.gms.pay`) are still blocked via the token rules, while Google Pay India
  * and Google Wallet have explicit package blocks. `com.android.vending` (Play Store) is blocked.
  */
-class SafetyPolicy(val strict: Boolean = true) {
+class SafetyPolicy(val strict: Boolean = true, val ask: AskFirst = AskFirst.ALWAYS) {
 
     sealed interface Decision {
         data object Allow : Decision
@@ -140,19 +141,25 @@ class SafetyPolicy(val strict: Boolean = true) {
 
     /**
      * Whether tapping [target] needs approval, by its label, view id and app. Null means that no
-     * control is known at that place. Call after the deny rules; this one never denies.
+     * control is known at that place. [written]: text that could be sent stands in a field, or was just
+     * typed. Call after the deny rules; this one never denies.
      */
-    fun checkTap(target: TapSubject?, packageName: String?): Decision {
-        val messaging = ActionRisk.isMessagingApp(packageName)
+    fun checkTap(target: TapSubject?, packageName: String?, written: Boolean = true): Decision {
+        // An icon without a name can only send what somebody wrote.
+        val messaging = ActionRisk.isMessagingApp(packageName) && (ask == AskFirst.ALWAYS || written)
         if (target == null) return if (messaging) Decision.Confirm(ActionRisk.UNLABELLED) else Decision.Allow
         if (target.editable) return Decision.Allow
         if (messaging && target.keyboard && ActionRisk.isEnterKey(target.label)) {
             return Decision.Confirm(ActionRisk.MESSAGE_ENTER)
         }
-        ActionRisk.reason(target)?.let { return Decision.Confirm(it) }
+        tapRisk(target, written)?.let { return Decision.Confirm(it) }
         if (messaging && target.label.isNullOrBlank()) return Decision.Confirm(ActionRisk.UNLABELLED)
         return Decision.Allow
     }
+
+    /** Why tapping [target] needs a question, or null. */
+    fun tapRisk(target: TapSubject, written: Boolean = true): String? =
+        if (ask == AskFirst.ALWAYS) ActionRisk.reason(target) else ActionRisk.importantReason(target, written)
 
     /** Enter usually sends in a messaging app. */
     fun checkEnter(packageName: String?): Decision =

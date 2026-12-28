@@ -58,6 +58,9 @@ class HudOverlayView(
     private var fingerOnBar = false
     private var dragFrom = 0
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
+
+    /** Most of the open bar is buttons, and a finger that taps one often moves a little. */
+    private val dragSlop = slop * 2
     private var decidedFor: Pair<String, OverlayScreenBounds>? = null
     private var voiceMakesWay = false
 
@@ -520,7 +523,7 @@ class HudOverlayView(
 
     private fun startsDrag(event: MotionEvent): Boolean {
         val may = fingerOnBar && !folded && !fold.isMoving && !taskCard.needsAnswer
-        if (!may || abs(event.rawY - fingerY) <= slop) return false
+        if (!may || abs(event.rawY - fingerY) <= dragSlop) return false
         slide.stop()
         dragging = true
         dragFrom = place.countedFrom(false, geometry.bounds.height, height).y

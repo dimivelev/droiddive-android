@@ -1,6 +1,7 @@
 package dev.droiddive.android.agent
 
 import dev.droiddive.android.data.AppSettings
+import dev.droiddive.android.data.AskFirst
 
 /**
  * Builds the `setup.systemInstruction` text for Gemini 4 Live.
@@ -9,6 +10,16 @@ import dev.droiddive.android.data.AppSettings
  * text (no markdown), and contains no model internals, API keys, or secrets.
  */
 object SystemPrompt {
+    private const val CONFIRM: String =
+        "Confirm with the user before sending messages, making " +
+            "purchases, deleting data, changing account or security settings, or any other irreversible " +
+            "action."
+
+    /** The user switched the questions off in Settings. */
+    private const val NO_CONFIRM: String =
+        "The user does not want to be asked for permission: do what was asked, and nothing beyond it. Ask only when " +
+            "it is unclear what is meant."
+
     private const val BASE_PROMPT: String =
         "You are DroidDive, a live voice-and-screen agent running on the user's Android phone.\n" +
             "\n" +
@@ -53,9 +64,9 @@ object SystemPrompt {
             "annotations.\n" +
             "\n" +
             "Safety: refuse to operate banking, payment, or crypto apps or to enter passwords or card " +
-            "numbers; tools will also deny these. Confirm with the user before sending messages, making " +
-            "purchases, deleting data, changing account or security settings, or any other irreversible " +
-            "action.\n" +
+            "numbers; tools will also deny these. " +
+            CONFIRM +
+            "\n" +
             "\n" +
             "If the user asks you to draw or explain, use draw_annotation and keep ink minimal; erase it " +
             "with clear_annotations when done."
@@ -100,7 +111,7 @@ object SystemPrompt {
             "not start tasks in banking, payment or crypto apps. Do not read private messages aloud unless " +
             "the user asks for that."
 
-    fun build(settings: AppSettings): String = withPreferences(BASE_PROMPT, settings)
+    fun build(settings: AppSettings): String = withPreferences(if (settings.askFirst == AskFirst.NEVER) BASE_PROMPT.replace(CONFIRM, NO_CONFIRM) else BASE_PROMPT, settings)
 
     /** For the voice model when a separate task model controls the phone. */
     fun buildForTasks(settings: AppSettings): String = withPreferences(TASK_PROMPT, settings)

@@ -12,6 +12,18 @@ enum class ThinkingLevel {
     HIGH,
 }
 
+/** When DroidDive shows a card and waits for a yes. What it refuses, and secrets, do not depend on this. */
+enum class AskFirst {
+    /** Never: a step that cannot be taken back is done without a question. */
+    NEVER,
+
+    /** Before steps that send, publish, call, cost money, delete, install or change permissions or the account. */
+    IMPORTANT,
+
+    /** Also when only a word or an icon without a name looks risky. */
+    ALWAYS,
+}
+
 /**
  * User-configurable DroidDive settings.
  *
@@ -31,6 +43,7 @@ data class AppSettings(
     val maxFrameLongSide: Int = DEFAULT_FRAME_LONG_SIDE,
     val proactiveVideo: Boolean = false,
     val strictSafety: Boolean = true,
+    val askFirst: AskFirst = AskFirst.IMPORTANT,
     val customInstructions: String = "",
     val hapticFeedback: Boolean = true,
 ) {

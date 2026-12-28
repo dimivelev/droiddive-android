@@ -66,6 +66,16 @@ android {
         }
     }
 
+    buildTypes {
+        // For pre-releases: installs over the debug app, but Android runs it at full speed.
+        create("preview") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
+            applicationIdSuffix = ".debug"
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true
@@ -83,6 +93,7 @@ android {
                 if (lookPictures.isPresent) {
                     test.systemProperty("droiddive.look", lookPictures.get())
                     // Draws with the hardware renderer, which clips rounded corners and draws shadows.
+                    test.systemProperty("roborazzi.test.record", "true")
                     test.systemProperty("robolectric.graphicsMode", "NATIVE")
                     test.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
                     test.maxHeapSize = "768m"
@@ -129,6 +140,8 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     testImplementation(libs.junit)
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.roborazzi)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.robolectric) {

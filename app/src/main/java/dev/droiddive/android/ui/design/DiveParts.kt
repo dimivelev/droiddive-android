@@ -2,15 +2,14 @@ package dev.droiddive.android.ui.design
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -63,7 +62,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.launch
 
 /* The parts that every screen of the app is made of. Nothing here comes from Material. */
@@ -97,16 +98,29 @@ enum class ButtonLook(val fill: Color, val words: Color) {
 /** Shrinks under the finger and springs back. */
 @Composable
 private fun Modifier.pressable(source: MutableInteractionSource): Modifier {
-    val pressed by source.collectIsPressedAsState()
     val calm = LocalCalmMotion.current
-    val scale by animateFloatAsState(
-        if (pressed && !calm) DiveMotion.PRESS_SCALE else 1f,
-        if (pressed) tween(DiveMotion.PRESS_MS) else DiveMotion.arrive(),
-        label = "press",
-    )
+    val scale = remember { Animatable(1f) }
+    LaunchedEffect(source, calm) {
+        if (calm) {
+            scale.snapTo(1f)
+            return@LaunchedEffect
+        }
+        var release: Job? = null
+        // On a page that scrolls, a quick tap reports its press and its release together. It still has to be seen.
+        source.interactions.collect {
+            when (it) {
+                is PressInteraction.Press -> {
+                    release?.cancel()
+                    scale.animateTo(DiveMotion.PRESS_SCALE, tween(DiveMotion.PRESS_MS))
+                }
+                is PressInteraction.Release, is PressInteraction.Cancel ->
+                    release = launch { scale.animateTo(1f, DiveMotion.arrive()) }
+            }
+        }
+    }
     return graphicsLayer {
-        scaleX = scale
-        scaleY = scale
+        scaleX = scale.value
+        scaleY = scale.value
     }
 }
 

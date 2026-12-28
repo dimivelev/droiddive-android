@@ -64,6 +64,7 @@ class SettingsStore(context: Context) {
                 maxFrameLongSide = readInt(KEY_MAX_FRAME_LONG_SIDE, AppSettings.DEFAULT_FRAME_LONG_SIDE),
                 proactiveVideo = readBoolean(KEY_PROACTIVE_VIDEO, false),
                 strictSafety = readBoolean(KEY_STRICT_SAFETY, true),
+                askFirst = AskFirst.entries.firstOrNull { it.name == readString(KEY_ASK_FIRST, "") } ?: AskFirst.IMPORTANT,
                 customInstructions = readString(KEY_CUSTOM_INSTRUCTIONS, ""),
                 hapticFeedback = readBoolean(KEY_HAPTIC_FEEDBACK, true),
             )
@@ -83,6 +84,7 @@ class SettingsStore(context: Context) {
             .putInt(KEY_MAX_FRAME_LONG_SIDE, normalized.maxFrameLongSide)
             .putBoolean(KEY_PROACTIVE_VIDEO, normalized.proactiveVideo)
             .putBoolean(KEY_STRICT_SAFETY, normalized.strictSafety)
+            .putString(KEY_ASK_FIRST, normalized.askFirst.name)
             .putString(KEY_CUSTOM_INSTRUCTIONS, normalized.customInstructions)
             .putBoolean(KEY_HAPTIC_FEEDBACK, normalized.hapticFeedback)
             .apply()
@@ -137,7 +139,15 @@ class SettingsStore(context: Context) {
 
     /** True only if a non-blank API key is stored and successfully decrypts. */
     @Synchronized
-    fun hasApiKey(): Boolean = getApiKey() != null
+    fun hasApiKey(): Boolean {
+        val stored = readStringOrNull(KEY_API_KEY_ENC) ?: return false
+        // Decrypting can take long on some phones, and the screen asks for this on every press of Start.
+        checkedKey?.let { (text, usable) -> if (text == stored) return usable }
+        return (getApiKey() != null).also { checkedKey = stored to it }
+    }
+
+    /** The last stored key as it is kept, encrypted, and whether it could be decrypted. */
+    private var checkedKey: Pair<String, Boolean>? = null
 
     /** True once the user has begun to set DroidDive up. */
     var setupStarted: Boolean
@@ -213,6 +223,7 @@ class SettingsStore(context: Context) {
         private const val KEY_MAX_FRAME_LONG_SIDE = "max_frame_long_side"
         private const val KEY_PROACTIVE_VIDEO = "proactive_video"
         private const val KEY_STRICT_SAFETY = "strict_safety"
+        private const val KEY_ASK_FIRST = "ask_first"
         private const val KEY_CUSTOM_INSTRUCTIONS = "custom_instructions"
         private const val KEY_HAPTIC_FEEDBACK = "haptic_feedback"
         private const val KEY_SETUP_STARTED = "setup_started"

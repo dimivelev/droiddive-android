@@ -79,7 +79,7 @@ This preview runs **one session at a time** and does **not** automatically recon
 
 ### 18. Can the agent send messages, delete things, or pay for me?
 
-Don't rely on it for that in this preview. Sending, posting, deleting, paying, calling, and installing are meant to be "confirm-first" actions: the system prompt tells the model to check with you before doing them. But the preview does **not** yet include a confirmation card or a code-enforced confirmation step, so nothing stops a model from acting on a misunderstood request inside an allowed app. Blocked screens (banking, payments, password managers, system settings, installers) are enforced in code; everything else irreversible should be done by you. The confirm-before-send card is planned before broader release.
+Yes, and by default it shows a card and waits for your yes before it sends, posts, deletes, pays, calls or installs. The card is enforced in code, but it recognizes such steps by words and button names, so it can miss one. In Settings, **It asks you first** sets how often it asks: before important steps, before every risky-looking step, or never. Blocked screens (banking, payments, password managers, system settings, installers) stay blocked at every level unless you turn that off separately.
 
 ### 19. Is my API key safe? How do I revoke it?
 
@@ -99,7 +99,7 @@ No. Captions and transcripts exist only in memory for the session and are not wr
 
 ### 23. Can the agent approve its own actions or hide its controls from me?
 
-The agent has no confirmation tool and no way to approve an action on your behalf — there is no confirmation card in this preview at all. The HUD and ink are ordinary overlays that the agent has no tools to hide or dismiss; the live notification also carries a Stop action. Whether other apps can draw over the HUD is controlled by Android, so use the notification or the app's **End Session** button if the pill is ever obscured.
+No. An approval card is answered by you, by tapping it or by saying yes. DroidDive ignores its own touches on its cards on Android 12 and later, and the voice model can only pass on an answer you gave. The floating bar is an ordinary overlay that the agent has no tools to hide or dismiss; the live notification also carries a Stop action. Whether other apps can draw over the bar is controlled by Android, so use the notification or the app if it is ever covered.
 
 ### 24. Does it replace TalkBack or other accessibility tools?
 

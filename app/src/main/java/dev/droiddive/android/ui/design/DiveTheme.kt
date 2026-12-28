@@ -128,9 +128,9 @@ object DiveMotion {
 
     const val FLOOD_MS = 600
     const val LEAVE_MS = 220
-    const val PRESS_MS = 100
+    const val PRESS_MS = 60
     const val PRESS_SCALE = 0.93f
-    const val STAGGER_MS = 50
+    const val STAGGER_MS = 20
 }
 
 /** True when the phone has animations turned off. Then every change is instant and nothing idles. */

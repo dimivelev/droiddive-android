@@ -353,4 +353,12 @@ class AgentToolsTest {
         assertTrue(prompt.split(Regex("\\s+")).size <= 480)
         assertTrue(SystemPrompt.buildForTasks(AppSettings(customInstructions = "Speak Spanish.")).endsWith("User preferences:\nSpeak Spanish."))
     }
+
+    @Test
+    fun whoeverSwitchedTheQuestionsOffIsNotAskedByTheVoiceModelEither() {
+        val prompt = SystemPrompt.build(AppSettings(askFirst = dev.droiddive.android.data.AskFirst.NEVER))
+        assertFalse(prompt.contains("Confirm with the user"))
+        assertTrue(prompt.contains("does not want to be asked"))
+        assertTrue(SystemPrompt.build(AppSettings()).contains("Confirm with the user before sending messages"))
+    }
 }
