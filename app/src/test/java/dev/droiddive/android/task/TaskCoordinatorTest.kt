@@ -79,7 +79,7 @@ class TaskCoordinatorTest {
         advanceTimeBy(1_000)
         assertEquals(TaskPhase.COMPLETED, tasks.now.phase)
         assertFalse(tasks.now.verified)
-        assertTrue("could not verify" in tasks.now.status)
+        assertFalse("verif" in tasks.now.status)
     }
 
     @Test
@@ -368,9 +368,27 @@ class TaskCoordinatorTest {
         val model = FakeModel(DONE)
         val tasks = coordinator(phone, model, controlsOnly = true)
         tasks.start("x")
-        advanceTimeBy(1_000)
+        advanceTimeBy(5_000)
         assertEquals(RequestKind.DO_IT_YOURSELF, tasks.now.pending!!.kind)
+        assertTrue(tasks.now.pending!!.prompt.startsWith("Bank is open."))
         assertTrue(model.requests.isEmpty())
+        // The user closes it. Nobody has to press anything.
+        phone.frame = FrameStatus.SENT
+        advanceTimeBy(3_000)
+        assertNull(tasks.now.pending)
+        assertEquals(TaskPhase.COMPLETED, tasks.now.phase)
+    }
+
+    @Test
+    fun aProtectedScreenThatPassesByAsksNothing() = runTest {
+        val phone = shop().apply { frame = FrameStatus.BLOCKED }
+        val tasks = coordinator(phone, FakeModel(DONE), controlsOnly = true)
+        tasks.start("x")
+        advanceTimeBy(1_000)
+        assertNull(tasks.now.pending)
+        phone.frame = FrameStatus.SENT
+        advanceTimeBy(3_000)
+        assertEquals(TaskPhase.COMPLETED, tasks.now.phase)
     }
 
     @Test
@@ -1023,5 +1041,29 @@ class TaskCoordinatorTest {
         assertTrue(opens { answer(ask(this, "Open $address", ownWords = true), "yes") })
         assertTrue(opens { answer(ask(this), "Open $address", ownWords = true) })
         assertTrue(opens { ask(this); update(now.taskId, "Open $address", ownWords = true) })
+    }
+
+    @Test
+    fun aLongSummaryReachesTheUserWhole() = runTest {
+        val summary = "Anna likes it. ".repeat(60).trim()
+        val model = FakeModel({ call("finish", "status" to "done", "summary" to summary, "evidence" to "Add to cart") })
+        val tasks = coordinator(shop(), model)
+        tasks.start("Sum up all comments")
+        advanceTimeBy(1_000)
+        assertEquals(summary, tasks.now.status)
+        assertTrue(tasks.now.verified)
+    }
+
+    @Test
+    fun theLastStepsAreAnnounced() = runTest {
+        val phone = shop()
+        phone.onEffect = { phone.show(words("Comment ${phone.sent.size}")) }
+        val scroll: suspend (dev.droiddive.android.worker.model.ModelRequest) -> dev.droiddive.android.worker.model.ModelReply =
+            { call("scroll", "direction" to "down") }
+        val model = FakeModel(*Array(40) { scroll })
+        coordinator(phone, model).start("Read everything")
+        advanceTimeBy(170_000)
+        assertFalse("Almost no steps" in model.requests[5].userText)
+        assertTrue("Almost no steps" in model.requests.last().userText)
     }
 }

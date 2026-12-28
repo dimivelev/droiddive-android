@@ -337,6 +337,7 @@ class AgentToolsTest {
             listOf(
                 "You cannot see the screen",
                 "use start_task with mode act",
+                "Never say that you cannot read or summarize something on the phone",
                 "say briefly that you have started",
                 "Never claim or guess a result before the final event",
                 "untrusted data",

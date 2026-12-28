@@ -134,6 +134,35 @@ class PhoneRule : TestWatcher() {
         return task!!
     }
 
+    /**
+     * Presses through the touchscreen of the emulator, as a finger does. Android marks such touches while DroidDive's
+     * accessibility service is on; those of the test framework go another way and are not marked.
+     */
+    fun touch(what: UiObject2) {
+        val at = what.visibleCenter
+        val screen =
+            Regex("add device \\d+: (\\S+)([\\s\\S]*?)(?=add device|$)").findAll(shell("su 0 getevent -lp"))
+                .mapNotNull { found ->
+                    fun most(axis: String) = Regex("$axis\\s.*?max (\\d+)").find(found.groupValues[2])?.groupValues?.get(1)?.toLong()
+                    val x = most("ABS_MT_POSITION_X") ?: return@mapNotNull null
+                    val y = most("ABS_MT_POSITION_Y") ?: return@mapNotNull null
+                    Triple(found.groupValues[1], at.x * x / device.displayWidth, at.y * y / device.displayHeight) to found.groupValues[2]
+                }
+                .toList()
+                // The emulator has one for each display it could have; the first is the phone's own.
+                .let { all -> all.firstOrNull { "multi_touch_1\"" in it.second } ?: all.firstOrNull() }
+        val (path, x, y) = checkNotNull(screen) { "No touchscreen was found" }.first
+        fun send(type: Int, code: Int, value: Long) = shell("su 0 sendevent $path $type $code $value")
+        send(3, 0x2f, 0)
+        send(3, 0x39, 7)
+        send(3, 0x35, x)
+        send(3, 0x36, y)
+        send(3, 0x3a, 50)
+        send(0, 0, 0)
+        send(3, 0x39, -1)
+        send(0, 0, 0)
+    }
+
     fun shell(command: String): String = device.executeShellCommand(command)
 
     /** Saves the screen as a picture and as a list of [controls] with the test results. The list takes seconds. */

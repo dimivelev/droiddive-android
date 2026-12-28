@@ -83,6 +83,8 @@ class FakePhone(var app: String = "com.shop", vararg nodes: RawUiNode) : ScreenC
 
     override fun mark() = UiChangeMark(changes, 0L)
 
+    override fun protectedBy(): String? = "Bank".takeIf { frame == FrameStatus.BLOCKED }
+
     override suspend fun observe(since: UiChangeMark?): WorkerObservation {
         val picked = snapshot().select(40, interactiveOnly = false)
         val id = store.add(picked.signatures)

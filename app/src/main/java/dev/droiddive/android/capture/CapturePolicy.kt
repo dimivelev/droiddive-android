@@ -11,7 +11,7 @@ data class VisibleWindow(
 
 /** Decides from the visible windows whether the screen may be captured in strict-safety mode. */
 object CapturePolicy {
-    private const val SYSTEM_UI = "com.android.systemui"
+    const val SYSTEM_UI = "com.android.systemui"
 
     /**
      * False when a blocked app is visible anywhere (also beside another app, because the
@@ -20,12 +20,16 @@ object CapturePolicy {
      * they are neither active nor focused, so they do not count.
      */
     fun mayCapture(windows: List<VisibleWindow>, isBlockedPackage: (String) -> Boolean): Boolean =
-        windows.none { window ->
+        blocker(windows, isBlockedPackage) == null
+
+    /** The package that forbids a screenshot now, or null. */
+    fun blocker(windows: List<VisibleWindow>, isBlockedPackage: (String) -> Boolean): String? =
+        windows.firstOrNull { window ->
             val pkg = window.packageName
             when (window.kind) {
                 VisibleWindow.Kind.APPLICATION -> pkg != null && isBlockedPackage(pkg)
                 VisibleWindow.Kind.SYSTEM -> pkg == SYSTEM_UI && window.activeOrFocused
                 VisibleWindow.Kind.INPUT_METHOD -> false
             }
-        }
+        }?.packageName
 }

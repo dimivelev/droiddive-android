@@ -55,7 +55,7 @@ class WorkerScreenReaderTest {
         )
 
     private val reader =
-        WorkerScreenReader(changes, camera, { ownApp() }) {
+        WorkerScreenReader(changes, camera, { ownApp() }, { null }) {
             reads++
             onRead()
             ToolResult.ok("controls", buildJsonObject { put("observation_id", "o$reads") })

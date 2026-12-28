@@ -24,4 +24,7 @@ interface WorkerScreen {
 
     /** Settles first when [since] is given, then captures screenshot and controls together. */
     suspend fun observe(since: UiChangeMark?): WorkerObservation
+
+    /** What must not be seen now, in words for the user, or null if the screen may be seen. */
+    fun protectedBy(): String?
 }

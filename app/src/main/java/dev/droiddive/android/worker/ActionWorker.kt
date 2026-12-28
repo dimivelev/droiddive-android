@@ -15,7 +15,9 @@ import dev.droiddive.android.task.TaskMode
 import dev.droiddive.android.worker.model.ModelReply
 import dev.droiddive.android.worker.model.ModelRequest
 import dev.droiddive.android.worker.model.WorkerModel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonPrimitive
 import java.util.UUID
@@ -43,6 +45,9 @@ interface WorkerHost {
 
     /** Shows a card and waits for the user, for a limited time. */
     suspend fun ask(request: PendingRequest): UserReply
+
+    /** The step that the user was asked to do is over, as the app saw by itself. Closes its card. */
+    fun stepIsOver(requestId: String)
 }
 
 sealed interface WorkerEnd {
@@ -96,7 +101,7 @@ class ActionWorker(
 
         private suspend fun step(seen: Seen): Seen {
             if (seen.observation.frame == FrameStatus.BLOCKED) {
-                handOver("A protected screen is open. Please finish or close it yourself, then tap “I did it”.", seen)
+                protectedScreen(seen)
                 return observe(null)
             }
             if (seen.observation.jpeg == null && !allowControlsOnly) {
@@ -191,7 +196,7 @@ class ActionWorker(
             when (outcome.status) {
                 GateStatus.DO_IT_YOURSELF -> {
                     memory.log[line] = "$what: not done, this is a step for the user."
-                    handOver(result.message, seen)
+                    handOver(result.message, seen.controls.app)
                     return observe(null)
                 }
                 GateStatus.REJECTED -> {
@@ -290,7 +295,7 @@ class ActionWorker(
         private suspend fun question(text: String) {
             val question = text.trim().take(MAX_QUESTION_CHARS)
             if (ActionRisk.asksForSecret(question)) {
-                handOver("This step needs a password or code. Please do it yourself, then tap “I did it”.", null)
+                handOver("This step needs a password or code. Please do it yourself, then tap “I did it”.")
                 return
             }
             when (val reply = ask(PendingRequest(UUID.randomUUID().toString(), RequestKind.QUESTION, question))) {
@@ -299,9 +304,40 @@ class ActionWorker(
             }
         }
 
+        /** Nothing is seen or touched there. It goes on by itself when that screen is gone. */
+        private suspend fun protectedScreen(seen: Seen) {
+            // The notification panel, for example, is often open for a moment only.
+            if (withTimeoutOrNull(PASSING_SCREEN_MS) { awaitUnprotected() } != null) return
+            val name = screen.protectedBy() ?: "This screen"
+            val prompt = "$name is open. DroidDive doesn’t look at it or tap there, because it can show private things. " +
+                "Do what you need there, or close it. The task then goes on by itself."
+            val request = PendingRequest(UUID.randomUUID().toString(), RequestKind.DO_IT_YOURSELF, prompt, seen.controls.app)
+            val reply = coroutineScope {
+                val watch = launch {
+                    awaitUnprotected()
+                    host.stepIsOver(request.id)
+                }
+                try {
+                    ask(request)
+                } finally {
+                    watch.cancel()
+                }
+            }
+            if (reply != UserReply.Approved) end(WorkerEnd.Stopped("The task was stopped because $name was open."))
+            note("The user dealt with a protected screen.")
+        }
+
+        private suspend fun awaitUnprotected() {
+            var clear = 0
+            // Twice, because one protected screen may be followed by another.
+            while (clear < 2) {
+                delay(PROTECTED_POLL_MS)
+                clear = if (screen.protectedBy() == null) clear + 1 else 0
+            }
+        }
+
         /** The user does this step; only the fact that it is done comes back. */
-        private suspend fun handOver(prompt: String, seen: Seen?) {
-            val app = seen?.controls?.app
+        private suspend fun handOver(prompt: String, app: String? = null) {
             val reply = ask(PendingRequest(UUID.randomUUID().toString(), RequestKind.DO_IT_YOURSELF, prompt, app))
             if (reply != UserReply.Approved) end(WorkerEnd.Stopped("The task was stopped because this step was not done."))
             note("The user did a step by hand and says it is done.")
@@ -322,7 +358,7 @@ class ActionWorker(
             sessionId = sessionId,
             system = WorkerPrompt.system(mode),
             tools = WorkerActions.specs(mode),
-            userText = WorkerPrompt.user(memory, seen.observation, seen.controls, hasPicture = picture(seen) != null, MAX_STEPS - memory.steps),
+            userText = WorkerPrompt.user(memory, seen.observation, seen.controls, hasPicture = picture(seen) != null, MAX_STEPS - memory.steps, timeIsShort = timeLeft() < SHORT_TIME_MS),
             imageJpeg = picture(seen),
         )
 
@@ -331,14 +367,8 @@ class ActionWorker(
         private fun finish(action: WorkerAction.Finish, seen: Seen): WorkerEnd {
             val summary = action.summary.trim().take(MAX_SUMMARY_CHARS)
             if (!action.done) return WorkerEnd.Failed(summary)
-            return if (seen.controls.shows(action.evidence)) {
-                WorkerEnd.Completed(summary, verified = true)
-            } else if (mode == TaskMode.LOOK) {
-                // The summary is the answer itself, often about something only the picture shows.
-                WorkerEnd.Completed(summary, verified = false)
-            } else {
-                WorkerEnd.Completed("Done, but I could not verify it: $summary", verified = false)
-            }
+            // Kept for the evals. The user is not told, because a missing quote says little about the result.
+            return WorkerEnd.Completed(summary, verified = seen.controls.shows(action.evidence))
         }
 
         private fun note(line: String) {
@@ -404,7 +434,10 @@ class ActionWorker(
         const val MAX_REPEATS = 3
         private const val MAX_INVALID = 3
         private const val RETRY_CAPTURE_MS = 1_000L
+        private const val PASSING_SCREEN_MS = 3_000L
+        private const val PROTECTED_POLL_MS = 500L
         private const val MAX_QUESTION_CHARS = 300
-        private const val MAX_SUMMARY_CHARS = 300
+        private const val MAX_SUMMARY_CHARS = 1_600
+        private const val SHORT_TIME_MS = 30_000L
     }
 }

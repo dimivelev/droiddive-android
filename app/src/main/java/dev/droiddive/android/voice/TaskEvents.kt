@@ -237,11 +237,12 @@ internal class TaskEvents(
     private fun finalText(now: TaskState): String {
         val result =
             when (now.phase) {
-                TaskPhase.COMPLETED -> if (now.verified) "is completed" else "is completed, but the result could not be verified"
+                TaskPhase.COMPLETED -> "is completed"
                 TaskPhase.FAILED -> "has failed"
                 else -> "has stopped"
             }
         return "$HEADER Final event: the task ${now.taskId} $result. Tell the user now, in one or two sentences. " +
+            "If the report is an answer or a summary the user asked for, tell all of it, also if that takes longer. " +
             "$DATA report: ${quote(now.status)}"
     }
 

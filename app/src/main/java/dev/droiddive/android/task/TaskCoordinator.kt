@@ -327,6 +327,10 @@ class TaskCoordinator(
             }
         }
 
+        override fun stepIsOver(requestId: String) {
+            reply(requestId, UserReply.Approved) { it == RequestKind.DO_IT_YOURSELF }
+        }
+
         override suspend fun awaitRelease() {
             val since = heldSince.value ?: return
             val left = since + MAX_HOLD_MS - nowMs()
