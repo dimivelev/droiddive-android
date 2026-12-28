@@ -52,8 +52,8 @@ class TaskMemory(val goal: String, ownWords: Boolean) {
     }
 
     companion object {
-        const val MAX_NOTES = 15
-        const val MAX_NOTE_CHARS = 200
+        const val MAX_NOTES = 30
+        const val MAX_NOTE_CHARS = 400
         private val SPACES = Regex("\\s+")
     }
 }

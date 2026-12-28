@@ -121,16 +121,8 @@ fun slipLook(task: TaskState?): SlipLook? {
             when {
                 task.mode == TaskMode.LOOK ->
                     SlipLook(Signal.LOOKED, "Done", sentences(said, "DroidDive only looked. It tapped nothing."), SlipButton.PUT_AWAY, null)
-                task.verified ->
-                    SlipLook(Signal.DONE, "Done", said.ifEmpty { "Checked on the screen." }, SlipButton.PUT_AWAY, BackLook("See it there"))
                 else ->
-                    SlipLook(
-                        Signal.UNVERIFIED,
-                        "Done, unchecked",
-                        sentences(said, "DroidDive found no proof of it on the screen."),
-                        SlipButton.PUT_AWAY,
-                        BackLook("Check it yourself", urgent = true),
-                    )
+                    SlipLook(Signal.DONE, "Done", said.ifEmpty { "The task is finished." }, SlipButton.PUT_AWAY, BackLook("See it there"))
             }
         else -> null
     }

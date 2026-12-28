@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.PowerManager
 import android.os.SystemClock
 import dev.droiddive.android.agent.AgentToolExecutor
+import dev.droiddive.android.capture.CapturePolicy
 import dev.droiddive.android.capture.DeviceScreen
 import dev.droiddive.android.capture.WorkerScreenReader
 import dev.droiddive.android.control.ActionGate
@@ -67,7 +68,7 @@ class WorkerTask(
             scope = scope,
             model = worker.model,
             // Reads past the gate, which refuses reads by the voice model during a task.
-            screen = WorkerScreenReader(controller, screen.camera, ::isOwnAppInFront) {
+            screen = WorkerScreenReader(controller, screen.camera, ::isOwnAppInFront, { screen.protectedBy()?.let(::nameOfProtected) }) {
                 controller.getUiTree(MAX_CONTROLS, interactiveOnly = false)
             },
             gate = gate,
@@ -146,6 +147,9 @@ class WorkerTask(
         notice.hide()
         AgentRuntime.setDirectRequest(null)
     }
+
+    private fun nameOfProtected(packageName: String): String =
+        if (packageName == CapturePolicy.SYSTEM_UI) "The notification panel or lock screen" else controller.appName(packageName)
 
     private fun render() = overlay.render(AgentRuntime.state.value)
 

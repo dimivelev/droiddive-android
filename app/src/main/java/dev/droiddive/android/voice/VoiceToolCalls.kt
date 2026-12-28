@@ -361,7 +361,6 @@ internal class VoiceToolCalls(
         put("status", TaskEvents.phaseName(now.phase))
         put("step", now.step)
         put("rev", now.rev)
-        if (now.phase == TaskPhase.COMPLETED) put("verified", now.verified)
         if (now.phase.isTerminal && !events.wasReported(now.taskId)) put("message", "The report follows as an event.")
         now.pending?.let {
             put("pending_request", it.id)

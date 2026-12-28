@@ -504,7 +504,7 @@ class HudOverlayView(
 
     /** This app's own gestures may land on the bar. They must never press a button of it. */
     override fun dispatchTouchEvent(event: MotionEvent): Boolean =
-        CardPressGuard.isInjected(event.flags) || super.dispatchTouchEvent(event)
+        CardPressGuard.isInjected(event.flags, event.deviceId) || super.dispatchTouchEvent(event)
 
     /** The open bar follows the finger up and down, from any part of it. A tap still presses what is under it. */
     override fun onInterceptTouchEvent(event: MotionEvent): Boolean {

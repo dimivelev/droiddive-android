@@ -77,7 +77,10 @@ object SystemPrompt {
             "\n" +
             "You cannot see the screen. Never describe or guess what is on it. For a question about the " +
             "screen, use start_task with mode look. For anything to do on the phone, use start_task with " +
-            "mode act. Give the goal completely, in the user's own words, and add nothing the user did not " +
+            "mode act. That includes reading for the user: the task model can open and scroll through " +
+            "posts, comments, replies, articles or a chat and sum them up. Use mode act for more than fits " +
+            "on one screen. Never say that you cannot read or summarize something on the phone; start a " +
+            "task. Give the goal completely, in the user's own words, and add nothing the user did not " +
             "say. If something needed is missing, ask one short question first.\n" +
             "\n" +
             "To only open an app, or go back or home, use open_app or press_key. They work only while no " +
@@ -102,7 +105,7 @@ object SystemPrompt {
             "answer is unclear, ask again. Never answer for the user. If a tool refuses because it needs the " +
             "user, ask the user and do not retry by yourself.\n" +
             "\n" +
-            "If a result could not be verified, say so. If a tool returns an error, say what did not happen.\n" +
+            "If a tool returns an error, say what did not happen.\n" +
             "\n" +
             "Speak briefly, one to three sentences, in the user's language. If the user interrupts, stop " +
             "and listen.\n" +

@@ -63,7 +63,7 @@ data class TaskCard(
                     TaskCard(
                         requestId = request.id,
                         source = null,
-                        title = "Do this step yourself, then come back here.",
+                        title = "This step is yours.",
                         facts = facts(request),
                         explanation = request.prompt.trim(),
                         silence = "Then the task stops.",
@@ -184,13 +184,16 @@ class CardPressGuard(private val nowMs: () -> Long) {
         const val ARM_DELAY_MS = 700L
 
         /**
-         * MotionEvent.FLAG_IS_ACCESSIBILITY_EVENT, a hidden constant: Android sets it on touches made
-         * by an accessibility service, such as this app's own gestures, on Android 12 and later. On
+         * MotionEvent.FLAG_IS_ACCESSIBILITY_EVENT, a hidden constant, on Android 12 and later. While a service that
+         * can make gestures is on, such as this app's own, Android sets it on every touch, also on those of a real
+         * finger (MotionEventInjector.onMotionEvent). A finger keeps the number of its touchscreen; a gesture made by
+         * a service has the number of the virtual keyboard, -1. So only both together mean "not a person". On
          * Android 8 to 11 this check does nothing; there the arm delay and the checks before each
          * gesture (ActionGate, dispatchStroke) are the protection.
          */
         private const val FLAG_IS_ACCESSIBILITY_EVENT = 0x800
 
-        fun isInjected(motionEventFlags: Int): Boolean = motionEventFlags and FLAG_IS_ACCESSIBILITY_EVENT != 0
+        fun isInjected(motionEventFlags: Int, deviceId: Int): Boolean =
+            motionEventFlags and FLAG_IS_ACCESSIBILITY_EVENT != 0 && deviceId <= 0
     }
 }

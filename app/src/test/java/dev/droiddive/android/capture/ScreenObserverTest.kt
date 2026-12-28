@@ -120,5 +120,6 @@ class ScreenObserverTest {
         assertFalse(CapturePolicy.mayCapture(listOf(app, statusBar.copy(activeOrFocused = true)), blocked))
         val besideApp = VisibleWindow(APPLICATION, "com.revolut.revolut", activeOrFocused = false)
         assertFalse(CapturePolicy.mayCapture(listOf(app, besideApp), blocked))
+        assertEquals(besideApp.packageName, CapturePolicy.blocker(listOf(app, besideApp), blocked))
     }
 }

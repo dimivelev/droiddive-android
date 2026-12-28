@@ -113,8 +113,7 @@ fun taskLook(task: TaskState): TaskLook {
         TaskPhase.COMPLETED ->
             when {
                 task.mode == TaskMode.LOOK -> TaskLook(Signal.LOOKED, "Done", said ?: "It looked at the screen", button)
-                task.verified -> TaskLook(Signal.DONE, "Done", said ?: "Checked on the screen", button)
-                else -> TaskLook(Signal.UNVERIFIED, "Done, unchecked", said ?: "Please look for yourself", button)
+                else -> TaskLook(Signal.DONE, "Done", said ?: "The task is finished", button)
             }
     }
 }

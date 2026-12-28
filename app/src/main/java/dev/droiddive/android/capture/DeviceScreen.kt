@@ -51,12 +51,15 @@ class DeviceScreen(
      * are denied by SafetyPolicy as well; this keeps a model from *seeing* a blocked app while the
      * user handles it.
      */
-    fun mayCapture(): Boolean {
-        if (!settings.strictSafety) return true
+    fun mayCapture(): Boolean = protectedBy() == null
+
+    /** The package of the screen that must not be seen now, or null. */
+    fun protectedBy(): String? {
+        if (!settings.strictSafety) return null
         val foreground = runCatching { AgentAccessibilityService.instance()?.foregroundPackage }.getOrNull()
-        if (foreground != null && safety.isBlockedPackage(foreground)) return false
-        val visible = windows.visibleWindows() ?: return true
-        return CapturePolicy.mayCapture(visible, safety::isBlockedPackage)
+        if (foreground != null && safety.isBlockedPackage(foreground)) return foreground
+        val visible = windows.visibleWindows() ?: return null
+        return CapturePolicy.blocker(visible, safety::isBlockedPackage)
     }
 
     private suspend fun grab(): ScreenCamera.Grab? {

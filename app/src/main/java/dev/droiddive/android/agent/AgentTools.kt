@@ -422,8 +422,8 @@ object AgentToolCatalog {
                                 "mode",
                                 enumProperty(
                                     listOf("act", "look"),
-                                    "act operates the phone. look only answers a question about the present screen " +
-                                        "and touches nothing.",
+                                    "act operates the phone, and also scrolls and opens things to read or summarize them. look only answers " +
+                                        "a question about what is on the screen right now and touches nothing.",
                                 ),
                             )
                         },

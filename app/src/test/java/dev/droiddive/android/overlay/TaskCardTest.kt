@@ -117,8 +117,15 @@ class TaskCardTest {
 
     @Test
     fun touchesMadeByAnAccessibilityServiceAreRecognized() {
-        assertTrue(CardPressGuard.isInjected(0x800))
-        assertTrue(CardPressGuard.isInjected(0x801))
-        assertFalse(CardPressGuard.isInjected(0x3))
+        assertTrue(CardPressGuard.isInjected(0x800, deviceId = -1))
+        assertTrue(CardPressGuard.isInjected(0x801, deviceId = 0))
+        assertFalse(CardPressGuard.isInjected(0x3, deviceId = -1))
+    }
+
+    /** Android marks these too while an accessibility service that can make gestures is on. */
+    @Test
+    fun aRealFingerCountsAlsoWhenAndroidMarksIt() {
+        assertFalse(CardPressGuard.isInjected(0x800, deviceId = 4))
+        assertFalse(CardPressGuard.isInjected(0, deviceId = 4))
     }
 }

@@ -172,7 +172,7 @@ internal class TaskCardView(
 
     /** The app's own accessibility service must not be able to answer or to stop. */
     override fun dispatchTouchEvent(event: MotionEvent): Boolean =
-        CardPressGuard.isInjected(event.flags) || super.dispatchTouchEvent(event)
+        CardPressGuard.isInjected(event.flags, event.deviceId) || super.dispatchTouchEvent(event)
 
     private fun hideTask() {
         hiddenTaskId = lastState?.task?.taskId

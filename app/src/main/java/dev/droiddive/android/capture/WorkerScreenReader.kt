@@ -18,9 +18,12 @@ class WorkerScreenReader(
     private val camera: ScreenCamera,
     /** True while the user has this app open. Its screen shows the conversation, so it is never read. */
     private val ownAppInFront: () -> Boolean,
+    private val whatIsProtected: () -> String?,
     private val readControls: suspend () -> ToolResult,
 ) : WorkerScreen {
     override fun mark(): UiChangeMark? = runCatching { changes?.mark() }.getOrNull()
+
+    override fun protectedBy(): String? = whatIsProtected()
 
     override suspend fun observe(since: UiChangeMark?): WorkerObservation {
         val settle = if (since == null) null else settle(since)

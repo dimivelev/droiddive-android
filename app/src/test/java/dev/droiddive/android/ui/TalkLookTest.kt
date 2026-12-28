@@ -75,9 +75,9 @@ class TalkLookTest {
     }
 
     @Test
-    fun aTaskWithoutProofIsNotCalledDone() {
-        assertEquals(Signal.UNVERIFIED, slipLook(task(TaskPhase.COMPLETED))!!.signal)
-        assertEquals("Done, unchecked", slipLook(task(TaskPhase.COMPLETED))!!.word)
+    fun aFinishedTaskIsCalledDone() {
+        assertEquals(Signal.DONE, slipLook(task(TaskPhase.COMPLETED))!!.signal)
+        assertEquals("Done", slipLook(task(TaskPhase.COMPLETED))!!.word)
         assertEquals(Signal.DONE, slipLook(task(TaskPhase.COMPLETED, verified = true))!!.signal)
         assertEquals(Signal.LOOKED, slipLook(task(TaskPhase.COMPLETED, mode = TaskMode.LOOK))!!.signal)
     }

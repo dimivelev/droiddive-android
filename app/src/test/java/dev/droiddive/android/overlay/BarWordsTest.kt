@@ -91,7 +91,7 @@ class BarWordsTest {
                 TaskPhase.PAUSED to ("Paused" to Signal.PAUSED),
                 TaskPhase.STOPPING to ("Stopping" to Signal.STOPPING),
                 TaskPhase.STOPPED to ("Stopped" to Signal.STOPPED),
-                TaskPhase.COMPLETED to ("Done, unchecked" to Signal.UNVERIFIED),
+                TaskPhase.COMPLETED to ("Done" to Signal.DONE),
                 TaskPhase.FAILED to ("Didn’t work" to Signal.TASK_FAILED),
             )
         for (phase in TaskPhase.entries) {
@@ -127,9 +127,9 @@ class BarWordsTest {
     }
 
     @Test
-    fun doneNeedsProofAndALookIsNeverUnchecked() {
+    fun doneIsSaidPlainly() {
         assertEquals(Signal.DONE, taskLook(task(TaskPhase.COMPLETED, verified = true)).signal)
-        assertEquals(Signal.UNVERIFIED, taskLook(task(TaskPhase.COMPLETED)).signal)
+        assertEquals(Signal.DONE, taskLook(task(TaskPhase.COMPLETED)).signal)
         for (verified in listOf(true, false)) {
             val look = taskLook(task(TaskPhase.COMPLETED, "Two new messages", verified = verified, mode = TaskMode.LOOK))
             assertEquals(TaskLook(Signal.LOOKED, "Done", "Two new messages", TaskButton.CLOSE), look)

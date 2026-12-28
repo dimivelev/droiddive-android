@@ -123,6 +123,26 @@ class PhoneTaskTest {
         assertTrue(phone.labShows("Reports sent: 1"))
     }
 
+    /** Android 12 and later mark every touch while DroidDive's service is on. The bar once ignored all of them. */
+    @Test
+    @SdkSuppress(minSdkVersion = 31)
+    fun aRealFingerCanMuteAndAnswerTheCard() {
+        phone.setUpTaskModel()
+        script(::sendReport)
+        phone.goLive()
+        phone.device.pressHome()
+        phone.touch(phone.find(By.text("Mute")))
+        phone.waitUntil("the microphone is off") { phone.state.micMuted }
+        phone.startTask("Send the report in Dive Lab")
+        waitForCard()
+        Thread.sleep(CardPressGuard.ARM_DELAY_MS + 1_000)
+        phone.touch(phone.find(By.text(java.util.regex.Pattern.compile("Yes, .+"))))
+
+        val end = phone.waitForEnd()
+        assertEquals(end.toString(), TaskPhase.COMPLETED, end.phase)
+        assertTrue(phone.labShows("Reports sent: 1"))
+    }
+
     /** Dive Lab then hides DroidDive's bar and its card, so the question must come another way. */
     @Test
     @SdkSuppress(minSdkVersion = 31)

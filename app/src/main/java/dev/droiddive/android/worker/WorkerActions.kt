@@ -84,7 +84,7 @@ object WorkerActions {
             "End the task. Use done only when a screen proved it, otherwise failed.",
             mapOf(
                 "status" to choice("done", "failed"),
-                "summary" to string("One short sentence for the user."),
+                "summary" to string("One short sentence for the user. If the user wanted to know something, the full answer, up to 200 words."),
                 "evidence" to string("Text copied exactly from the latest screen that proves the result. Empty if the proof was on an earlier screen."),
             ),
             listOf("status", "summary", "evidence"),
