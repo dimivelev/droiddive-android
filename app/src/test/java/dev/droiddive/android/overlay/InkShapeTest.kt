@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.hypot
 
 /** Pure JVM tests for the ink model and [InkGeometry] (no Android framework / Robolectric). */
 class InkShapeTest {
@@ -172,317 +173,194 @@ class InkShapeTest {
     }
 
     // ---------------------------------------------------------------------------------------------
-    // arrowGeometry
+    // Marks stay outside their target
     // ---------------------------------------------------------------------------------------------
 
+    private val casing = InkGeometry.CASING_DP / 2f
+
     @Test
-    fun arrowGeometryTrimsShaftAndBuildsHead() {
-        val g = InkGeometry.arrowGeometry(
-            shape = InkShape.Arrow(100f, 500f, 900f, 500f),
-            widthPx = 1000,
-            heightPx = 1000,
-            headLengthPx = 100f,
-            headHalfWidthPx = 50f,
-        )
-        assertEquals(100f, g.startX, 0.0001f)
-        assertEquals(500f, g.startY, 0.0001f)
-        assertEquals(900f, g.tipX, 0.0001f)
-        assertEquals(500f, g.tipY, 0.0001f)
-        assertEquals(800f, g.shaftEndX, 0.0001f)
-        assertEquals(500f, g.shaftEndY, 0.0001f)
-        // Screen coordinates (y grows downward): left/right are +y / -y from the shaft base.
-        assertEquals(800f, g.headLeftX, 0.0001f)
-        assertEquals(550f, g.headLeftY, 0.0001f)
-        assertEquals(800f, g.headRightX, 0.0001f)
-        assertEquals(450f, g.headRightY, 0.0001f)
-        assertEquals(500f, g.labelX, 0.0001f)
-        assertEquals(500f, g.labelY, 0.0001f)
-        assertEquals(800f, g.lengthPx, 0.0001f)
+    fun boxMarkLeavesTheWholeTargetClear() {
+        for (density in listOf(1f, 2.75f)) {
+            for (size in listOf(4f, 30f, 60f, 300f)) {
+                val target = InkGeometry.FloatRect(200f, 300f, 200f + size * density, 300f + size * density)
+                val mark = InkGeometry.boxMark(target, 2000, 3000, density)
+                val inner = casing * density
+                assertTrue(mark.rect.left + inner < target.left)
+                assertTrue(mark.rect.top + inner < target.top)
+                assertTrue(mark.rect.right - inner > target.right)
+                assertTrue(mark.rect.bottom - inner > target.bottom)
+                // The round corner does not cut across the corner of the target either.
+                val fromCenterX = mark.rect.left + mark.radius - target.left
+                val fromCenterY = mark.rect.top + mark.radius - target.top
+                if (fromCenterX > 0f && fromCenterY > 0f) {
+                    assertTrue(hypot(fromCenterX, fromCenterY) <= mark.radius - inner)
+                }
+            }
+        }
     }
 
     @Test
-    fun arrowGeometryShortArrowScalesHeadDown() {
-        val g = InkGeometry.arrowGeometry(
-            shape = InkShape.Arrow(0f, 0f, 100f, 0f),
-            widthPx = 1000,
-            heightPx = 1000,
-            headLengthPx = 40f,
-            headHalfWidthPx = 20f,
-        )
-        // length 100 -> head capped at 60% = 40 (same as requested), half width 20.
-        assertEquals(100f, g.lengthPx, 0.001f)
-        assertEquals(60f, g.shaftEndX, 0.001f)
-        assertEquals(0f, g.shaftEndY, 0.001f)
-        assertEquals(60f, g.headLeftX, 0.001f)
-        assertEquals(20f, g.headLeftY, 0.001f)
-        assertEquals(60f, g.headRightX, 0.001f)
-        assertEquals(-20f, g.headRightY, 0.001f)
-        assertEquals(50f, g.labelX, 0.001f)
-        assertEquals(0f, g.labelY, 0.001f)
+    fun boxMarkAtTheScreenEdgeStaysVisible() {
+        val full = InkGeometry.boxMark(InkGeometry.FloatRect(0f, 0f, 400f, 800f), 400, 800, 1f)
+        assertEquals(InkGeometry.FloatRect(casing, casing, 400f - casing, 800f - casing), full.rect)
 
-        // Much shorter arrow: 50px long with a 100px requested head -> head is 30px, half width 15.
-        val tiny = InkGeometry.arrowGeometry(
-            shape = InkShape.Arrow(0f, 0f, 50f, 0f),
-            widthPx = 1000,
-            heightPx = 1000,
-            headLengthPx = 100f,
-            headHalfWidthPx = 50f,
-        )
-        assertEquals(50f, tiny.lengthPx, 0.001f)
-        assertEquals(20f, tiny.shaftEndX, 0.001f)
-        assertEquals(15f, tiny.headLeftY, 0.001f)
+        for (target in listOf(
+            InkGeometry.FloatRect(400f, 800f, 400f, 800f),
+            InkGeometry.FloatRect(0f, 0f, 0f, 0f),
+        )) {
+            val mark = InkGeometry.boxMark(target, 400, 800, 1f)
+            assertTrue(mark.rect.width >= 20f && mark.rect.height >= 20f)
+            assertTrue(mark.rect.left >= casing && mark.rect.right <= 400f - casing)
+            assertTrue(mark.rect.top >= casing && mark.rect.bottom <= 800f - casing)
+        }
     }
 
     @Test
-    fun arrowGeometryDiagonalHeadIsPerpendicularAndCorrectSize() {
-        val g = InkGeometry.arrowGeometry(
-            shape = InkShape.Arrow(0f, 0f, 1000f, 1000f),
-            widthPx = 1000,
-            heightPx = 1000,
-            headLengthPx = 100f,
-            headHalfWidthPx = 50f,
-        )
-        assertEquals(1414.2136f, g.lengthPx, 0.01f)
-        assertEquals(1000f, g.tipX, 0.01f)
-        assertEquals(1000f, g.tipY, 0.01f)
-
-        val baseDx = g.tipX - g.shaftEndX
-        val baseDy = g.tipY - g.shaftEndY
-        assertEquals(100f, kotlin.math.hypot(baseDx, baseDy), 0.01f)
-
-        val leftDx = g.headLeftX - g.shaftEndX
-        val leftDy = g.headLeftY - g.shaftEndY
-        assertEquals(50f, kotlin.math.hypot(leftDx, leftDy), 0.01f)
-        // Head base is perpendicular to the shaft direction.
-        assertEquals(0f, baseDx * leftDx + baseDy * leftDy, 0.01f)
-
-        val rightDx = g.headRightX - g.shaftEndX
-        val rightDy = g.headRightY - g.shaftEndY
-        assertEquals(50f, kotlin.math.hypot(rightDx, rightDy), 0.01f)
-        // left and right head corners sit on opposite sides of the shaft.
-        assertEquals(leftDx, -rightDx, 0.01f)
-        assertEquals(leftDy, -rightDy, 0.01f)
-
-        assertEquals(500f, g.labelX, 0.001f)
-        assertEquals(500f, g.labelY, 0.001f)
-    }
-
-    @Test
-    fun arrowGeometryDegenerateAndClamped() {
-        val degenerate = InkGeometry.arrowGeometry(
-            shape = InkShape.Arrow(300f, 400f, 300f, 400f),
-            widthPx = 1000,
-            heightPx = 1000,
-        )
-        assertEquals(0f, degenerate.lengthPx, 0f)
-        assertEquals(300f, degenerate.startX, 0f)
-        assertEquals(400f, degenerate.startY, 0f)
-        assertEquals(degenerate.startX, degenerate.tipX, 0f)
-        assertEquals(degenerate.startY, degenerate.tipY, 0f)
-        assertEquals(degenerate.startX, degenerate.shaftEndX, 0f)
-        assertEquals(degenerate.startY, degenerate.labelY, 0f)
-
-        val clamped = InkGeometry.arrowGeometry(
-            shape = InkShape.Arrow(-100f, 2000f, 1500f, -500f),
-            widthPx = 1000,
-            heightPx = 2000,
-        )
-        assertEquals(0f, clamped.startX, 0f)
-        assertEquals(2000f, clamped.startY, 0f)
-        assertEquals(1000f, clamped.tipX, 0f)
-        assertEquals(0f, clamped.tipY, 0f)
-
-        val anchor = InkGeometry.arrowLabelAnchor(InkShape.Arrow(100f, 500f, 900f, 500f), 1000, 1000)
-        assertEquals(500f, anchor.first, 0.001f)
-        assertEquals(500f, anchor.second, 0.001f)
+    fun circleMarkIsARingOutsideTheTarget() {
+        val mark = InkGeometry.circleMark(InkGeometry.CircleGeometry(500f, 600f, 40f), 2f)
+        assertEquals(60f, mark.radius, 0.001f)
+        assertEquals(120f, mark.rect.width, 0.001f)
+        assertTrue(mark.radius - casing * 2f > 40f)
+        assertEquals(InkGeometry.Point(500f, 540f), mark.start)
     }
 
     // ---------------------------------------------------------------------------------------------
-    // labelPosition
+    // arrowMark
     // ---------------------------------------------------------------------------------------------
 
-    @Test
-    fun labelPositionAboveAndBelow() {
-        val above = InkGeometry.labelPosition(
-            anchorX = 500f,
-            anchorY = 500f,
-            labelWidth = 200f,
-            labelHeight = 100f,
-            containerWidth = 1000f,
-            containerHeight = 1000f,
-            placeAbove = true,
-            gapPx = 10f,
-        )
-        assertEquals(400f, above.first, 0.0001f)
-        assertEquals(390f, above.second, 0.0001f)
+    private fun distance(a: InkGeometry.Point, b: InkGeometry.Point) = hypot(a.x - b.x, a.y - b.y)
 
-        val below = InkGeometry.labelPosition(
-            anchorX = 500f,
-            anchorY = 500f,
-            labelWidth = 200f,
-            labelHeight = 100f,
-            containerWidth = 1000f,
-            containerHeight = 1000f,
-            placeAbove = false,
-            gapPx = 10f,
-        )
-        assertEquals(400f, below.first, 0.0001f)
-        assertEquals(510f, below.second, 0.0001f)
+    @Test
+    fun arrowStopsBeforeItsTargetAndHasAnEvenHead() {
+        val mark = InkGeometry.arrowMark(InkShape.Arrow(100f, 500f, 900f, 500f), 1000, 1000, 1f)
+        assertEquals(InkGeometry.Point(100f, 500f), mark.start)
+        assertEquals(888f, mark.tip.x, 0.01f)
+        assertEquals(500f, mark.tip.y, 0.01f)
+        assertTrue(mark.tip.x + casing < 900f)
+        assertEquals(distance(mark.tip, mark.headLeft), distance(mark.tip, mark.headRight), 0.01f)
+        assertTrue(mark.headLeft.x < mark.tip.x && mark.headRight.x < mark.tip.x)
+        // The shaft is bowed.
+        assertTrue(mark.control.y != 500f)
     }
 
     @Test
-    fun labelPositionClampsToContainerWithEdgeMargin() {
-        // Left edge: raw left = 50 - 100 = -50 -> clamped to margin 20.
-        val left = InkGeometry.labelPosition(
-            anchorX = 50f,
-            anchorY = 500f,
-            labelWidth = 200f,
-            labelHeight = 100f,
-            containerWidth = 1000f,
-            containerHeight = 1000f,
-            placeAbove = true,
-            gapPx = 0f,
-            edgeMarginPx = 20f,
-        )
-        assertEquals(20f, left.first, 0.0001f)
-        assertEquals(400f, left.second, 0.0001f)
+    fun shortArrowIsMadeLongEnoughToRead() {
+        val short = InkGeometry.arrowMark(InkShape.Arrow(500f, 510f, 500f, 500f), 1000, 1000, 1f)
+        assertEquals(48f, distance(short.start, short.tip), 0.01f)
+        assertTrue(short.start.y > short.tip.y && short.tip.y > 500f)
 
-        // Right edge: max left = 1000 - 20 - 200 = 780.
-        val right = InkGeometry.labelPosition(
-            anchorX = 990f,
-            anchorY = 100f,
-            labelWidth = 200f,
-            labelHeight = 100f,
-            containerWidth = 1000f,
-            containerHeight = 1000f,
-            placeAbove = true,
-            gapPx = 10f,
-            edgeMarginPx = 20f,
-        )
-        assertEquals(780f, right.first, 0.0001f)
-        // Above would be -10 -> clamped to 20.
-        assertEquals(20f, right.second, 0.0001f)
+        // No direction at all: from below.
+        val none = InkGeometry.arrowMark(InkShape.Arrow(500f, 500f, 500f, 500f), 1000, 1000, 1f)
+        assertEquals(48f, distance(none.start, none.tip), 0.01f)
+        assertTrue(none.start.y > none.tip.y)
 
-        // Below near the bottom: raw top = 950 + 10 = 960 -> max top = 1000 - 20 - 100 = 880.
-        val bottom = InkGeometry.labelPosition(
-            anchorX = 500f,
-            anchorY = 950f,
-            labelWidth = 200f,
-            labelHeight = 100f,
-            containerWidth = 1000f,
-            containerHeight = 1000f,
-            placeAbove = false,
-            gapPx = 10f,
-            edgeMarginPx = 20f,
-        )
-        assertEquals(400f, bottom.first, 0.0001f)
-        assertEquals(880f, bottom.second, 0.0001f)
+        // No room below: from above.
+        val low = InkGeometry.arrowMark(InkShape.Arrow(500f, 990f, 500f, 980f), 1000, 1000, 1f)
+        assertTrue(low.start.y < low.tip.y && low.tip.y < 980f)
+        assertEquals(48f, distance(low.start, low.tip), 0.01f)
     }
 
     @Test
-    fun labelPositionHandlesOversizedLabelAndDegenerateContainer() {
-        val oversized = InkGeometry.labelPosition(
-            anchorX = 50f,
-            anchorY = 50f,
-            labelWidth = 300f,
-            labelHeight = 200f,
-            containerWidth = 100f,
-            containerHeight = 100f,
-            placeAbove = true,
-            gapPx = 0f,
-            edgeMarginPx = 10f,
-        )
-        assertEquals(10f, oversized.first, 0.0001f)
-        assertEquals(10f, oversized.second, 0.0001f)
-
-        val zeroContainer = InkGeometry.labelPosition(
-            anchorX = 50f,
-            anchorY = 50f,
-            labelWidth = 100f,
-            labelHeight = 40f,
-            containerWidth = 0f,
-            containerHeight = 0f,
-        )
-        assertEquals(0f, zeroContainer.first, 0f)
-        assertEquals(0f, zeroContainer.second, 0f)
-
-        val nanAnchors = InkGeometry.labelPosition(
-            anchorX = Float.NaN,
-            anchorY = Float.NaN,
-            labelWidth = 100f,
-            labelHeight = 40f,
-            containerWidth = 1000f,
-            containerHeight = 1000f,
-        )
-        assertEquals(0f, nanAnchors.first, 0f)
-        assertEquals(0f, nanAnchors.second, 0f)
+    fun arrowOutsideTheScreenIsBroughtBack() {
+        val mark = InkGeometry.arrowMark(InkShape.Arrow(-100f, 2000f, 1500f, -500f), 1000, 2000, 1f)
+        for (p in listOf(mark.start, mark.control, mark.tip)) {
+            assertTrue(p.x in casing..(1000f - casing))
+            assertTrue(p.y in casing..(2000f - casing))
+        }
     }
 
     // ---------------------------------------------------------------------------------------------
-    // Ripples
+    // labelPlace
+    // ---------------------------------------------------------------------------------------------
+
+    private fun place(x: Float, above: Float, below: Float, preferAbove: Boolean = false, height: Float = 48f) =
+        InkGeometry.labelPlace(x, above, below, 120f, height, 400, 800, 1f, preferAbove)
+
+    @Test
+    fun labelTouchesItsTargetFromBelowOrAbove() {
+        val below = place(200f, 300f, 360f)
+        assertEquals(InkGeometry.LabelPlace(140f, 374f, InkGeometry.Point(200f, 360f), above = false), below)
+        val above = place(200f, 300f, 360f, preferAbove = true)
+        assertEquals(InkGeometry.LabelPlace(140f, 238f, InkGeometry.Point(200f, 300f), above = true), above)
+    }
+
+    @Test
+    fun labelTakesTheOtherSideWhenThereIsNoRoom() {
+        val bottom = place(200f, 700f, 780f)
+        assertTrue(bottom.above)
+        assertTrue(bottom.top + 48f < 700f)
+        val top = place(200f, 20f, 60f, preferAbove = true)
+        assertFalse(top.above)
+        assertTrue(top.top > 60f)
+    }
+
+    @Test
+    fun labelStaysOnTheScreenWithItsPointOnThePill() {
+        for (x in listOf(0f, 200f, 400f)) {
+            val label = place(x, 300f, 360f)
+            assertTrue(label.left >= 6f && label.left + 120f <= 394f)
+            assertTrue(label.tip.x >= label.left && label.tip.x <= label.left + 120f)
+        }
+        // A target as tall as the screen leaves no side; the larger one is used.
+        val full = place(200f, 5f, 790f)
+        assertTrue(full.top >= 6f && full.top + 48f <= 794f)
+        // Larger than the screen: pinned to the top.
+        assertEquals(6f, place(200f, 300f, 360f, height = 900f).top, 0f)
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Motion
     // ---------------------------------------------------------------------------------------------
 
     @Test
-    fun rippleProgressIsLinearAndClamped() {
-        assertEquals(0f, InkGeometry.rippleProgress(-5L), 0f)
-        assertEquals(0f, InkGeometry.rippleProgress(0L), 0f)
-        assertEquals(0.5f, InkGeometry.rippleProgress(325L), 0.0001f)
-        assertEquals(1f, InkGeometry.rippleProgress(650L), 0f)
-        assertEquals(1f, InkGeometry.rippleProgress(10_000L), 0f)
-        // Custom duration.
-        assertEquals(0.25f, InkGeometry.rippleProgress(250L, 1000L), 0.0001f)
-        // Non-positive duration completes immediately.
-        assertEquals(1f, InkGeometry.rippleProgress(0L, 0L), 0f)
-        assertEquals(1f, InkGeometry.rippleProgress(100L, -10L), 0f)
+    fun progressIsLinearAndClamped() {
+        assertEquals(0f, InkGeometry.progress(-5L, 0L, 100L), 0f)
+        assertEquals(0f, InkGeometry.progress(50L, 100L, 100L), 0f)
+        assertEquals(0.5f, InkGeometry.progress(150L, 100L, 100L), 0.0001f)
+        assertEquals(1f, InkGeometry.progress(200L, 100L, 100L), 0f)
+        assertEquals(1f, InkGeometry.progress(Long.MAX_VALUE, 100L, 100L), 0f)
+        assertEquals(1f, InkGeometry.progress(0L, 0L, 0L), 0f)
     }
 
     @Test
-    fun rippleAlphaFadesFromOneToZero() {
-        assertEquals(1f, InkGeometry.rippleAlpha(-10L), 0f)
-        assertEquals(1f, InkGeometry.rippleAlpha(0L), 0f)
-        assertEquals(0.5f, InkGeometry.rippleAlpha(325L), 0.0001f)
-        assertEquals(0f, InkGeometry.rippleAlpha(650L), 0f)
-        assertEquals(0f, InkGeometry.rippleAlpha(5000L), 0f)
-        assertEquals(0.75f, InkGeometry.rippleAlpha(250L, 1000L), 0.0001f)
-        assertEquals(0f, InkGeometry.rippleAlpha(1L, 0L), 0f)
+    fun easingStartsAndEndsExactly() {
+        for (ease in listOf(InkGeometry::easeIn, InkGeometry::easeOut, InkGeometry::easeInOut)) {
+            assertEquals(0f, ease(0f), 0f)
+            assertEquals(1f, ease(1f), 0f)
+        }
+        assertEquals(0.5f, InkGeometry.easeInOut(0.5f), 0.0001f)
     }
 
     @Test
-    fun rippleLongPressUsesLongerDuration() {
-        assertEquals(650L, InkGeometry.rippleDuration(false))
-        assertEquals(800L, InkGeometry.rippleDuration(true))
-        assertEquals(0.5f, InkGeometry.rippleProgress(400L, true), 0.0001f)
-        assertEquals(0.5f, InkGeometry.rippleAlpha(400L, true), 0.0001f)
-        assertEquals(0.125f, InkGeometry.rippleAlpha(700L, true), 0.0001f)
-        assertEquals(0.8125f, InkGeometry.rippleProgress(650L, true), 0.0001f)
+    fun stoneFliesAnArcFromTheSignalToTheMark() {
+        val from = InkGeometry.Point(100f, 900f)
+        val to = InkGeometry.Point(500f, 900f)
+        assertEquals(from, InkGeometry.flight(from, to, 0f, 1f))
+        assertEquals(to, InkGeometry.flight(from, to, 1f, 1f))
+        val middle = InkGeometry.flight(from, to, 0.5f, 1f)
+        assertEquals(300f, middle.x, 0.01f)
+        assertEquals(870f, middle.y, 0.01f)
     }
 
     @Test
-    fun rippleExpiryUsesDuration() {
-        assertFalse(InkGeometry.isRippleExpired(0L))
-        assertFalse(InkGeometry.isRippleExpired(649L))
-        assertTrue(InkGeometry.isRippleExpired(650L))
-        assertTrue(InkGeometry.isRippleExpired(900L))
-        assertFalse(InkGeometry.isRippleExpired(650L, longPress = true))
-        assertFalse(InkGeometry.isRippleExpired(799L, longPress = true))
-        assertTrue(InkGeometry.isRippleExpired(800L, longPress = true))
+    fun touchStoneIsSqueezedThenSwells() {
+        assertEquals(1f, InkGeometry.touchScale(0L), 0f)
+        assertEquals(0.62f, InkGeometry.touchScale(120L), 0.0001f)
+        assertEquals(1.35f, InkGeometry.touchScale(920L), 0.0001f)
     }
 
     @Test
-    fun rippleRadiusEasesOut() {
-        // Cubic ease-out: at p=0.5, eased = 1 - 0.5^3 = 0.875 -> 10 + 40*0.875 = 45.
-        assertEquals(10f, InkGeometry.rippleRadius(0L, 50f, 650L, 10f), 0.0001f)
-        assertEquals(45f, InkGeometry.rippleRadius(325L, 50f, 650L, 10f), 0.0001f)
-        assertEquals(50f, InkGeometry.rippleRadius(650L, 50f, 650L, 10f), 0.0001f)
-        assertEquals(50f, InkGeometry.rippleRadius(5000L, 50f, 650L, 10f), 0.0001f)
+    fun drawingStartsOnItsFirstFrameButNotLongAfterItWasAdded() {
+        assertEquals(1_016L, InkGeometry.startTime(1_000L, 1_016L))
+        assertEquals(2_000L, InkGeometry.startTime(1_000L, 9_000L))
+    }
 
-        // Defaults: start 0, duration 650.
-        assertEquals(0f, InkGeometry.rippleRadius(0L, 100f), 0f)
-        assertEquals(87.5f, InkGeometry.rippleRadius(325L, 100f), 0.001f)
-        assertEquals(100f, InkGeometry.rippleRadius(650L, 100f), 0.0001f)
-
-        // Negative / NaN max radius collapses safely.
-        assertEquals(0f, InkGeometry.rippleRadius(100L, -20f), 0f)
-        assertEquals(0f, InkGeometry.rippleRadius(100L, Float.NaN), 0f)
+    @Test
+    fun marksThatStayAreNotStartedAgain() {
+        val a = InkShape.Box(1f, 2f, 3f, 4f)
+        val b = InkShape.Circle(1f, 2f, 3f)
+        assertEquals(listOf(0, 1, -1), InkGeometry.matchShapes(listOf(a, b), listOf(a.copy(), b, a)))
+        assertEquals(listOf(1), InkGeometry.matchShapes(listOf(a, b), listOf(b)))
+        assertEquals(emptyList<Int>(), InkGeometry.matchShapes(listOf(a), emptyList()))
     }
 }

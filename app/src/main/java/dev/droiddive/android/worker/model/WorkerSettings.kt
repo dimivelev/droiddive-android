@@ -68,6 +68,9 @@ class WorkerSettings(
         )
     }
 
+    /** False until the user has chosen a provider. [form] gives the suggestion then. */
+    fun isChosen(): Boolean = readObject(FORM) != null
+
     fun resolve(form: EndpointForm): EndpointResult = EndpointRules.resolve(form, allowLocalHttp)
 
     /**
@@ -129,7 +132,7 @@ class WorkerSettings(
             WorkerReadiness.INVALID_ENDPOINT -> "The task model's address or options are not valid. Check them in Settings."
             WorkerReadiness.CHECK_FAILED -> "The task model cannot call tools, so it cannot control the phone. Choose another in Settings."
             WorkerReadiness.NO_IMAGE_SUPPORT ->
-                "The task model cannot read screenshots. Choose another in Settings, or switch on \"Controls only\"."
+                "The task model cannot read screenshots. Choose another in Settings, or switch on \"Send no pictures\"."
         }
 
     fun hasConsent(): Boolean {
@@ -147,7 +150,7 @@ class WorkerSettings(
                 append("$what will be sent to $host")
                 if (endpoint != null) append(" for the model ${endpoint.model}")
                 append(", together with your task. This happens only while a task runs.\n\n")
-                if (form.controlsOnly) append("\"Controls only\" is on, so no screenshots are sent.\n\n")
+                if (form.controlsOnly) append("\"Send no pictures\" is on, so no screenshots are sent.\n\n")
                 append("They can include messages, notifications and other private content. ")
                 append("$host may pass them on to other companies that run the model. DroidDive cannot see where they go.")
                 endpoint?.preset?.note?.let { append("\n\n$it") }
@@ -210,7 +213,7 @@ class WorkerSettings(
 
     private fun endpoint(): Endpoint? = (resolve(form()) as? EndpointResult.Valid)?.endpoint
 
-    /** A yes to screenshots covers "Controls only" too, but not the other way round. */
+    /** A yes to screenshots covers "Send no pictures" too, but not the other way round. */
     private fun hasConsent(endpoint: Endpoint, controlsOnly: Boolean): Boolean {
         val given = storage.get(CONSENT) ?: return false
         return given == token(endpoint, false) || (controlsOnly && given == token(endpoint, true))

@@ -15,7 +15,16 @@ enum class TaskMode { ACT, LOOK }
 
 enum class RequestKind { CONFIRMATION, QUESTION, DO_IT_YOURSELF }
 
-/** Something only the user can resolve. [app], [target] and [text] come from the screen, not from the model. */
+/** What the app will do after an approval, taken from the action itself and not from what the model says about it. */
+enum class RequestedAction {
+    TAP, LONG_PRESS, SWIPE, TYPE, TYPE_AND_ENTER, PRESS_ENTER, PRESS_BACK, PRESS_HOME, PRESS_KEY, SCROLL, OPEN_APP, OPEN_LINK
+}
+
+/**
+ * Something only the user can resolve. [app], [target] and [text] come from the screen, not from the model.
+ * Two actions have no target on the screen: for OPEN_LINK it is the address that will be opened, and for
+ * OPEN_APP the name that the model gave.
+ */
 data class PendingRequest(
     val id: String,
     val kind: RequestKind,
@@ -23,7 +32,19 @@ data class PendingRequest(
     val app: String? = null,
     val target: String? = null,
     val text: String? = null,
-)
+    /** For display only: nothing is decided by it. */
+    val action: RequestedAction? = null,
+    /**
+     * For display only: when the time to answer ends, in milliseconds of System.nanoTime. Null while that
+     * time has not started, because voice is still reading the request aloud.
+     */
+    val answerByMs: Long? = null,
+) {
+    companion object {
+        /** Stands in for [target] when the screen gives the control no name. */
+        const val NO_LABEL = "a button without a label"
+    }
+}
 
 data class TaskState(
     val taskId: String,

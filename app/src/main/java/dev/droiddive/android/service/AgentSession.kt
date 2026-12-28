@@ -444,7 +444,7 @@ class AgentSession(
                         val detail = end.error.message?.takeIf { it.isNotBlank() } ?: end.error.javaClass.simpleName
                         finish("Network error: ${sanitize(detail)}")
                     }
-                    LiveConnection.End.GaveUp -> finish("Connection lost. Your session ended. Tap Go Live to start again.")
+                    LiveConnection.End.GaveUp -> finish("Connection lost. Your session ended. Tap Start talking to start again.")
                 }
             }
         }
@@ -929,7 +929,7 @@ class AgentSession(
     }
 
     private fun finish(error: String?) {
-        val message = error?.let { sanitize(it).ifBlank { "Something went wrong. Tap Go Live to try again." } }
+        val message = error?.let { sanitize(it).ifBlank { "Something went wrong. Tap Start talking to try again." } }
         terminate(message, "ended")
     }
 
@@ -998,20 +998,20 @@ class AgentSession(
                 when {
                     lower.contains("inactiv") || lower.contains("idle") ||
                         lower.contains("timeout") || lower.contains("timed out") ->
-                        "The session timed out after a quiet spell. Tap Go Live to start again."
+                        "The session timed out after a quiet spell. Tap Start talking to start again."
                     lower.contains("key") || lower.contains("auth") || lower.contains("permission") ||
                         lower.contains("forbidden") || lower.contains("denied") ->
                         "Your API key isn't working. Update it in DroidDive."
                     reason.isNotEmpty() -> "The session was closed by Gemini: ${reason.take(MAX_REASON_CHARS)}"
-                    else -> "The session was closed by Gemini. Tap Go Live to start again."
+                    else -> "The session was closed by Gemini. Tap Start talking to start again."
                 }
-            1009 -> "The session message was too large for Gemini. Tap Go Live to try again."
-            1011 -> "Gemini is busy or unavailable right now. Wait a moment, then tap Go Live to try again."
+            1009 -> "The session message was too large for Gemini. Tap Start talking to try again."
+            1011 -> "Gemini is busy or unavailable right now. Wait a moment, then tap Start talking to try again."
             else ->
                 if (reason.isNotEmpty()) {
                     "The session ended: ${reason.take(MAX_REASON_CHARS)}"
                 } else {
-                    "The session ended unexpectedly. Tap Go Live to try again."
+                    "The session ended unexpectedly. Tap Start talking to try again."
                 }
         }
     }

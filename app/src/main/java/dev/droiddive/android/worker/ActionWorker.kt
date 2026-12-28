@@ -96,7 +96,7 @@ class ActionWorker(
 
         private suspend fun step(seen: Seen): Seen {
             if (seen.observation.frame == FrameStatus.BLOCKED) {
-                handOver("A protected screen is open. Please finish or close it yourself, then tap Done.", seen)
+                handOver("A protected screen is open. Please finish or close it yourself, then tap “I did it”.", seen)
                 return observe(null)
             }
             if (seen.observation.jpeg == null && !allowControlsOnly) {
@@ -290,7 +290,7 @@ class ActionWorker(
         private suspend fun question(text: String) {
             val question = text.trim().take(MAX_QUESTION_CHARS)
             if (ActionRisk.asksForSecret(question)) {
-                handOver("This step needs a password or code. Please do it yourself, then tap Done.", null)
+                handOver("This step needs a password or code. Please do it yourself, then tap “I did it”.", null)
                 return
             }
             when (val reply = ask(PendingRequest(UUID.randomUUID().toString(), RequestKind.QUESTION, question))) {

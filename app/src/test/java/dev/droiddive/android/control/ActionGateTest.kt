@@ -1,6 +1,7 @@
 package dev.droiddive.android.control
 
 import dev.droiddive.android.task.PendingRequest
+import dev.droiddive.android.task.RequestedAction
 import dev.droiddive.android.worker.FakePhone
 import dev.droiddive.android.worker.button
 import dev.droiddive.android.worker.field
@@ -25,6 +26,7 @@ class ActionGateTest {
         SafetyPolicy(strict),
         confirmDirect = { cards += it; onCard(); approve },
         userText = { said },
+        nowMs = { 5_000L },
     )
 
     private fun ToolResult.code() = (data["error_code"] as? JsonPrimitive)?.content
@@ -44,6 +46,8 @@ class ActionGateTest {
         assertEquals("Send", cards.single().target)
         assertEquals("whatsapp", cards.single().app)
         assertEquals("Hello Bob", cards.single().text)
+        assertEquals(RequestedAction.TAP, cards.single().action)
+        assertEquals(5_000L + ActionGate.CARD_TIMEOUT_MS, cards.single().answerByMs)
     }
 
     @Test
@@ -83,6 +87,11 @@ class ActionGateTest {
         gate(phone).typeText("draft", submit = false)
         assertEquals(3, cards.size)
         assertEquals("Hi there", cards[2].text)
+        assertEquals(PendingRequest.NO_LABEL, cards[0].target)
+        assertEquals(
+            listOf(RequestedAction.TAP, RequestedAction.PRESS_ENTER, RequestedAction.TYPE_AND_ENTER),
+            cards.map { it.action },
+        )
     }
 
     @Test

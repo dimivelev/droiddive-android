@@ -155,6 +155,8 @@ class WorkerTask(
     /** Some screens, such as the contact editor of Android, hide the panels of all other apps. */
     private fun isPanelHidden(): Boolean {
         val service = AgentAccessibilityService.instance() ?: return false
+        // On DroidDive's own page the bar stands aside by itself, before Android reports the new app in front.
+        if (AgentRuntime.state.value.pageInFront) return false
         return !isOwnAppInFront() && !ForegroundResolver.ownPanelShown(service.windowEntries(), context.packageName)
     }
 

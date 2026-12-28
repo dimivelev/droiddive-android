@@ -163,7 +163,7 @@ permissions are `contents: read`.
 ### `emulator-tests` job
 
 Runs on every pull request and on `main`, on Android 11 (API 30) and Android 15 (API 35). The tests in
-`app/src/androidTest` press Go Live in the real app and let it operate **Dive Lab**, a small app in the
+`app/src/androidTest` press Start talking in the real app and let it operate **Dive Lab**, a small app in the
 test APK, through the real accessibility service, screen capture and floating bar. Results are read from
 Dive Lab's screen, not from what DroidDive reports.
 

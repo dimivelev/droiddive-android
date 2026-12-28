@@ -32,6 +32,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -309,6 +311,12 @@ class AgentForegroundService : Service() {
             stateCollectorJob?.cancel()
             stateCollectorJob =
                 sessionScope.launch {
+                    launch {
+                        // The page of the app takes the place of the bar, whatever else happens.
+                        AgentRuntime.state.map { it.pageInFront }.distinctUntilChanged().collect {
+                            if (!destroyed) overlay.setHudStandsAside(it)
+                        }
+                    }
                     AgentRuntime.state.collect { state ->
                         if (!destroyed) notificationHelper.update(state)
                     }
@@ -611,7 +619,7 @@ class AgentForegroundService : Service() {
         private const val ERROR_NO_API_KEY = "Add your Gemini API key in Settings first."
         private const val ERROR_GENERIC_START = "Could not start live session. Please try again."
         private const val ERROR_START_BACKGROUND =
-            "Could not start live session. Open DroidDive and tap Go Live again."
+            "Could not start live session. Open DroidDive and tap Start talking again."
 
         /** Starts a live session from a foreground Activity after MediaProjection consent. */
         fun start(context: Context, resultCode: Int, data: Intent) {

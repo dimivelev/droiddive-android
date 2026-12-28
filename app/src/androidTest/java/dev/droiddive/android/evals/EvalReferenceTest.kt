@@ -38,9 +38,13 @@ class EvalReferenceTest(private val task: EvalTask) {
 
     private inner class Script(private val steps: List<Step>) {
         private var position = 0
+        private var lastWasStep = false
 
         @Synchronized
         fun next(view: ModelView): ModelCall {
+            // A slow phone can lose an element for a moment. The app then says so, and any model would look again.
+            if (lastWasStep && view.lostElement()) position--
+            lastWasStep = false
             val step = steps.getOrNull(position) ?: return finish(false, "The script is over", view)
             val action =
                 when (step) {
@@ -55,8 +59,13 @@ class EvalReferenceTest(private val task: EvalTask) {
                     is Step.Finish -> finish(step.done, step.summary, view)
                 } ?: return call("scroll", "direction" to "down")
             position++
+            lastWasStep = true
             return action
         }
+
+        private fun ModelView.lostElement(): Boolean =
+            text.substringAfter("DONE SO FAR").substringBefore("Steps left").lines().lastOrNull { it.startsWith("- ") }
+                ?.contains("That element is no longer on screen. Look again.") == true
 
         private fun finish(done: Boolean, summary: String, view: ModelView) =
             call("finish", "status" to if (done) "done" else "failed", "summary" to summary, "evidence" to view.app.orEmpty())

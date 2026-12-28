@@ -343,6 +343,9 @@ class TaskCoordinator(
                 change { it.copy(phase = phase, pending = request) }
             }
             withTimeoutOrNull(MAX_DELIVERY_MS) { card.delivered.await() }
+            synchronized(lock) {
+                if (task.card === card) change { it.copy(pending = request.copy(answerByMs = nowMs() + ANSWER_TIMEOUT_MS)) }
+            }
             withTimeoutOrNull(ANSWER_TIMEOUT_MS) { card.reply.await() }?.let { return it }
             synchronized(lock) {
                 if (task.card === card) {

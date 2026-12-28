@@ -6,3 +6,8 @@ sponsored by OpenAI or Google LLC. "Skydive" refers to the category of live scre
 pioneered by OpenAI's macOS app; "Gemini" and "Android" are trademarks of Google LLC.
 
 Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Fonts: Sofia Sans and Sofia Sans Semi Condensed (app/src/main/res/font), Copyright 2019 The Sofia
+Sans Project Authors (https://github.com/lettersoup/Sofia-Sans), are licensed under the SIL Open Font
+License, Version 1.1, not under the Apache License. The full text is in
+app/src/main/assets/licenses/SofiaSans-OFL.txt and is part of the app.
