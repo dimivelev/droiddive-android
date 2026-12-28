@@ -1,6 +1,7 @@
 package dev.droiddive.android.control
 
 import dev.droiddive.android.control.SafetyPolicy.Decision
+import dev.droiddive.android.data.AskFirst
 import dev.droiddive.android.task.PendingRequest
 import dev.droiddive.android.task.RequestKind
 import dev.droiddive.android.task.RequestedAction
@@ -86,6 +87,10 @@ class ActionGate(
     @Volatile
     var cardRemovalMs: () -> Long = { CARD_REMOVAL_MS }
     private val openCards = AtomicInteger(0)
+
+    /** The last action typed something. Some apps do not report what stands in their fields. */
+    @Volatile
+    private var justTyped = false
 
     /** The screen as it is now, to be passed back as [ActionPermit.observed]. */
     suspend fun look(): ScreenFacts? = reader.read()
@@ -230,7 +235,7 @@ class ActionGate(
                 // For a key it matters which app receives it, not which keyboard draws it.
                 val receiver = if (target.onKeyboard) facts.foreground.appPackage else app
                 val subject = node?.let { subject(it, target) }
-                val decision = safety.checkTap(subject, receiver)
+                val decision = safety.checkTap(subject, receiver, written(facts))
                 if (decision !is Decision.Allow) return decision
                 val field = focusedField(facts.snapshot)?.let { facts.snapshot.raw[it] }
                 val address = safety.checkSubmittedText(field?.typedText(), field?.viewId, userText)
@@ -238,7 +243,7 @@ class ActionGate(
             }
             is PhoneAction.Swipe ->
                 // "Slide to pay" is a button too; a swipe over a list row is not.
-                if (node == null) Decision.Allow else safety.checkTap(subject(node, target).copy(context = null), null)
+                if (node == null) Decision.Allow else safety.checkTap(subject(node, target).copy(context = null), null, written(facts))
             is PhoneAction.Type -> {
                 if (action.field == null && facts.passwordFocused) return PASSWORD
                 val hint = node?.takeIf { it.showsHint || it.text.isNullOrBlank() }?.ownLabel
@@ -258,6 +263,8 @@ class ActionGate(
             else -> Decision.Allow
         }
     }
+
+    private fun written(facts: ScreenFacts): Boolean = justTyped || drafts(facts.snapshot) != null
 
     private fun enter(app: String?, fieldText: String?, field: RawUiNode?, userText: String): Decision {
         val decision = safety.checkEnter(app)
@@ -284,8 +291,8 @@ class ActionGate(
         text: String?,
     ): Verdict {
         val reason = when (decision) {
-            is Decision.Confirm -> decision.reason
-            is Decision.Allow -> if (permit.needsConfirmation) "DroidDive wants your approval for this step." else return Verdict.Go(about)
+            is Decision.Confirm -> if (safety.ask == AskFirst.NEVER) return Verdict.Go(about) else decision.reason
+            is Decision.Allow -> if (permit.needsConfirmation && mayAsk(action, target)) "DroidDive wants your approval for this step." else return Verdict.Go(about)
             else -> {
                 obey(decision)
                 return Verdict.Go(about)
@@ -301,6 +308,19 @@ class ActionGate(
             action = requested(action),
         )
         return Verdict.Ask(about, request)
+    }
+
+    /** Whether the model's own wish for a question counts. */
+    private fun mayAsk(action: PhoneAction, target: String?): Boolean = when (safety.ask) {
+        AskFirst.NEVER -> false
+        AskFirst.ALWAYS -> true
+        AskFirst.IMPORTANT -> when (action) {
+            is PhoneAction.OpenApp, is PhoneAction.Scroll -> false
+            is PhoneAction.PressKey -> action.key.trim().lowercase(Locale.ROOT) in ENTER_KEYS
+            is PhoneAction.Type -> action.submit
+            is PhoneAction.Tap, is PhoneAction.TapElement, is PhoneAction.TapText -> !ActionRisk.isLooking(target)
+            else -> true
+        }
     }
 
     private fun obey(decision: Decision) {
@@ -471,7 +491,9 @@ class ActionGate(
             },
         )
         return try {
-            GateResult(GateStatus.EXECUTED, withContext(handOff) { run(action, target, expected) })
+            val result = withContext(handOff) { run(action, target, expected) }
+            if (action !is PhoneAction.Swipe && action !is PhoneAction.Scroll) justTyped = action is PhoneAction.Type && !action.submit
+            GateResult(GateStatus.EXECUTED, result)
         } catch (withdrawn: StaleActionException) {
             currentCoroutineContext().ensureActive()
             if (!handOff.used) return stale(withdrawn.code, withdrawn.message.orEmpty())
@@ -492,7 +514,9 @@ class ActionGate(
         val label = touched.label.orEmpty()
         if (sameKind && (label == target.label.orEmpty() || label == UiTree.capLabel(node.ownLabel))) return true
         if (approved) return false
-        return ActionRisk.reason(TapSubject(touched.label, touched.className, touched.viewId)) == null
+        // Without a question, only what carries the same risk as the control that was judged.
+        val risk = safety.tapRisk(TapSubject(touched.label, touched.className, touched.viewId)) ?: return true
+        return node != null && risk == safety.tapRisk(subject(node, target))
     }
 
     private suspend fun run(action: PhoneAction, target: Target?, expected: Expected): ToolResult = when (action) {

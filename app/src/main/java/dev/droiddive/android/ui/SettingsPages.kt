@@ -3,7 +3,7 @@ package dev.droiddive.android.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import dev.droiddive.android.BuildConfig
 import dev.droiddive.android.data.AppSettings
+import dev.droiddive.android.data.AskFirst
 import dev.droiddive.android.data.SettingsValidation
 import dev.droiddive.android.ui.design.ButtonLook
 import dev.droiddive.android.ui.design.Choice
@@ -132,7 +133,7 @@ fun SettingsPages(
     val back = if (place == SettingsPlace.TUNE && cameFrom == SettingsPlace.TASKS) SettingsPlace.TASKS else SettingsPlace.HOME
 
     fun go(to: SettingsPlace) {
-        if (pour.busy) return
+        if (pour.covering) return
         scope.launch {
             pour.over(calm) {
                 cameFrom = place
@@ -270,6 +271,28 @@ private fun ColumnScope.LineContent(
                     settings.strictSafety,
                     ground,
                     { strict -> if (!strict && settings.strictSafety) onAsk(true) else onChange(settings.copy(strictSafety = strict)) },
+                )
+            }
+        SettingsLine.ASK ->
+            if (asking) {
+                Title("Never ask you first?", ground)
+                Say("It would send, post, call, buy and delete without a question. If it misreads your screen, or a message on it tricks it, nobody stops it in time.", ground)
+                Say("It still leaves passwords and codes to you, and Stop task always works.", ground)
+                DiveButton("Keep asking me", ButtonLook.WHITE, { onAsk(false) }, Modifier.fillMaxWidth(), minHeight = DiveSize.Pill)
+                DiveButton("Never ask me", ButtonLook.DEEP_BLUE, {
+                    onChange(settings.copy(askFirst = AskFirst.NEVER))
+                    onAsk(false)
+                }, Modifier.fillMaxWidth(), minHeight = DiveSize.Pill)
+            } else {
+                Choices(
+                    listOf(
+                        Choice(AskFirst.IMPORTANT, "Before important steps", "Sending, posting, calling, paying, deleting, installing, permissions, your account and unknown web addresses. Recommended."),
+                        Choice(AskFirst.ALWAYS, "Before every risky-looking step", "The most careful. It also asks when a button only sounds risky, or has no name in a chat app."),
+                        Choice(AskFirst.NEVER, "Never", "It does the whole task without asking for your approval."),
+                    ),
+                    settings.askFirst,
+                    ground,
+                    { ask -> if (ask == AskFirst.NEVER && settings.askFirst != ask) onAsk(true) else onChange(settings.copy(askFirst = ask)) },
                 )
             }
         SettingsLine.NOTES -> {
@@ -842,23 +865,36 @@ private class Pour {
     var ground by mutableStateOf(Ground.BLUE)
     var busy by mutableStateOf(false)
         private set
+
+    /** The old page is being covered. Only then a press would come too late. */
+    var covering = false
+        private set
+    private var turn = 0
     val fills = Animatable(0f)
     val gathers = Animatable(0f)
 
     suspend fun over(calm: Boolean, turnPage: () -> Unit) {
         if (calm) return turnPage()
+        val mine = ++turn
         busy = true
+        covering = true
         try {
             gathers.snapTo(0f)
             fills.snapTo(0f)
-            fills.animateTo(1f, tween(300, easing = FastOutLinearInEasing))
+            fills.animateTo(1f, tween(COVER_MS, easing = LinearOutSlowInEasing))
             turnPage()
+            // From here on the new page takes presses, also while the color still gathers.
+            covering = false
             // The new heading has to be laid out before the color can find it.
             withFrameNanos { }
             withFrameNanos { }
-            gathers.animateTo(1f, DiveMotion.move())
+            gathers.animateTo(1f, tween(GATHER_MS, easing = LinearOutSlowInEasing))
         } finally {
-            busy = false
+            // Another page may have been opened meanwhile.
+            if (turn == mine) {
+                covering = false
+                busy = false
+            }
         }
     }
 
@@ -887,4 +923,7 @@ private fun PouringColor(pour: Pour) {
     }
 }
 
+// Nothing can be read while the color covers the page, so both are short.
+private const val COVER_MS = 90
+private const val GATHER_MS = 200
 private const val MAX_EXTRA = 2_001

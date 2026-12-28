@@ -1,6 +1,7 @@
 package dev.droiddive.android.ui
 
 import dev.droiddive.android.data.AppSettings
+import dev.droiddive.android.data.AskFirst
 import dev.droiddive.android.data.SettingsValidation
 import dev.droiddive.android.data.ThinkingLevel
 import dev.droiddive.android.ui.design.Ground
@@ -31,6 +32,8 @@ class SettingsLookTest {
         assertEquals("It speaks up only when you talk to it", words(SettingsLine.SPEAK_UP))
         assertEquals("It stays out of banking, payment and password apps", words(SettingsLine.SAFETY))
         assertEquals("It may go into every app, banking too", words(SettingsLine.SAFETY, AppSettings(strictSafety = false)))
+        assertEquals("It asks you first before important steps", words(SettingsLine.ASK))
+        assertEquals("It asks you first never", words(SettingsLine.ASK, AppSettings(askFirst = AskFirst.NEVER)))
         assertEquals("It always keeps in mind nothing yet", words(SettingsLine.NOTES))
         assertEquals("It always keeps in mind “My name is Mira”", words(SettingsLine.NOTES, AppSettings(customInstructions = " My name\nis Mira ")))
         assertEquals(ThinkingLevel.entries.size, ThinkingLevel.entries.map { words(SettingsLine.THINKING, AppSettings(thinkingLevel = it)) }.toSet().size)

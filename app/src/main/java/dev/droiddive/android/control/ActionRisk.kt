@@ -39,6 +39,41 @@ internal object ActionRisk {
         return null
     }
 
+    /**
+     * Like [reason], but only for steps that matter. Looking at something is free, "Reply" only opens an empty box
+     * until something is [written], and in a long text, such as a whole comment that is one button, a word like
+     * "call" is content.
+     */
+    fun importantReason(target: TapSubject, written: Boolean): String? {
+        val words = words(target.label.orEmpty())
+        if (isLooking(words)) return null
+        if (!written && words.size in 1..SHORT_LABEL_WORDS && words.any { it in REPLY_WORDS } && find(words.filter { it !in REPLY_WORDS }, "") == null) {
+            return null
+        }
+        // "New post" opens an empty page. "Post" alone still asks, because a picture can be posted without a word.
+        if (!written && words.size in 2..SHORT_LABEL_WORDS && words.first() in COMPOSE_WORDS && find(words.filter { it !in POSTS }, "") == null) {
+            return null
+        }
+        val reason = reason(target) ?: return null
+        if (words.size <= LONG_TEXT_WORDS) return reason
+        val start = target.copy(label = words.take(SHORT_LABEL_WORDS).joinToString(" "))
+        val hard = words.filter { it !in CONTENT_WORDS }
+        return reason(start) ?: RISKY.filter { it.first !in CONTENT_REASONS }.firstNotNullOfOrNull { (why, terms) ->
+            val joined = " ${hard.joinToString(" ")} "
+            why.takeIf { terms.any { if (isUnspaced(it)) it in target.label.orEmpty() else " $it " in joined } }
+        }
+    }
+
+    /** "View 1 reply", "Show order", "1 reply", "Antworten anzeigen". Not "View and pay". */
+    fun isLooking(label: String?): Boolean = isLooking(words(label.orEmpty()))
+
+    private fun isLooking(words: List<String>): Boolean {
+        if (words.isEmpty() || words.size > LOOK_LABEL_WORDS) return false
+        val looks = words.first() in LOOK_WORDS || words.last() in LOOK_WORDS_LAST || (words.size <= 3 && words.first().all { it.isDigit() })
+        // Only the names of things may be left: a second verb would do something.
+        return looks && find(words.filter { it !in THINGS }, "") == null
+    }
+
     fun isMessagingApp(packageName: String?): Boolean {
         val name = packageName?.lowercase(Locale.ROOT) ?: return false
         return MESSAGING_APPS.any { name == it || name.startsWith("$it.") } ||
@@ -152,6 +187,8 @@ internal object ActionRisk {
     private fun isUnspaced(term: String): Boolean = term.any { it.code in 0x3040..0x9FFF || it.code in 0xAC00..0xD7AF }
 
     private const val SHORT_LABEL_WORDS = 4
+    private const val LOOK_LABEL_WORDS = 6
+    private const val LONG_TEXT_WORDS = 8
     private const val SECRET_LABEL_WORDS = 6
     private val NOT_WORD = Regex("[^\\p{L}\\p{M}\\p{N}]+")
     private val CAMEL = Regex("(\\p{Ll})(\\p{Lu})")
@@ -222,6 +259,22 @@ internal object ActionRisk {
             "se déconnecter, disconnetti, esci, uitloggen, wyloguj, выйти, вийти, изход, çıkış, 退出登录, 注销, ログアウト, 로그아웃",
         ),
     )
+
+    private val LOOK_WORDS = setOf(
+        "view", "see", "show", "hide", "read", "ver", "mostrar", "voir", "afficher", "vedi", "mostra", "bekijk", "toon",
+        "zobacz", "pokaż", "показать", "посмотреть", "показати", "переглянути", "виж", "вижте", "покажи", "преглед", "прочети", "скрий",
+    )
+    private val LOOK_WORDS_LAST = setOf("anzeigen", "ansehen", "ausblenden", "bekijken", "tonen", "gör", "göster", "görüntüle")
+
+    /** Risky as a verb, harmless as the thing that is looked at. */
+    private val THINGS = setOf("reply", "post", "call", "order", "tweet", "repost", "antworten", "posten")
+    private val COMPOSE_WORDS = setOf("create", "new", "write", "add")
+    private val POSTS = setOf("post", "tweet")
+    private val REPLY_WORDS = setOf("reply", "antworten", "responder", "répondre", "rispondi")
+
+    /** Money words that ordinary sentences are full of. */
+    private val CONTENT_WORDS = setOf("order", "book", "reserve", "transfer", "bid", "remove", "accept", "allow", "agree", "reset", "grant")
+    private val CONTENT_REASONS = setOf("This may send something.", "This may publish something.", "This may start a call.")
 
     private val AFFIRMATIVE = setOf(
         "ok", "okay", "yes", "continue", "proceed", "done", "next", "ja", "weiter", "sí", "si", "continuar", "sim",

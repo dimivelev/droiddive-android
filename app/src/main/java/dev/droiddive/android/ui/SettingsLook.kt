@@ -1,6 +1,7 @@
 package dev.droiddive.android.ui
 
 import dev.droiddive.android.data.AppSettings
+import dev.droiddive.android.data.AskFirst
 import dev.droiddive.android.data.SettingsValidation
 import dev.droiddive.android.data.ThinkingLevel
 import dev.droiddive.android.ui.design.Ground
@@ -15,7 +16,7 @@ import dev.droiddive.android.worker.model.ThinkingEvidence
 enum class SettingsPlace { HOME, GEMINI, TASKS, TUNE, INFO }
 
 /** The lines of the first page that open in place. */
-enum class SettingsLine { VOICE, THINKING, SPEAK_UP, SAFETY, NOTES }
+enum class SettingsLine { VOICE, THINKING, SPEAK_UP, SAFETY, ASK, NOTES }
 
 /** What is still missing before the second AI can do tasks. The numbers are the lines of its page. */
 enum class TaskNeed(val line: Int) { NOTHING(0), PROVIDER(1), KEY(2), OTHER_MODEL(3) }
@@ -86,6 +87,12 @@ fun lineWords(line: SettingsLine, settings: AppSettings, tasks: TaskAi, askingAb
                 LineWords("It stays out of", "banking, payment and password apps", if (askingAboutSafety) Signal.OPEN else Signal.DOORS)
             } else {
                 LineWords("It may go into", "every app, banking too", Signal.OPEN)
+            }
+        SettingsLine.ASK ->
+            when (settings.askFirst) {
+                AskFirst.NEVER -> LineWords("It asks you first", "never", Signal.OPEN)
+                AskFirst.IMPORTANT -> LineWords("It asks you first", "before important steps", Signal.APPROVE)
+                AskFirst.ALWAYS -> LineWords("It asks you first", "before every risky-looking step", Signal.APPROVE)
             }
         SettingsLine.NOTES -> {
             val notes = settings.customInstructions.trim().replace(Regex("\\s+"), " ")

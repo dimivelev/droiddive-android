@@ -91,6 +91,7 @@ internal object SettingsScenes {
             scene("speak-up", SettingsScene(SettingsPlace.HOME, SettingsLine.SPEAK_UP)),
             scene("speak-up-idle", SettingsScene(SettingsPlace.HOME, SettingsLine.SPEAK_UP, mira, tasks = ::allSet)),
             scene("safety", SettingsScene(SettingsPlace.HOME, SettingsLine.SAFETY)),
+            scene("ask", SettingsScene(SettingsPlace.HOME, SettingsLine.ASK)),
             scene("notes", SettingsScene(SettingsPlace.HOME, SettingsLine.NOTES, mira)),
             scene("gemini", SettingsScene(SettingsPlace.GEMINI)),
             scene("gemini-no-key", SettingsScene(SettingsPlace.GEMINI, hasGeminiKey = false)),

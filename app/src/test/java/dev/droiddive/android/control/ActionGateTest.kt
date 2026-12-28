@@ -1,5 +1,6 @@
 package dev.droiddive.android.control
 
+import dev.droiddive.android.data.AskFirst
 import dev.droiddive.android.task.PendingRequest
 import dev.droiddive.android.task.RequestedAction
 import dev.droiddive.android.worker.FakePhone
@@ -272,5 +273,87 @@ class ActionGateTest {
         }
         assertTrue(phone.sent.isEmpty())
         assertFalse(asked)
+    }
+
+    private fun gate(phone: FakePhone, ask: AskFirst) = ActionGate(
+        phone,
+        phone,
+        SafetyPolicy(ask = ask),
+        confirmDirect = { cards += it; approve },
+        userText = { said },
+        nowMs = { 5_000L },
+    )
+
+    private suspend fun cardsFor(ask: AskFirst, app: String, label: String?, vararg others: RawUiNode): Int {
+        cards.clear()
+        gate(FakePhone(app, button(label), *others), ask).tap(500, 525)
+        return cards.size
+    }
+
+    @Test
+    fun lookingNeverAsksBeforeImportantSteps() = runTest {
+        for (label in listOf("View 1 reply", "View post", "See order", "Show call", "2 replies", "1 reply", "Reply", "New post", "Antworten anzeigen")) {
+            assertEquals(label, 0, cardsFor(AskFirst.IMPORTANT, "com.facebook.katana", label))
+        }
+        assertEquals(1, cardsFor(AskFirst.ALWAYS, "com.facebook.katana", "View 1 reply"))
+        assertEquals(0, cardsFor(AskFirst.IMPORTANT, "com.instagram.android", null))
+        assertEquals(1, cardsFor(AskFirst.ALWAYS, "com.instagram.android", null))
+    }
+
+    @Test
+    fun importantStepsStillAsk() = runTest {
+        for (label in listOf("Send", "Post", "Call", "Buy now", "Delete", "Install", "Allow", "Place order", "View and pay", "Show, then delete", "Reply and delete", "Delete post")) {
+            assertEquals(label, 1, cardsFor(AskFirst.IMPORTANT, "com.facebook.katana", label))
+        }
+        val draft = field("Hello")
+        assertEquals(1, cardsFor(AskFirst.IMPORTANT, "com.facebook.katana", "Reply", draft))
+        assertEquals(1, cardsFor(AskFirst.IMPORTANT, "com.instagram.android", null, draft))
+    }
+
+    @Test
+    fun aReplyAsksAfterTypingEvenIfTheFieldDoesNotShowIt() = runTest {
+        val phone = FakePhone("com.facebook.katana", field("Write a reply", focused = true, hint = true), button("Reply"))
+        val gate = gate(phone, AskFirst.IMPORTANT)
+        gate.tap(500, 525)
+        assertEquals(0, cards.size)
+        gate.typeText("Hello", submit = false)
+        gate.tap(500, 525)
+        assertEquals(1, cards.size)
+    }
+
+    @Test
+    fun aLongCommentIsReadAndNotPressedForItsWords() = runTest {
+        val comment = "Anna Berg I will call you tomorrow and send the pictures from the trip"
+        assertEquals(0, cardsFor(AskFirst.IMPORTANT, "com.facebook.katana", comment))
+        assertEquals(1, cardsFor(AskFirst.ALWAYS, "com.facebook.katana", comment))
+        assertEquals(1, cardsFor(AskFirst.IMPORTANT, "com.shop", "Everything in your basket is ready, buy it now for 20 euros"))
+        assertEquals(1, cardsFor(AskFirst.IMPORTANT, "com.shop", "Send this message to all people in your address list now"))
+    }
+
+    @Test
+    fun neverAsksForNothingButStillRefuses() = runTest {
+        for (label in listOf("Send", "Delete", "Buy now")) assertEquals(label, 0, cardsFor(AskFirst.NEVER, "com.shop", label))
+        val bank = FakePhone("com.paypal.android", button("Send"))
+        assertEquals("DENIED", gate(bank, AskFirst.NEVER).tap(500, 525).code())
+        val secret = FakePhone(nodes = arrayOf(field(null, focused = true, password = true)))
+        assertEquals("DO_IT_YOURSELF", gate(secret, AskFirst.NEVER).typeText("hunter2").code())
+        assertTrue(cards.isEmpty() && bank.sent.isEmpty() && secret.sent.isEmpty())
+    }
+
+    @Test
+    fun theModelsOwnWishCountsOnlyWhereItCanMatter() = runTest {
+        suspend fun asked(ask: AskFirst, action: PhoneAction): Boolean {
+            var asked = false
+            val permit = ActionPermit({ true }, { "" }, { asked = true; true }, needsConfirmation = true)
+            gate(FakePhone(nodes = arrayOf(button("View reply"), button("Continue", top = 100))), ask).perform(action, permit)
+            return asked
+        }
+        val look = PhoneAction.Tap(500, 525)
+        val other = PhoneAction.Tap(500, 125)
+        assertFalse(asked(AskFirst.IMPORTANT, look))
+        assertFalse(asked(AskFirst.IMPORTANT, PhoneAction.Scroll("up")))
+        assertTrue(asked(AskFirst.IMPORTANT, other))
+        assertTrue(asked(AskFirst.ALWAYS, look))
+        assertFalse(asked(AskFirst.NEVER, other))
     }
 }

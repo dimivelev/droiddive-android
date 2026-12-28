@@ -153,7 +153,7 @@ Read [`docs/PRIVACY.md`](docs/PRIVACY.md) for the full plain-language policy and
 - **OEM battery killers.** Xiaomi/HyperOS, Samsung, Huawei, and others may stop the session or block overlays in the background unless you allow autostart, unrestricted battery, and background pop-up windows.
 - **Free-tier data use.** Gemini's free tier may use your content to improve Google's products (see above).
 - **Guardrails are conservative, not a guarantee.** The blocklist can't cover every app (for example web banking inside a browser), and prompt injection via on-screen text is not a solved problem. The blocklist can be switched off by disabling **Strict safety** in Settings — leave it on.
-- **No confirmation card yet.** The model is instructed to confirm before sending, deleting, paying, calling, or installing, but this preview does not yet enforce a separate confirm step in code or UI. Do those actions yourself.
+- **The approval card is not a guarantee.** DroidDive asks before it sends, deletes, pays, calls or installs, but it recognizes such steps by words and button names and can miss one. **It asks you first** in Settings sets how often it asks.
 - **Not affiliated with OpenAI or Google.** DroidDive is an independent project name; "Skydive" (OpenAI), "ChatGPT", "Gemini", "Google AI Studio", and Android are trademarks of their owners.
 
 ## Development
