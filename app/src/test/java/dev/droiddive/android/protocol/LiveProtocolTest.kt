@@ -45,6 +45,7 @@ class LiveProtocolTest {
             "${LiveProtocol.DEFAULT_WS_BASE}?key=AIzaTestKey_123-abc",
             LiveProtocol.endpoint("AIzaTestKey_123-abc"),
         )
+        assertEquals("${LiveProtocol.DEFAULT_WS_BASE}?key=AQ.TestKey_123-abc", LiveProtocol.endpoint("AQ.TestKey_123-abc"))
         assertEquals(
             "wss://example.test/ws?key=a%20b%2Bc%2Fd%3De%26f%3Fg",
             LiveProtocol.endpoint("a b+c/d=e&f?g", "wss://example.test/ws"),

@@ -193,7 +193,7 @@ class NotificationHelper(private val context: Context) {
 
         private val KEY_VALUE_REGEX =
             Regex("(?i)\\b(api[_-]?key|key|token|authorization)\\s*[=:]\\s*\\S+")
-        private val GOOGLE_KEY_REGEX = Regex("AIza[0-9A-Za-z_\\-]{8,}")
+        private val GOOGLE_KEY_REGEX = Regex("(AIza|\\bAQ\\.)[0-9A-Za-z_.\\-]{8,}")
         private val BEARER_REGEX = Regex("(?i)\\bbearer\\s+\\S+")
         private val WHITESPACE_REGEX = Regex("\\s+")
 

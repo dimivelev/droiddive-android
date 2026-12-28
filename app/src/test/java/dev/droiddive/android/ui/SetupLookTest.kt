@@ -91,7 +91,8 @@ class SetupLookTest {
         assertEquals(SetupIssue.NOTHING_COPIED, keyIssue("  "))
         assertEquals(SetupIssue.WEB_ADDRESS, keyIssue("https://aistudio.google.com/apikey"))
         assertEquals(SetupIssue.CUT_SHORT, keyIssue(key.take(9)))
-        assertEquals(SetupIssue.NEW_KIND, keyIssue("AQ." + "x".repeat(40)))
+        assertNull("Google's newer kind", keyIssue(" AQ." + "x".repeat(50) + "\n"))
+        assertEquals(SetupIssue.CUT_SHORT, keyIssue("AQ.Ab8"))
         assertEquals(SetupIssue.NOT_A_KEY, keyIssue("milk and eggs"))
     }
 

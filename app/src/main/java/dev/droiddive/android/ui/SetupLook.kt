@@ -47,8 +47,6 @@ enum class SetupIssue {
     WEB_ADDRESS,
     CUT_SHORT,
 
-    /** One of Google's newer keys, which the app does not accept yet. */
-    NEW_KIND,
     NOT_A_KEY,
     NOT_SAVED,
 
@@ -161,8 +159,7 @@ fun keyIssue(pasted: String?): SetupIssue? {
         text.isEmpty() -> SetupIssue.NOTHING_COPIED
         text.startsWith("http", ignoreCase = true) || text.contains("://") -> SetupIssue.WEB_ADDRESS
         SettingsValidation.isValidApiKeyFormat(text) -> null
-        text.startsWith("AQ.") && text.none { it.isWhitespace() } -> SetupIssue.NEW_KIND
-        text.startsWith(AppSettings.API_KEY_PREFIX) && text.length < AppSettings.MIN_API_KEY_LENGTH -> SetupIssue.CUT_SHORT
+        AppSettings.API_KEY_PREFIXES.any { text.startsWith(it) } && text.length < AppSettings.MIN_API_KEY_LENGTH -> SetupIssue.CUT_SHORT
         else -> SetupIssue.NOT_A_KEY
     }
 }
@@ -270,7 +267,7 @@ private fun keyPanel(state: SetupState, facts: SetupFacts): SetupPanel {
                 SetupButton("Paste my key", SetupAct.PASTE, ButtonRank.SECOND),
             )
         SetupIssue.WEB_ADDRESS ->
-            trouble(Signal.FAILED, "That is a web address", "A key is one long run of letters and numbers. It starts with AIza.", again, page)
+            trouble(Signal.FAILED, "That is a web address", "A key is one long run of letters and numbers. It starts with AQ. or AIza.", again, page)
         SetupIssue.CUT_SHORT ->
             trouble(
                 Signal.FAILED,
@@ -279,22 +276,15 @@ private fun keyPanel(state: SetupState, facts: SetupFacts): SetupPanel {
                 again,
                 page,
             )
-        SetupIssue.NEW_KIND ->
-            trouble(
-                Signal.FAILED,
-                "DroidDive can’t use this key yet",
-                "It is one of Google’s newer keys, which start with AQ. So far DroidDive takes only keys that start with AIza.",
-                SetupButton("Paste a different key", SetupAct.PASTE),
-            )
         SetupIssue.NOT_A_KEY ->
-            trouble(Signal.FAILED, "That is not a Gemini key", "A key is one long run of letters and numbers, without spaces. It starts with AIza.", again, page)
+            trouble(Signal.FAILED, "That is not a Gemini key", "A key is one long run of letters and numbers, without spaces. It starts with AQ. or AIza.", again, page)
         SetupIssue.NOT_SAVED ->
             trouble(Signal.FAILED, "Your phone didn’t save the key", "Locking it away on this phone failed.", SetupButton("Save it again", SetupAct.PASTE))
         SetupIssue.DEAD ->
             trouble(
                 Signal.FAILED,
                 "Your key has stopped working",
-                "Google refused it when you started. Everything else is still in place.",
+                "Google refused it when you started. If you made it just now, wait a minute and try again.",
                 if (state.sawGoogle) SetupButton("Paste my key", SetupAct.PASTE) else SetupButton("Make a new key", SetupAct.OPEN_GOOGLE),
                 if (state.sawGoogle) page else SetupButton("Paste a different key", SetupAct.PASTE, ButtonRank.SECOND),
             )

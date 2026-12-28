@@ -54,8 +54,12 @@ data class AppSettings(
         const val MAX_CUSTOM_INSTRUCTIONS: Int = 1500
 
         const val API_KEY_PREFIX: String = "AIza"
+
+        /** Google AI Studio makes only these since May 2026. Google does not document their form, so little is checked. */
+        const val NEW_API_KEY_PREFIX: String = "AQ."
+        val API_KEY_PREFIXES: List<String> = listOf(API_KEY_PREFIX, NEW_API_KEY_PREFIX)
         const val MIN_API_KEY_LENGTH: Int = 20
-        const val MAX_API_KEY_LENGTH: Int = 200
+        const val MAX_API_KEY_LENGTH: Int = 512
     }
 }
 
@@ -133,13 +137,13 @@ object SettingsValidation {
 
     /**
      * Checks the shape of a Gemini API key: surrounding whitespace is tolerated, but the trimmed
-     * key must be 20..200 characters, start with `AIza`, and contain no whitespace or control
+     * key must be 20..512 characters, start with `AIza` or `AQ.`, and contain no whitespace or control
      * characters. Does not perform any network verification and never logs the key.
      */
     fun isValidApiKeyFormat(key: String): Boolean {
         val trimmed = key.trim { isKeyWhitespace(it) }
         if (trimmed.length !in AppSettings.MIN_API_KEY_LENGTH..AppSettings.MAX_API_KEY_LENGTH) return false
-        if (!trimmed.startsWith(AppSettings.API_KEY_PREFIX)) return false
+        if (AppSettings.API_KEY_PREFIXES.none { trimmed.startsWith(it) }) return false
         return trimmed.all { ch -> !isKeyWhitespace(ch) && !isKeyControl(ch) }
     }
 
