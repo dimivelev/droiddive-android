@@ -40,7 +40,7 @@ class ScreenFacts(
     val passwordFocused: Boolean,
 )
 
-/** Read access for the gate. Nothing it returns is sent to a model. */
+/** Read access for the gate. Nothing it returns is sent to a model, except the texts that a task reads from a list. */
 interface ScreenReader {
     val ownPackage: String
 

@@ -251,6 +251,26 @@ class UiSnapshot(
         )
     }
 
+    /**
+     * The whole texts in [windowId], or only those inside the element at [root], in reading order.
+     * Without text fields and password fields. A text that its container already says is left out.
+     */
+    fun readable(windowId: Int?, root: Int?): List<String> {
+        val texts = ArrayList<String>()
+        val stack = ArrayDeque<Pair<Int, String>>()
+        val top = if (root != null) children[root] else raw.indices.filter { raw[it].parent < 0 && raw[it].windowId == windowId }
+        for (index in top.asReversed()) stack.addLast(index to "")
+        while (stack.isNotEmpty()) {
+            val (index, said) = stack.removeLast()
+            val node = raw[index]
+            if (node.window != WindowKind.APP || node.editable || node.password) continue
+            val text = node.ownLabel?.takeIf { node.hasArea }?.let { UiTree.capLabel(it, MAX_READ_TEXT) }
+            if (text != null && text !in said) texts.add(text)
+            for (child in children[index].asReversed()) stack.addLast(child to (text ?: said))
+        }
+        return texts
+    }
+
     /** Joins the first few texts below [root], leaving out the subtree at [skip]. */
     private fun textInside(root: Int, skip: Int, throughControls: Boolean): String? {
         val pieces = ArrayList<String>(MAX_LABEL_PIECES)
@@ -271,6 +291,7 @@ class UiSnapshot(
     }
 
     private companion object {
+        const val MAX_READ_TEXT = 4_000
         const val MAX_LABEL_PIECES = 4
         const val MAX_LABEL_VISITS = 40
         const val MAX_CONTEXT_LEVELS = 4

@@ -18,6 +18,9 @@ import kotlin.math.roundToInt
 sealed interface WorkerAction {
     data class Phone(val action: PhoneAction, val needsConfirmation: Boolean) : WorkerAction
 
+    /** Reads a list to its end. [at] is the centre of the element that was named. */
+    data class ReadAll(val at: Pair<Int, Int>?) : WorkerAction
+
     data class Wait(val ms: Long) : WorkerAction
 
     data class AskUser(val question: String) : WorkerAction
@@ -47,6 +50,15 @@ object WorkerActions {
                 "element" to string("Id of the list to scroll. Leave out to scroll the middle of the screen."),
             ),
             listOf("direction"),
+        ),
+        spec(
+            "read_all",
+            "Read a long list or page, such as comments, from here down to its end in one step. It scrolls by itself and gives you all texts.",
+            mapOf(
+                "element" to string("Id of the list, or of a text in it. Leave out to read the list in the middle of the screen."),
+                "note" to note(),
+            ),
+            emptyList(),
         ),
         acting(
             "type",
@@ -147,6 +159,12 @@ object WorkerActions {
             }
             "open_app" -> PhoneAction.OpenApp(args.requiredText("name"))
             "open_url" -> PhoneAction.OpenUrl(args.requiredText("url"))
+            "read_all" -> return WorkerAction.ReadAll(
+                args.text("element")?.let { id ->
+                    element(id)
+                    controls[id]?.center
+                },
+            )
             "wait" -> return WorkerAction.Wait(args.number("ms").toLong().coerceIn(100L, 5_000L))
             "ask_user" -> return WorkerAction.AskUser(args.requiredText("question"))
             "finish" -> {
