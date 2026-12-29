@@ -9,11 +9,14 @@ import kotlinx.serialization.json.intOrNull
 
 /** The control list of one observation, read from get_ui_tree data. */
 class Controls(json: JsonObject?) {
-    class Item(val id: String, val center: Pair<Int, Int>?, val texts: List<String>, val line: String)
+    class Item(val id: String, val center: Pair<Int, Int>?, val texts: List<String>, val line: String, val editable: Boolean)
 
     val items: List<Item> = (json?.get("nodes") as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.let(::item) }
     val truncated: Boolean = json?.flag("truncated") ?: false
     val app: String? = json?.text("package")
+
+    /** The same for two looks at one screen, although a counter, a time or a draft in a field changed. */
+    val outline: String = items.joinToString("\n") { if (it.editable) "field" else outline(it.texts.joinToString(" ")) }
 
     operator fun get(id: String): Item? = items.firstOrNull { it.id == id }
 
@@ -38,7 +41,7 @@ class Controls(json: JsonObject?) {
             if (node.flag("enabled") == false) append(" disabled")
             node.text("window")?.takeIf { it != "app" }?.let { append(" in ").append(it) }
         }
-        return Item(id, center?.let { it[0] to it[1] }, listOfNotNull(text, description), line)
+        return Item(id, center?.let { it[0] to it[1] }, listOfNotNull(text, description), line, node.flag("editable") == true)
     }
 
     private fun JsonObject.text(name: String): String? = (this[name] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
@@ -47,9 +50,13 @@ class Controls(json: JsonObject?) {
 
     private fun normalize(text: String): String = text.lowercase().replace(SPACES, " ").trim()
 
-    private companion object {
-        const val MIN_QUOTE = 2
-        val STATES = listOf("clickable", "editable", "scrollable", "focused", "checked")
-        val SPACES = Regex("\\s+")
+    companion object {
+        /** [text] without numbers and their units, such as "3 min" or "12 likes". */
+        fun outline(text: String): String = text.replace(NUMBERS, "#")
+
+        private const val MIN_QUOTE = 2
+        private val NUMBERS = Regex("\\d[\\d.,:]*\\s?\\p{L}*")
+        private val STATES = listOf("clickable", "editable", "scrollable", "focused", "checked")
+        private val SPACES = Regex("\\s+")
     }
 }

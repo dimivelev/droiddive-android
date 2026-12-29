@@ -87,6 +87,12 @@ class ActionWorker(
         private val repeats = HashMap<String, Int>()
         private val knownScreens = HashSet<String>()
 
+        /** The latest actions. */
+        private val trail = ArrayList<Step>()
+
+        /** The round that the model was already warned about. */
+        private var knownRound: Set<Step>? = null
+
         suspend fun loop(): WorkerEnd {
             workingSince = nowMs()
             try {
@@ -137,15 +143,19 @@ class ActionWorker(
                     question(action.question)
                     observe(null)
                 }
+                is WorkerAction.ReadAll -> {
+                    if (isStuck(action.toString(), Step("Read all", seen.outline), seen)) return unstick()
+                    readAll(action.at, seen)
+                }
                 is WorkerAction.Wait -> {
-                    if (isStuck(action.toString(), seen)) return unstick()
+                    if (isStuck(action.toString(), Step("Wait", seen.outline), seen)) return unstick()
                     val mark = screen.mark()
                     host.progress(memory.steps, "Waiting")
                     delay(action.ms)
                     observe(mark).also { note("Waited ${action.ms} ms: ${it.change()}.") }
                 }
                 is WorkerAction.Phone -> {
-                    if (isStuck(describe(action.action, null), seen)) return unstick()
+                    if (isStuck(describe(action.action, null), stepOf(action.action, seen), seen)) return unstick()
                     act(action, seen)
                 }
             }
@@ -182,11 +192,7 @@ class ActionWorker(
                 needsConfirmation = wanted.needsConfirmation,
                 observed = seen.facts,
                 lookOnly = mode == TaskMode.LOOK,
-                awaitTurn = {
-                    pauseClock()
-                    beforeSending { host.awaitRelease() }
-                    workingSince = nowMs()
-                },
+                awaitTurn = { beforeSending { awaitTurn() } },
             )
             val outcome = gate.perform(action, permit)
             val result = outcome.result
@@ -229,25 +235,141 @@ class ActionWorker(
             return if (withoutChange >= MAX_WITHOUT_CHANGE) unstick(next) else next
         }
 
+        private suspend fun awaitTurn() {
+            pauseClock()
+            host.awaitRelease()
+            workingSince = nowMs()
+        }
+
+        // ---- Reading ---------------------------------------------------------------------------
+
+        /** Scrolls down and collects the texts, without a model call for each screen. */
+        private suspend fun readAll(at: Pair<Int, Int>?, start: Seen): Seen {
+            val facts = start.facts
+            if (facts == null) {
+                note("Read all: not done. The screen could not be read.")
+                return observe(null)
+            }
+            host.progress(memory.steps, "Reading")
+            // Both are written first: if the task is changed meanwhile, what was read is not lost.
+            val line = memory.log.size
+            note("Read all: interrupted.")
+            val reading = Reading(start.controls.app)
+            memory.readings.add(reading)
+
+            var spot = ReadingSpot.find(facts, at)
+            var seen = start
+            var screens = 1
+            var nothingNew = 0
+            var lastNewAt = nowMs()
+            val until = timeLeft() - MAX_READ_MS
+            reading.add(spot.texts())
+
+            /** Moves on by one screen. Returns why it cannot go on, or null. */
+            suspend fun next(): String? {
+                if (reading.texts.isEmpty()) {
+                    // Still loading. Scrolling now could skip the first texts when they come.
+                    seen = observe(null)
+                } else {
+                    val mark = screen.mark()
+                    val permit = ActionPermit(
+                        isCurrent = host::isCurrent,
+                        typedText = { memory.typedText },
+                        confirm = { false },
+                        observed = seen.facts,
+                        lookOnly = mode == TaskMode.LOOK,
+                        awaitTurn = { awaitTurn() },
+                    )
+                    val outcome = gate.perform(spot.scroll(), permit)
+                    if (outcome.status != GateStatus.EXECUTED || !outcome.result.ok) return "Scrolling failed: ${outcome.result.message}"
+                    seen = observe(mark)
+                }
+                if (seen.observation.frame == FrameStatus.BLOCKED || screen.protectedBy() != null) return "A protected screen opened."
+                val now = seen.facts?.takeIf { seen.observation.controls != null } ?: return "The screen could not be read."
+                val later = spot.on(now) ?: return LIST_GONE
+                val texts = later.texts()
+                if (!spot.isWhere(later) && !reading.continues(texts)) return LIST_GONE
+                spot = later
+                screens++
+                if (reading.add(texts)) {
+                    nothingNew = 0
+                    lastNewAt = nowMs()
+                } else {
+                    nothingNew++
+                    delay(LOOK_AGAIN_MS)
+                }
+                return null
+            }
+
+            var problem: String? = null
+            // More may still be loading, so two looks in a short time are not enough.
+            while (problem == null && (nothingNew < 2 || nowMs() - lastNewAt < LOAD_MORE_MS)) {
+                val left = timeLeft()
+                problem = when {
+                    screens >= MAX_READ_SCREENS || reading.chars >= MAX_READ_CHARS -> "The limit for one reading was reached; read_all again goes on from here."
+                    left <= until || left <= ANSWER_TIME_MS -> "There was no more time to read."
+                    else -> next()
+                }
+            }
+            reading.outcome = when {
+                problem != null -> "$problem This is not everything."
+                reading.texts.isEmpty() -> "Nothing was found to read."
+                reading.hasGaps -> "Nothing more appeared further down, but some texts in between may be missing."
+                else -> "Nothing more appeared further down."
+            }
+            memory.keep(reading)
+            memory.log[line] = "Read all: ${reading.texts.size} texts from $screens screens. ${reading.outcome}".replace('\n', ' ')
+            withoutChange = 0
+            return if (problem == null) seen else observe(null)
+        }
+
         // ---- Limits ----------------------------------------------------------------------------
 
-        /** Counts the same action on the same screen; true when it must not be tried once more. */
-        private fun isStuck(action: String, seen: Seen): Boolean {
+        /** True when the action must not be tried once more: too often on this very screen, or in a round. */
+        private fun isStuck(action: String, step: Step, seen: Seen): Boolean {
             val count = repeats.merge("$action\n${seen.fingerprint}", 1, Int::plus) ?: 1
-            return count >= MAX_REPEATS
+            trail.add(step)
+            return count >= MAX_REPEATS || round() != null
+        }
+
+        /**
+         * The round that was just done twice and now starts again, although numbers on the screen
+         * changed. Such numbers are often the progress itself, so only a round that enters a text
+         * field and leaves it without sending anything counts. [repeats] finds every round without
+         * changes.
+         */
+        private fun round(): List<Step>? = (2..MAX_ROUND).firstNotNullOfOrNull { length ->
+            val latest = trail.takeLast(2 * length + 1)
+            latest.takeLast(length).takeIf {
+                latest.size == 2 * length + 1 && latest.drop(length) == latest.dropLast(length) && leavesField(it)
+            }
+        }
+
+        private fun leavesField(round: List<Step>): Boolean = round.none { it.submits } && round.indices.any { index ->
+            // The round has no beginning, so it is read on from its end.
+            val after = (round + round).drop(index + 1).take(round.size)
+            // Going back may close only the keyboard. Then the field is still there and can be sent.
+            round[index].entersField && after.first().leaves && after.firstOrNull { !it.leaves }?.hasField == false
         }
 
         /** First a hint to plan again; if that does not help, the user decides. */
         private suspend fun unstick(seen: Seen? = null): Seen {
             withoutChange = 0
             repeats.clear()
-            if (!replanned) {
+            val round = round()
+            val warned = if (round == null) replanned else round.toSet() == knownRound
+            // The last round stays: after the hint, one more is enough to ask the user.
+            val lastRound = if (round == null || warned) emptyList() else trail.dropLast(1).takeLast(round.size)
+            trail.clear()
+            trail.addAll(lastRound)
+            knownRound = if (warned) null else round?.toSet() ?: knownRound
+            if (!warned) {
                 replanned = true
                 note("You are not making progress. Do not repeat these actions. Choose a different way.")
                 return seen ?: observe(null)
             }
             replanned = false
-            question("I am stuck and nothing changes on the screen. What should I do?")
+            question(if (round == null) "I am stuck and nothing changes on the screen. What should I do?" else "I keep doing the same steps without getting further. What should I do?")
             return observe(null)
         }
 
@@ -384,6 +506,9 @@ class ActionWorker(
                 observation.jpeg?.contentHashCode().toString()
             }
 
+        /** Like [fingerprint], but the same although small things on the screen changed. */
+        val outline: String = if (controls.items.isNotEmpty()) controls.outline else fingerprint
+
         fun change(): String = when (observation.change) {
             UiChange.NO_CHANGE -> "no_change"
             UiChange.CHANGED -> "changed"
@@ -415,6 +540,38 @@ class ActionWorker(
         }
     }
 
+    /** One action and the [outline] of its screen, without what may differ from round to round. */
+    private data class Step(
+        val action: String,
+        val outline: String,
+        val hasField: Boolean = false,
+        /** Taps a text field or types into it. */
+        val entersField: Boolean = false,
+        val submits: Boolean = false,
+        val leaves: Boolean = false,
+    )
+
+    private fun stepOf(action: PhoneAction, seen: Seen): Step {
+        val what = when (action) {
+            // The place counts, because the words there may change: "12 comments" is "13 comments" a moment later.
+            is PhoneAction.TapElement -> {
+                val item = seen.controls[action.elementId]
+                val label = if (item?.editable == true) "field" else Controls.outline(item?.texts?.firstOrNull().orEmpty())
+                "Tap $label at ${item?.center}, long ${action.longPress}"
+            }
+            is PhoneAction.Type -> "Type"
+            else -> describe(action, seen.controls)
+        }
+        return Step(
+            action = what,
+            outline = seen.outline,
+            hasField = seen.controls.items.any { it.editable },
+            entersField = action is PhoneAction.Type || (action is PhoneAction.TapElement && seen.controls[action.elementId]?.editable == true),
+            submits = (action is PhoneAction.Type && action.submit) || (action is PhoneAction.PressKey && action.key == "enter"),
+            leaves = action is PhoneAction.OpenApp || (action is PhoneAction.PressKey && action.key in LEAVING_KEYS),
+        )
+    }
+
     /** For the HUD: fixed words only, because it is also visible in recordings. */
     private fun status(action: PhoneAction): String = when (action) {
         is PhoneAction.Tap, is PhoneAction.TapElement, is PhoneAction.TapText -> "Tapping"
@@ -432,6 +589,8 @@ class ActionWorker(
         const val MAX_WORK_MS = 180_000L
         const val MAX_WITHOUT_CHANGE = 3
         const val MAX_REPEATS = 3
+        private const val MAX_ROUND = 6
+        private val LEAVING_KEYS = setOf("back", "home", "recents")
         private const val MAX_INVALID = 3
         private const val RETRY_CAPTURE_MS = 1_000L
         private const val PASSING_SCREEN_MS = 3_000L
@@ -439,5 +598,17 @@ class ActionWorker(
         private const val MAX_QUESTION_CHARS = 300
         private const val MAX_SUMMARY_CHARS = 1_600
         private const val SHORT_TIME_MS = 30_000L
+
+        private const val MAX_READ_SCREENS = 60
+        private const val MAX_READ_CHARS = 24_000
+        private const val MAX_READ_MS = 90_000L
+
+        /** Reading leaves this much for the answer: two slow model calls. */
+        private const val ANSWER_TIME_MS = 45_000L
+
+        /** Time for a slow connection to bring the next page before the list counts as finished. */
+        private const val LOAD_MORE_MS = 6_000L
+        private const val LOOK_AGAIN_MS = 1_000L
+        private const val LIST_GONE = "The list is no longer in front."
     }
 }

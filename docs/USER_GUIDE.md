@@ -157,6 +157,7 @@ In this mode the live voice model has seven tools: start a task, update it, pass
 | Annotate | Boxes, circles, arrows, text labels, and tap ripples drawn on a click-through layer — your touches still reach the app underneath. |
 | Tap / long-press | By visible label (`tap_text`), UI-tree node center, or screen coordinates. `tap` and `long_press` automatically **snap** to the nearest visible clickable/editable/checkable (or long-clickable) Accessibility control within about 28 dp (24 dp for long-press), then click it through Accessibility or tap its center. The ripple marks the actual hit point, and the agent is told the actual coordinates and target so it can verify. Text you tap is matched case-insensitively unless you ask for an exact match. |
 | Swipe, scroll | Through Android Accessibility gestures. |
+| Read long lists | A task can scroll through a list, such as comments, by itself and sum it up. If it could not read everything, for example because time ran out, it is told to say so. Closed replies are read only if the task opens them. |
 | Type | Into the currently focused editable field; can clear existing text and optionally submit. Never into password fields or card numbers. |
 | Press keys | Back, Home, Recents, Notifications, Quick Settings, and Enter. |
 | Open apps and links | Launch an installed app by name (or package) or open an `http(s)` URL. Other URL schemes are rejected. |

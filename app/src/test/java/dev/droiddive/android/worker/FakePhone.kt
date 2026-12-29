@@ -24,6 +24,7 @@ import dev.droiddive.android.worker.model.ModelReply
 import dev.droiddive.android.worker.model.ModelRequest
 import dev.droiddive.android.worker.model.ModelToolCall
 import dev.droiddive.android.worker.model.WorkerModel
+import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -36,6 +37,9 @@ class FakePhone(var app: String = "com.shop", vararg nodes: RawUiNode) : ScreenC
     var extraWindows: List<WindowEntry> = emptyList()
     var frame = FrameStatus.SENT
     var hasImage = true
+
+    /** How long one look takes. */
+    var lookMs = 0L
 
     /** Effects that really reached the phone. */
     val sent = ArrayList<String>()
@@ -59,7 +63,7 @@ class FakePhone(var app: String = "com.shop", vararg nodes: RawUiNode) : ScreenC
 
     private fun snapshot() = UiSnapshot(
         listOf(RawUiNode(-1, WindowKind.APP, windowId, app, null, null, "Frame", null, right = 1000, bottom = 1000)) +
-            nodes.map { it.copy(parent = 0, windowId = windowId, packageName = app) },
+            nodes.map { it.copy(windowId = windowId, packageName = app) },
         1000,
         1000,
     )
@@ -86,6 +90,7 @@ class FakePhone(var app: String = "com.shop", vararg nodes: RawUiNode) : ScreenC
     override fun protectedBy(): String? = "Bank".takeIf { frame == FrameStatus.BLOCKED }
 
     override suspend fun observe(since: UiChangeMark?): WorkerObservation {
+        if (lookMs > 0) delay(lookMs)
         val picked = snapshot().select(40, interactiveOnly = false)
         val id = store.add(picked.signatures)
         return WorkerObservation(
@@ -196,3 +201,33 @@ fun ModelRequest.idOf(text: String): String =
     userText.lines().first { it.startsWith("e") && "\"$text\"" in it }.substringBefore(' ')
 
 val DONE: suspend (ModelRequest) -> ModelReply = { call("finish", "status" to "done", "summary" to "Ready", "evidence" to "Cart") }
+
+/** A scrolling list. Give it first; what is [inside] it then has parent 1. */
+fun list(top: Int = 100, bottom: Int = 900, viewId: String? = "comments") =
+    RawUiNode(0, WindowKind.APP, 1, null, null, null, "RecyclerView", viewId, scrollable = true, left = 0, top = top, right = 1000, bottom = bottom)
+
+fun RawUiNode.inside(parent: Int = 1) = copy(parent = parent)
+
+/** Shows [texts] in a list above a comment box: [visible] at a time, moving on by [step] with each scroll. */
+class CommentPhone(texts: List<String>, private val visible: Int = 6, private val step: Int = 4) {
+    var texts = texts
+    var first = 0
+    val phone = FakePhone(app = "com.video")
+
+    init {
+        show()
+        phone.onEffect = { if (it == "scroll up") scroll() }
+    }
+
+    fun scroll() {
+        val next = (first + step).coerceAtMost((texts.size - visible).coerceAtLeast(0))
+        if (next == first) return
+        first = next
+        show()
+    }
+
+    fun show() {
+        val rows = texts.drop(first).take(visible).mapIndexed { i, text -> words(text, top = 110 + i * 100).inside() }
+        phone.show(list(), *rows.toTypedArray(), field("Add a comment", top = 920, hint = true))
+    }
+}
